@@ -20,3 +20,4 @@ export * from "./citations";
 export * from "./academicPlans";
 export * from "./drivePermissions";
 export * from "./codeIntelligence";
+export * from "./portfolios";

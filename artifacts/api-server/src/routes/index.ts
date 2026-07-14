@@ -30,6 +30,7 @@ import codeIntelligenceRouter from "./codeIntelligence";
 import inventionFamiliesRouter from "./inventionFamilies";
 import commercializationRouter from "./commercialization";
 import founderReviewRouter from "./founderReview";
+import portfoliosRouter from "./portfolios";
 
 const router: IRouter = Router();
 
@@ -64,5 +65,6 @@ router.use(codeIntelligenceRouter);
 router.use(inventionFamiliesRouter);
 router.use(commercializationRouter);
 router.use(founderReviewRouter);
+router.use(portfoliosRouter);
 
 export default router;
