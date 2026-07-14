@@ -13,6 +13,7 @@ import {
   architectureComponentsTable,
   type Project,
   type Source,
+  type BatchItemResult,
 } from "@workspace/db";
 import { ObjectStorageService } from "./objectStorage";
 import {
@@ -308,23 +309,59 @@ export async function runProjectAudit(projectId: string): Promise<void> {
           eq(projectBatchesTable.phase, "HIGH_PRIORITY_EXTRACTION"),
         ),
       );
-    const succeededBatchIndexes = new Set(
-      existingBatches.filter((b) => b.status === "succeeded").map((b) => b.batchIndex),
+    const succeededBatchByIndex = new Map(
+      existingBatches.filter((b) => b.status === "succeeded").map((b) => [b.batchIndex, b]),
     );
 
     for (let batchIndex = 0; batchIndex < totalBatches; batchIndex++) {
       const itemStart = batchIndex * batchSize;
       const itemEnd = Math.min(itemStart + batchSize, ordered.length);
       const batch = ordered.slice(itemStart, itemEnd);
+      const priorBatch = succeededBatchByIndex.get(batchIndex);
+      // Only trust a prior "succeeded" batch as fully replayable if it has a
+      // stored result for every non-skip item we expect to see in this
+      // batch. Older checkpoint rows written before per-item `results` was
+      // persisted (or a row that only covered a subset) must NOT be
+      // silently treated as done — that would drop hashes/text evidence for
+      // any item missing a stored result while still reporting success.
+      const expectedResultPaths = batch.filter((item) => item.classification !== "skip" && !item.unchanged);
+      const priorResultByPath = new Map((priorBatch?.results ?? []).map((r) => [r.path, r]));
+      const priorBatchFullyCovered =
+        !!priorBatch && expectedResultPaths.every((item) => priorResultByPath.has(item.path));
 
-      if (succeededBatchIndexes.has(batchIndex)) {
-        // Resumed run: this batch already completed before a crash/restart.
-        // We still need its inventory hashes/samples for downstream phases,
-        // so we reprocess it in-memory but skip the checkpoint write.
+      if (priorBatch && priorBatchFullyCovered) {
+        // Resumed run: this batch already completed before a crash/restart,
+        // and we have a complete record of what it did. Replay its stored
+        // per-item results instead of re-fetching and re-hashing content —
+        // the whole point of checkpointing batches is that a resume never
+        // re-pays the I/O cost of already-finished work.
+        for (const item of batch) {
+          const prior = priorResultByPath.get(item.path);
+          if (!prior) continue;
+          item.sha256 = prior.sha256 ?? item.sha256;
+          if (prior.textSample !== undefined && textSamples.length < ingestionConfig.maxTextSamples) {
+            textSamples.push({ file: item.path, text: prior.textSample });
+            for (const signal of prior.dbApiSignals ?? []) dbApiSignals.push(signal);
+          }
+        }
+        await db
+          .update(projectsTable)
+          .set({ completedBatches: batchIndex + 1, securityFindings })
+          .where(eq(projectsTable.id, projectId));
+        continue;
       }
 
-      const batchRowId = newId("pbatch");
-      if (!succeededBatchIndexes.has(batchIndex)) {
+      // Reprocessing for real: either this batch has never been attempted,
+      // or a prior "succeeded" row exists but doesn't fully cover the items
+      // we expect (a legacy/partial checkpoint) — reuse that row's id rather
+      // than inserting a second row for the same batchIndex.
+      const batchRowId = priorBatch?.id ?? newId("pbatch");
+      if (priorBatch) {
+        await db
+          .update(projectBatchesTable)
+          .set({ status: "running", results: null, startedAt: new Date(), finishedAt: null })
+          .where(eq(projectBatchesTable.id, batchRowId));
+      } else {
         await db.insert(projectBatchesTable).values({
           id: batchRowId,
           projectId,
@@ -338,6 +375,7 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       }
 
       let processedCount = 0;
+      const batchResults: BatchItemResult[] = [];
       for (const item of batch) {
         try {
           if (item.classification === "skip") {
@@ -351,12 +389,19 @@ export async function runProjectAudit(projectId: string): Promise<void> {
             // any) and any db/API signals derived from it, respecting the
             // same sample budget as freshly processed files.
             const reusedText = previousTextByPath.get(item.path);
+            const reusedSignals = (previousRetained?.dbApiSignals ?? []).filter((signal) =>
+              signal.startsWith(`${item.path}:`),
+            );
             if (reusedText !== undefined && textSamples.length < ingestionConfig.maxTextSamples) {
               textSamples.push({ file: item.path, text: reusedText });
-              for (const signal of previousRetained?.dbApiSignals ?? []) {
-                if (signal.startsWith(`${item.path}:`)) dbApiSignals.push(signal);
-              }
+              dbApiSignals.push(...reusedSignals);
             }
+            batchResults.push({
+              path: item.path,
+              sha256: item.sha256,
+              textSample: reusedText,
+              dbApiSignals: reusedSignals,
+            });
             processedCount++;
             continue;
           }
@@ -365,6 +410,7 @@ export async function runProjectAudit(projectId: string): Promise<void> {
 
           const data = await extractZipEntryData(file, zipEntry);
           item.sha256 = createHash("sha256").update(data).digest("hex");
+          const itemResult: BatchItemResult = { path: item.path, sha256: item.sha256 };
 
           const ext = path.posix.extname(item.path).toLowerCase();
           if (
@@ -375,17 +421,22 @@ export async function runProjectAudit(projectId: string): Promise<void> {
           ) {
             const text = data.toString("utf-8").slice(0, 4_000);
             textSamples.push({ file: item.path, text });
+            itemResult.textSample = text;
+            const signals: string[] = [];
             if (/schema|CREATE TABLE|pgTable|prisma|mongoose/i.test(text)) {
-              dbApiSignals.push(`${item.path}: possible schema/model definition`);
+              signals.push(`${item.path}: possible schema/model definition`);
             }
             if (
               /router\.(get|post|put|patch|delete)|app\.(get|post|put|patch|delete)|@(Get|Post|Put|Delete)Mapping/i.test(
                 text,
               )
             ) {
-              dbApiSignals.push(`${item.path}: possible API endpoint definitions`);
+              signals.push(`${item.path}: possible API endpoint definitions`);
             }
+            dbApiSignals.push(...signals);
+            itemResult.dbApiSignals = signals;
           }
+          batchResults.push(itemResult);
           processedCount++;
         } catch (error) {
           // Partial-failure isolation: one bad entry (corrupt data,
@@ -402,12 +453,10 @@ export async function runProjectAudit(projectId: string): Promise<void> {
         }
       }
 
-      if (!succeededBatchIndexes.has(batchIndex)) {
-        await db
-          .update(projectBatchesTable)
-          .set({ status: "succeeded", processedCount, finishedAt: new Date() })
-          .where(eq(projectBatchesTable.id, batchRowId));
-      }
+      await db
+        .update(projectBatchesTable)
+        .set({ status: "succeeded", processedCount, results: batchResults, finishedAt: new Date() })
+        .where(eq(projectBatchesTable.id, batchRowId));
 
       await db
         .update(projectsTable)
