@@ -635,6 +635,23 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/Invention" }
 
+  /invention-families/split:
+    post:
+      operationId: splitInventionFromFamily
+      tags: [invention-families]
+      summary: Split one invention back out of its family into its own singleton family (clears familyId), e.g. to undo a mistaken merge
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SplitInventionFromFamilyInput" }
+      responses:
+        "200":
+          description: The invention, now with no familyId
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invention" }
+
   /founder-review-queue:
     get:
       operationId: getFounderReviewQueue
@@ -2511,6 +2528,12 @@ components:
       properties:
         sourceFamilyId: { type: string, minLength: 1 }
         targetFamilyId: { type: string, minLength: 1 }
+
+    SplitInventionFromFamilyInput:
+      type: object
+      required: [inventionId]
+      properties:
+        inventionId: { type: string, minLength: 1 }
 
     FounderReviewQueue:
       type: object

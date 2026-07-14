@@ -104,6 +104,7 @@ import type {
   SourceConflictInput,
   SourceConflictResolveInput,
   SourceInput,
+  SplitInventionFromFamilyInput,
   TimelineEvent,
   TimelineEventInput,
   UpdateUserRoleInput,
@@ -2565,6 +2566,77 @@ export const useMergeInventionFamilies = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getMergeInventionFamiliesMutationOptions(options));
+    }
+
+export const getSplitInventionFromFamilyUrl = () => {
+
+
+
+
+  return `/api/invention-families/split`
+}
+
+/**
+ * @summary Split one invention back out of its family into its own singleton family (clears familyId), e.g. to undo a mistaken merge
+ */
+export const splitInventionFromFamily = async (splitInventionFromFamilyInput: SplitInventionFromFamilyInput, options?: RequestInit): Promise<Invention> => {
+
+  return customFetch<Invention>(getSplitInventionFromFamilyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(splitInventionFromFamilyInput)
+  }
+);}
+
+
+
+
+
+export const getSplitInventionFromFamilyMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof splitInventionFromFamily>>, TError,{data: BodyType<SplitInventionFromFamilyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof splitInventionFromFamily>>, TError,{data: BodyType<SplitInventionFromFamilyInput>}, TContext> => {
+
+const mutationKey = ['splitInventionFromFamily'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof splitInventionFromFamily>>, {data: BodyType<SplitInventionFromFamilyInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  splitInventionFromFamily(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SplitInventionFromFamilyMutationResult = NonNullable<Awaited<ReturnType<typeof splitInventionFromFamily>>>
+    export type SplitInventionFromFamilyMutationBody = BodyType<SplitInventionFromFamilyInput>
+    export type SplitInventionFromFamilyMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Split one invention back out of its family into its own singleton family (clears familyId), e.g. to undo a mistaken merge
+ */
+export const useSplitInventionFromFamily = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof splitInventionFromFamily>>, TError,{data: BodyType<SplitInventionFromFamilyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof splitInventionFromFamily>>,
+        TError,
+        {data: BodyType<SplitInventionFromFamilyInput>},
+        TContext
+      > => {
+      return useMutation(getSplitInventionFromFamilyMutationOptions(options));
     }
 
 export const getGetFounderReviewQueueUrl = () => {

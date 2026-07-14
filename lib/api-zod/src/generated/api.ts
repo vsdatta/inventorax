@@ -960,6 +960,33 @@ export const MergeInventionFamiliesResponse = zod.array(MergeInventionFamiliesRe
 
 
 /**
+ * @summary Split one invention back out of its family into its own singleton family (clears familyId), e.g. to undo a mistaken merge
+ */
+
+
+
+export const SplitInventionFromFamilyBody = zod.object({
+  "inventionId": zod.string().min(1)
+})
+
+export const SplitInventionFromFamilyResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "status": zod.string(),
+  "familyId": zod.string().nullish(),
+  "patentLabel": zod.enum(['none', 'invention_candidate', 'requires_prior_art_review', 'requires_patent_counsel']),
+  "inventorshipDisclosure": zod.string().nullish(),
+  "aiAssistanceUsed": zod.string(),
+  "aiAssistanceNotes": zod.string().nullish(),
+  "createdFromCandidateId": zod.string().nullish(),
+  "lockedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
  * @summary Aggregate everything currently waiting on a founder decision (pending candidates, open conflicts, invention statuses requiring review, pending research contributions/gaps, suggested merges)
  */
 export const GetFounderReviewQueueResponse = zod.object({

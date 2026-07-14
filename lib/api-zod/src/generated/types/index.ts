@@ -155,6 +155,7 @@ export * from './sourceInputOrigin';
 export * from './sourceInputRetentionMode';
 export * from './sourceInputSourceType';
 export * from './sourceRetentionMode';
+export * from './splitInventionFromFamilyInput';
 export * from './timelineEvent';
 export * from './timelineEventDateCertainty';
 export * from './timelineEventInput';

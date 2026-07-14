@@ -1638,6 +1638,11 @@ export interface MergeInventionFamiliesInput {
   targetFamilyId: string;
 }
 
+export interface SplitInventionFromFamilyInput {
+  /** @minLength 1 */
+  inventionId: string;
+}
+
 export interface FounderReviewQueue {
   pendingCandidates?: InventionCandidate[];
   pendingCandidatesTotal: number;

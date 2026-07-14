@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { eq } from "drizzle-orm";
 import { db, inventionsTable, inventionComparisonsTable, reviewDecisionsTable, type Invention, type InventionComparison } from "@workspace/db";
-import { MergeInventionFamiliesBody } from "@workspace/api-zod";
+import { MergeInventionFamiliesBody, SplitInventionFromFamilyBody } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
 import { requireRole } from "../middlewares/requireRole";
 import { newId } from "../lib/ids";
@@ -177,6 +177,97 @@ router.post(
         );
 
         return updated;
+      });
+
+      res.json(updated);
+    } catch (error) {
+      if (error instanceof MergeError) {
+        res.status(error.status).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  },
+);
+
+/**
+ * Splits a single invention back out of its family into its own singleton
+ * family by clearing its familyId — the inverse of merge. Uses a dedicated
+ * route rather than PATCH /inventions/:id because that endpoint's body
+ * schema only accepts a string familyId (for assigning into a family), not
+ * null (for clearing one).
+ */
+router.post(
+  "/invention-families/split",
+  requireAuth,
+  requireRole(["RESEARCH_REVIEWER", "PATENT_REVIEWER", "ADMIN"]),
+  async (req: Request, res: Response): Promise<void> => {
+    const body = SplitInventionFromFamilyBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: body.error.message });
+      return;
+    }
+    const { inventionId } = body.data;
+
+    try {
+      const updated = await db.transaction(async (tx) => {
+        const [existing] = await tx
+          .select()
+          .from(inventionsTable)
+          .where(eq(inventionsTable.id, inventionId));
+        if (!existing) {
+          throw new MergeError(404, "inventionId does not match any invention");
+        }
+        if (existing.lockedAt) {
+          throw new MergeError(409, `Invention "${existing.title}" is locked and cannot be reassigned`);
+        }
+        if (!existing.familyId) {
+          throw new MergeError(400, `Invention "${existing.title}" is not part of a shared family`);
+        }
+
+        const previousFamilyId = existing.familyId;
+        const [row] = await tx
+          .update(inventionsTable)
+          .set({ familyId: null })
+          .where(eq(inventionsTable.id, existing.id))
+          .returning();
+        if (!row) {
+          throw new MergeError(404, "inventionId does not match any invention");
+        }
+
+        await tx.insert(reviewDecisionsTable).values({
+          id: newId("rev"),
+          targetType: "invention",
+          targetId: existing.id,
+          action: "assign_family",
+          actorUserId: req.userId as string,
+          notes: `familyId: ${previousFamilyId} -> (none)`,
+          previousStatus: existing.status,
+          newStatus: existing.status,
+        });
+
+        await recordAuditEvent(
+          {
+            actorUserId: req.userId,
+            action: "invention_family.split",
+            entityType: "invention_family",
+            entityId: previousFamilyId,
+            metadata: { inventionId: existing.id, previousFamilyId },
+          },
+          tx,
+        );
+        await recordTimelineEvent(
+          {
+            eventType: "founder_review_decision",
+            relatedEntityType: "invention",
+            relatedEntityId: existing.id,
+            createdBy: req.userId as string,
+            notes: `Split "${existing.title}" back out into its own family`,
+          },
+          tx,
+        );
+
+        return row;
       });
 
       res.json(updated);

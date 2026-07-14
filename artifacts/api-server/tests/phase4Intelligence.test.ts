@@ -512,6 +512,64 @@ describe("POST /api/invention-families/merge", () => {
   });
 });
 
+describe("POST /api/invention-families/split", () => {
+  it("clears familyId, turning a family member back into its own singleton family", async () => {
+    const fid = newId("fam");
+    const invA = await seedInvention({ title: "Family member A", familyId: fid });
+    const invB = await seedInvention({ title: "Family member B", familyId: fid });
+
+    const res = await as(app, "test_founder")
+      .post("/api/invention-families/split")
+      .send({ inventionId: invA.id });
+    expect(res.status).toBe(200);
+    expect(res.body.id).toBe(invA.id);
+    expect(res.body.familyId).toBeNull();
+
+    const [reloadedA] = await db.select().from(inventionsTable).where(eq(inventionsTable.id, invA.id));
+    expect(reloadedA.familyId).toBeNull();
+    const [reloadedB] = await db.select().from(inventionsTable).where(eq(inventionsTable.id, invB.id));
+    expect(reloadedB.familyId).toBe(fid);
+
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, invA.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, invB.id));
+  });
+
+  it("rejects splitting a locked invention", async () => {
+    const fid = newId("fam");
+    const locked = await seedInvention({ title: "Locked", familyId: fid, lockedAt: new Date() });
+    const other = await seedInvention({ title: "Other", familyId: fid });
+
+    const res = await as(app, "test_founder")
+      .post("/api/invention-families/split")
+      .send({ inventionId: locked.id });
+    expect(res.status).toBe(409);
+
+    const [reloaded] = await db.select().from(inventionsTable).where(eq(inventionsTable.id, locked.id));
+    expect(reloaded.familyId).toBe(fid);
+
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, locked.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, other.id));
+  });
+
+  it("rejects splitting an invention that is already a singleton", async () => {
+    const solo = await seedInvention({ title: "Solo" });
+
+    const res = await as(app, "test_founder")
+      .post("/api/invention-families/split")
+      .send({ inventionId: solo.id });
+    expect(res.status).toBe(400);
+
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, solo.id));
+  });
+
+  it("404s when inventionId matches no invention", async () => {
+    const res = await as(app, "test_founder")
+      .post("/api/invention-families/split")
+      .send({ inventionId: newId("nonexistent") });
+    expect(res.status).toBe(404);
+  });
+});
+
 describe("GET /api/founder-review-queue", () => {
   it("aggregates pending candidates and open conflicts into a single response", async () => {
     const cand = await db.insert(inventionCandidatesTable).values({

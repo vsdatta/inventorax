@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'wouter';
-import { useListInventionFamilies, useMergeInventionFamilies } from '@workspace/api-client-react';
+import {
+  useListInventionFamilies,
+  useMergeInventionFamilies,
+  useSplitInventionFromFamily,
+} from '@workspace/api-client-react';
 import type { Invention, InventionComparison, InventionFamilyItem } from '@workspace/api-client-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -17,7 +21,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { formatDate, statusTone } from '@/lib/format';
-import { GitBranch, ChevronDown, ChevronRight, Users } from 'lucide-react';
+import { GitBranch, ChevronDown, ChevronRight, Users, Split } from 'lucide-react';
 
 function familyLabel(family: InventionFamilyItem): string {
   const members = family.members as Invention[];
@@ -96,6 +100,64 @@ function AssignFamilyDialog({
   );
 }
 
+/** Confirms and performs splitting one invention back out of its family into its own singleton family. */
+function SplitConfirmDialog({
+  invention,
+  onDone,
+}: {
+  invention: Invention;
+  onDone: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const split = useSplitInventionFromFamily();
+  const { toast } = useToast();
+
+  async function confirm() {
+    try {
+      await split.mutateAsync({ data: { inventionId: invention.id } });
+      toast({ title: `"${invention.title}" split into its own family` });
+      setOpen(false);
+      onDone();
+    } catch (error) {
+      toast({
+        title: 'Could not split invention out',
+        description: error instanceof Error ? error.message : undefined,
+        variant: 'destructive',
+      });
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <div onClick={(e) => e.stopPropagation()}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-1.5 text-gray-400 hover:text-gray-700"
+          title="Split out into its own family"
+          onClick={() => setOpen(true)}
+        >
+          <Split className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+      <DialogContent onClick={(e) => e.stopPropagation()}>
+        <DialogHeader>
+          <DialogTitle>Split out of family?</DialogTitle>
+          <DialogDescription>
+            {`"${invention.title}" will be removed from this shared family and become its own singleton family. Other members are unaffected. You can always re-assign it to a family later.`}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button onClick={confirm} disabled={split.isPending}>
+            {split.isPending ? 'Splitting…' : 'Split out'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function ComparisonEdge({ comparison }: { comparison: InventionComparison }) {
   const tone =
     comparison.classification === 'EXACT_DUPLICATE' || comparison.classification === 'NEAR_DUPLICATE'
@@ -115,7 +177,7 @@ function ComparisonEdge({ comparison }: { comparison: InventionComparison }) {
   );
 }
 
-function FamilyCard({ family }: { family: InventionFamilyItem }) {
+function FamilyCard({ family, onChanged }: { family: InventionFamilyItem; onChanged: () => void }) {
   const [open, setOpen] = useState(family.members.length > 0);
   const members = family.members as Invention[];
   const isSingleton = members.length === 1;
@@ -154,6 +216,9 @@ function FamilyCard({ family }: { family: InventionFamilyItem }) {
                   <Badge variant={statusTone(inv.status)}>{inv.status}</Badge>
                   {inv.patentLabel !== 'none' && (
                     <Badge variant="outline" className="text-xs">{inv.patentLabel}</Badge>
+                  )}
+                  {!isSingleton && !inv.lockedAt && (
+                    <SplitConfirmDialog invention={inv} onDone={onChanged} />
                   )}
                 </div>
               </div>
@@ -313,7 +378,7 @@ export function InventionFamiliesPage() {
       {nonSingletons.length > 0 && (
         <div className="space-y-3">
           <h2 className="text-base font-semibold text-gray-700">Assigned families ({nonSingletons.length})</h2>
-          {nonSingletons.map((f) => <FamilyCard key={f.familyId} family={f} />)}
+          {nonSingletons.map((f) => <FamilyCard key={f.familyId} family={f} onChanged={refresh} />)}
         </div>
       )}
 
