@@ -1,9 +1,9 @@
 ---
 name: Founder-gated invention promotion
-description: Architectural rule for the VND Inventor Intelligence OS — only one endpoint may create or mutate registered inventions.
+description: Architectural rule for InventoraX OS — only one endpoint may create or mutate registered inventions.
 ---
 
-In the VND Inventor Intelligence OS, AI-proposed invention candidates
+In InventoraX OS, AI-proposed invention candidates
 (`inventionCandidates` table) are never automatically promoted to registered
 inventions (`inventions` table). Only a single review-decision endpoint
 (`POST /candidates/:id/review`, actions: approve/reject/duplicate/variation/

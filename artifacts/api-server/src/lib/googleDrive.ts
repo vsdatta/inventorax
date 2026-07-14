@@ -1,12 +1,12 @@
 import { ReplitConnectors } from "@replit/connectors-sdk";
 
-// Google Drive is treated as an external evidence corpus (per the InventraX
+// Google Drive is treated as an external evidence corpus (per the InventoraX
 // knowledge-graph rule), but the connected OAuth grant only carries the
 // `drive.file` scope — it exposes files the user has explicitly opened or
 // shared with this app, never an arbitrary recursive scan of every folder in
 // their Drive. Recursive folder sync of the user's whole Drive would require
 // a broader scope (drive.readonly/drive) that this connection does not have,
-// so "canonical corpus" here means "files granted to InventraX", not "all of
+// so "canonical corpus" here means "files granted to InventoraX", not "all of
 // Drive". This is disclosed to the user in the UI rather than silently
 // under-delivering on the constitution's sync language.
 const connectors = new ReplitConnectors();

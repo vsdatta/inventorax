@@ -1,6 +1,6 @@
 kind = "web"
 previewPath = "/"
-title = "VND Inventor Intelligence OS"
+title = "InventoraX OS"
 version = "1.0.0"
 id = "artifacts/inventor-os"
 router = "path"

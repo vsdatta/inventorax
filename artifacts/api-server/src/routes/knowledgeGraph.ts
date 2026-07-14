@@ -13,7 +13,7 @@ import { recordAuditEvent } from "../lib/audit";
 
 const router: IRouter = Router();
 
-// Every node type in the InventraX knowledge-graph rule (projects,
+// Every node type in the InventoraX knowledge-graph rule (projects,
 // repositories, files, classes, functions, mechanisms, inventions, research
 // contributions, books, patent families, publications, dissertation
 // chapters, commercial products, sources) can be an edge endpoint here —
