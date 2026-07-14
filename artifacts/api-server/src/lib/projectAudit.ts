@@ -85,6 +85,14 @@ interface FileInventoryEntry {
   suspiciousRatio: boolean;
   classification: "skip" | "high" | "normal" | "low";
   contentSkipped: boolean;
+  // CRC-32 straight from the ZIP central directory (see zipCentralDirectory.ts).
+  // Populated for every entry so a later Analyze-Changes-Only run can tell
+  // whether a file's content actually changed without re-reading it.
+  crc32?: number;
+  // Set during an Analyze-Changes-Only run: true when this entry matched
+  // the previous version's entry at the same path (same crc32), meaning its
+  // content, hash, and text sample were reused rather than reprocessed.
+  unchanged?: boolean;
 }
 
 interface TextSample {
@@ -149,12 +157,35 @@ export async function runProjectAudit(projectId: string): Promise<void> {
 
     const file = await storageService.getObjectEntityFile(source.objectPath);
 
+    // Analyze-Changes-Only: load the previous version's per-file inventory
+    // (path -> crc32/sha256) and text samples so unchanged files can be
+    // recognized from cheap ZIP metadata alone and skipped entirely in
+    // Phase 3, instead of re-reading and re-hashing every file the way a
+    // full Re-Audit does.
+    let previousRetained: RetainedIntelligence | undefined;
+    const previousEntryByPath = new Map<string, FileInventoryEntry>();
+    const previousTextByPath = new Map<string, string>();
+    if (project.analysisMode === "changes_only" && project.previousVersionId) {
+      const [previousProject] = await db
+        .select()
+        .from(projectsTable)
+        .where(eq(projectsTable.id, project.previousVersionId));
+      previousRetained = previousProject?.retainedIntelligence as RetainedIntelligence | undefined;
+      for (const entry of previousRetained?.inventory ?? []) {
+        previousEntryByPath.set(entry.path, entry);
+      }
+      for (const sample of previousRetained?.textSamples ?? []) {
+        previousTextByPath.set(sample.file, sample.text);
+      }
+    }
+
     // --- Phase 1: streaming central-directory inventory ---
     const { entries } = await readZipCentralDirectory(file);
 
     const inventory: FileInventoryEntry[] = [];
     const securityFindings: RetainedIntelligence["securityFindings"] = [];
     let totalUncompressed = 0;
+    let unchangedCount = 0;
 
     for (const entry of entries) {
       if (entry.isDirectory) continue;
@@ -205,6 +236,14 @@ export async function runProjectAudit(projectId: string): Promise<void> {
         });
       }
 
+      const previousEntry = previousEntryByPath.get(normalized);
+      const unchanged = Boolean(
+        previousEntry &&
+          previousEntry.sizeBytes === entry.uncompressedSize &&
+          previousEntry.crc32 === entry.crc32,
+      );
+      if (unchanged) unchangedCount++;
+
       inventory.push({
         path: normalized,
         sizeBytes: entry.uncompressedSize,
@@ -212,6 +251,9 @@ export async function runProjectAudit(projectId: string): Promise<void> {
         suspiciousRatio,
         classification: contentSkipped ? "skip" : classifyEntryPath(normalized),
         contentSkipped,
+        crc32: entry.crc32,
+        unchanged,
+        sha256: unchanged ? previousEntry?.sha256 : undefined,
       });
     }
 
@@ -301,6 +343,22 @@ export async function runProjectAudit(projectId: string): Promise<void> {
           if (item.classification === "skip") {
             processedCount++;
             continue; // metadata-only entries never trigger a content fetch
+          }
+          if (item.unchanged) {
+            // Analyze-Changes-Only: this file's crc32 matched the previous
+            // version at the same path, so its content is reused verbatim —
+            // no fetch, no re-hash. Carry forward its prior text sample (if
+            // any) and any db/API signals derived from it, respecting the
+            // same sample budget as freshly processed files.
+            const reusedText = previousTextByPath.get(item.path);
+            if (reusedText !== undefined && textSamples.length < ingestionConfig.maxTextSamples) {
+              textSamples.push({ file: item.path, text: reusedText });
+              for (const signal of previousRetained?.dbApiSignals ?? []) {
+                if (signal.startsWith(`${item.path}:`)) dbApiSignals.push(signal);
+              }
+            }
+            processedCount++;
+            continue;
           }
           const zipEntry = entryByPath.get(item.path);
           if (!zipEntry) continue;
@@ -492,6 +550,9 @@ export async function runProjectAudit(projectId: string): Promise<void> {
         failureCount,
         warningCount,
         totalBatches,
+        ...(project.analysisMode === "changes_only"
+          ? { unchangedFileCount: unchangedCount, changedFileCount: inventory.length - unchangedCount }
+          : {}),
       },
     });
   } catch (error) {

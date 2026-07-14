@@ -19,6 +19,12 @@ export interface ZipCentralDirectoryEntry {
   compressionMethod: number; // 0 = stored, 8 = deflate
   isEncrypted: boolean;
   isDirectory: boolean;
+  // CRC-32 of the uncompressed entry, read straight from the central
+  // directory metadata — cheap enough to compare across versions without
+  // ever fetching an entry's actual content, which is what makes
+  // Analyze-Changes-Only able to detect unchanged files without paying the
+  // full-content read cost.
+  crc32: number;
 }
 
 export interface ZipInventoryResult {
@@ -85,6 +91,7 @@ export async function readZipCentralDirectory(
       if (sig !== CD_SIGNATURE) break;
       const generalPurposeFlag = cdBuffer.readUInt16LE(offset + 8);
       const compressionMethod = cdBuffer.readUInt16LE(offset + 10);
+      const crc32 = cdBuffer.readUInt32LE(offset + 16);
       const compressedSize = cdBuffer.readUInt32LE(offset + 20);
       const uncompressedSize = cdBuffer.readUInt32LE(offset + 24);
       const nameLen = cdBuffer.readUInt16LE(offset + 28);
@@ -102,6 +109,7 @@ export async function readZipCentralDirectory(
         uncompressedSize,
         localHeaderOffset,
         compressionMethod,
+        crc32,
         isEncrypted: (generalPurposeFlag & 0x1) !== 0,
         isDirectory: name.endsWith("/") || (unixMode !== 0 && (unixMode & 0o170000) === 0o040000),
       });

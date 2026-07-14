@@ -93,6 +93,12 @@ export function ProjectDetailPage() {
   const isCompleted = p.status === 'completed' || p.status === 'completed_with_warnings';
   const needsCodeIntelRescan = isCompleted && ((p as Project & { codeSymbolCount?: number }).codeSymbolCount ?? 0) === 0;
 
+  const retained = (p as Project & { retainedIntelligence?: { inventory?: Array<{ unchanged?: boolean }> } }).retainedIntelligence;
+  const inventoryEntries = retained?.inventory ?? [];
+  const unchangedFileCount = inventoryEntries.filter((f) => f.unchanged).length;
+  const changedFileCount = inventoryEntries.length - unchangedFileCount;
+  const isChangesOnly = p.analysisMode === 'changes_only';
+
   async function runAction(action: 'reaudit' | 'reevaluate' | 'changes') {
     try {
       const mutation = action === 'reaudit' ? reaudit : action === 'reevaluate' ? reevaluate : analyzeChanges;
@@ -120,6 +126,12 @@ export function ProjectDetailPage() {
           <p className="mt-1 text-sm text-gray-500">
             {p.fileCount ?? 0} files · {formatBytes(p.totalSizeBytes)} · version {p.versionNumber} · started {formatDate(p.createdAt)}
           </p>
+          {isChangesOnly && isCompleted && inventoryEntries.length > 0 && (
+            <p className="mt-1 text-xs text-gray-500">
+              Analyze Changes Only: {changedFileCount} file{changedFileCount === 1 ? '' : 's'} reprocessed,{' '}
+              {unchangedFileCount} unchanged and reused from the previous version.
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <Badge variant={statusTone(p.status)}>{p.status}</Badge>
