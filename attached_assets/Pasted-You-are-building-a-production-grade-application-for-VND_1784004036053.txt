@@ -1,0 +1,693 @@
+You are building a production-grade application for VND TECH LLC named:
+
+VND INVENTOR INTELLIGENCE OS
+
+This is not a demonstration, static dashboard, mock application, superficial file viewer, or ordinary AI chat interface. It is a permanent research, invention-discovery, source-intelligence, software-forensics, evidence-management, and doctoral-publication platform.
+
+The system must ingest and analyze the founder’s complete body of work, including 340+ declared inventions, books, patent materials, technical documents, Google Drive folders, invention registries, CSV ledgers, Markdown files, ZIP archives, source-code repositories, and Replit projects.
+
+FOUNDER AND RESEARCHER
+
+Name: Vikas Datta
+Company: VND TECH LLC
+Role: Founder, independent inventor, independent researcher, and system architect
+Education: High-school graduate with IT certifications
+Development model: The founder conceived and directed the projects and used ChatGPT and related AI-assisted tools extensively for research assistance, drafting, coding, documentation, implementation, testing, and refinement.
+
+The application must represent this background honestly. It must never falsely imply that the founder personally hand-coded every implementation without AI assistance. It must also never assume that use of AI eliminates inventorship. Instead, it must maintain evidence concerning the founder’s conception, direction, decisions, refinements, selection, validation, and integration.
+
+NON-NEGOTIABLE EXECUTION METHOD
+
+Perform this project in one continuous Audit → Plan → Build → Verify → Fix → Retest → Report workflow.
+
+Before creating anything:
+
+1. Audit the entire existing workspace.
+2. Read every existing file.
+3. Identify what already exists.
+4. Preserve useful work.
+5. Do not rebuild completed features unnecessarily.
+6. Identify incomplete, mocked, broken, insecure, duplicate, and placeholder components.
+7. Create an internal implementation matrix.
+8. Build all required features.
+9. Run type checking, linting, tests, database validation, security checks, and end-to-end workflows.
+10. Review every requirement against actual implementation.
+11. Fix every gap found.
+12. Repeat verification until all feasible requirements are complete.
+13. Produce a detailed final completion report.
+
+Never expose API keys, service-account credentials, tokens, database secrets, private documents, or personal information.
+
+Do not use fake data in production workflows. Clearly mark demonstration data when unavoidable.
+
+PRIMARY OBJECTIVE
+
+Create a system that can answer:
+
+1. What source materials exist?
+2. Which materials have been completely processed?
+3. What inventions are already registered?
+4. What potentially inventive mechanisms exist in each project?
+5. Which candidates are duplicates, variations, improvements, or distinct inventions?
+6. What evidence supports each invention?
+7. Which mechanisms are ideas only, documented designs, partially implemented, fully implemented, runtime proven, commercially deployed, or patent linked?
+8. What research contributions arise from the complete body of work?
+9. How should the work be transformed into books, papers, patent-support documents, and doctoral volumes?
+10. What remains unverified or missing?
+
+REQUIRED TECHNOLOGY
+
+Use a modern TypeScript full-stack architecture.
+
+Recommended stack:
+
+* React
+* TypeScript
+* accessible component system
+* Node.js server
+* PostgreSQL
+* Drizzle ORM or equivalent typed ORM
+* background job architecture
+* object-storage abstraction
+* secure authentication
+* role-based authorization
+* audit logging
+* structured AI-provider abstraction
+* DOCX export
+* PDF export
+* CSV export
+* JSON export
+* ZIP export
+
+Use environment variables for secrets. Never commit secrets.
+
+Design provider adapters so the application is not permanently dependent on one AI model, storage provider, embedding provider, or document-processing provider.
+
+SOURCE CONNECTORS
+
+Build a connector framework supporting:
+
+1. Google Drive
+2. manual file and folder upload
+3. ZIP archives
+4. Git repositories
+5. GitHub repositories
+6. Replit project ZIP exports
+7. local synchronized directories when available
+8. future connector adapters
+
+Google Drive integration must support:
+
+* OAuth or service-account configuration
+* authorized folder selection
+* recursive folder traversal
+* incremental synchronization
+* changed-file detection
+* deleted-file detection
+* metadata preservation
+* rate-limit handling
+* retry logic
+* synchronization logs
+* permission errors
+* duplicate detection
+
+Do not make all Google Drive content public.
+
+SUPPORTED FILE TYPES
+
+At minimum:
+
+* PDF
+* DOCX
+* TXT
+* Markdown
+* CSV
+* XLSX
+* JSON
+* YAML
+* HTML
+* JavaScript
+* TypeScript
+* Python
+* Java
+* SQL
+* CSS
+* XML
+* images
+* ZIP
+* source-code files with unknown extensions
+
+Build a safe extraction pipeline. Do not execute code contained in uploaded archives.
+
+SOURCE PROCESSING PIPELINE
+
+For every source:
+
+1. acquire the file
+2. preserve the original
+3. compute SHA-256
+4. detect exact duplicates
+5. detect likely semantic duplicates
+6. extract text
+7. retain page, section, line, sheet, row, and code-path location information
+8. split content into traceable chunks
+9. classify confidentiality
+10. classify project and research domain
+11. create searchable indexes
+12. record extraction quality
+13. flag failed or partial extraction
+14. generate a processing receipt
+15. retain chain-of-custody information
+
+Every extracted statement must remain traceable to its exact source.
+
+DATABASE ENTITIES
+
+Implement, at minimum:
+
+* users
+* organizations
+* workspaces
+* source_connections
+* source_folders
+* source_files
+* source_versions
+* source_chunks
+* extraction_jobs
+* projects
+* project_versions
+* repositories
+* code_files
+* code_symbols
+* runtime_evidence
+* invention_records
+* invention_candidates
+* invention_aliases
+* invention_families
+* invention_relationships
+* invention_claim_elements
+* novelty_observations
+* prior_art_reviews
+* evidence_items
+* evidence_links
+* books
+* book_chapters
+* research_contributions
+* publications
+* doctoral_volumes
+* generation_jobs
+* audit_events
+* review_decisions
+* exports
+
+Use immutable identifiers and created/updated timestamps.
+
+INVENTION RECORD MODEL
+
+Each invention record must include:
+
+* immutable invention ID
+* canonical title
+* alternate titles
+* project
+* family
+* domain
+* inventor attribution
+* conception narrative
+* problem addressed
+* technical mechanism
+* system components
+* method steps
+* data flows
+* technical effect
+* claimed novelty
+* differences from conventional approaches
+* implementation status
+* evidence strength
+* patent status
+* provisional or application linkage
+* first documented date
+* first implementation date
+* source citations
+* related inventions
+* parent/child relationships
+* duplicate-review status
+* research contribution
+* limitations
+* validation status
+* human-review status
+
+INVENTION STATUS TAXONOMY
+
+Use controlled statuses:
+
+* DECLARED_UNVERIFIED
+* SOURCE_DOCUMENTED
+* ARCHITECTURE_DOCUMENTED
+* CODE_PRESENT
+* PARTIALLY_IMPLEMENTED
+* FULLY_IMPLEMENTED
+* TEST_VERIFIED
+* RUNTIME_PROVEN
+* DEPLOYED
+* PATENT_LINKED
+* DUPLICATE
+* VARIATION
+* IMPROVEMENT
+* REQUIRES_HUMAN_REVIEW
+
+Do not convert a declared invention into a verified invention without supporting evidence.
+
+INVENTION CANDIDATE DETECTION
+
+Create a forensic analysis pipeline for imported software projects.
+
+Analyze:
+
+* README and documentation
+* architecture files
+* database schemas
+* API definitions
+* route handlers
+* service layers
+* security middleware
+* policy engines
+* workflow logic
+* state machines
+* cryptographic mechanisms
+* event systems
+* AI orchestration
+* agent tool controls
+* approval mechanisms
+* audit systems
+* user-sovereignty mechanisms
+* conversational interaction systems
+* accessibility mechanisms
+* educational systems
+* commerce systems
+* deployment infrastructure
+* tests and validation artifacts
+
+Candidate extraction must produce:
+
+* candidate title
+* source-grounded description
+* problem solved
+* technical mechanism
+* potentially inventive distinction
+* implementation evidence
+* exact code paths
+* exact document passages
+* confidence
+* duplicate risk
+* nearest registered inventions
+* proposed family
+* proposed status
+* questions requiring founder review
+
+Never state “patentable” as a definitive conclusion.
+
+Use labels such as:
+
+* potential invention candidate
+* potentially novel technical mechanism
+* possible improvement invention
+* possible continuation subject matter
+* requires prior-art review
+* requires patent-counsel review
+
+PROJECT FORENSIC AUDITOR
+
+Create a workflow called “Audit a Project for Inventions.”
+
+Inputs:
+
+* uploaded project ZIP
+* Git repository URL
+* connected repository
+* synchronized source folder
+* project metadata
+* optional deployment URL
+* optional screenshots
+* optional founder explanation
+
+Workflow:
+
+1. inventory every file
+2. identify languages and frameworks
+3. map architecture
+4. map data models
+5. map APIs
+6. map security and governance controls
+7. map workflows
+8. map novel combinations
+9. identify candidate mechanisms
+10. compare against the invention registry
+11. classify duplicates and improvements
+12. generate a forensic report
+13. require founder review before registration
+14. allow approved candidates to become invention records
+15. maintain evidence links permanently
+
+The report must contain:
+
+* project overview
+* architecture map
+* file inventory
+* implemented capabilities
+* candidate inventions
+* duplicate matches
+* invention-family map
+* evidence citations
+* missing evidence
+* testing status
+* recommended next steps
+* exportable DOCX, PDF, CSV, and JSON
+
+RECONCILIATION OF INVENTION COUNTS
+
+The founder reports a corpus of 340+ inventions.
+
+The currently imported registry may initially contain fewer individually indexed records.
+
+The platform must maintain separate metrics:
+
+* founder-declared corpus count
+* imported source-record count
+* unique normalized invention count
+* verified invention count
+* unverified invention count
+* duplicate count
+* variation count
+* candidate count
+* patent-linked count
+* implementation-proven count
+
+Never silently equate one count with another.
+
+Build a reconciliation dashboard that explains every numerical difference.
+
+EVIDENCE GRAPH
+
+Create an interactive graph connecting:
+
+* inventions
+* projects
+* books
+* chapters
+* source files
+* source passages
+* code files
+* functions
+* database objects
+* API routes
+* screenshots
+* tests
+* deployments
+* patent records
+* research contributions
+* publications
+* doctoral volumes
+
+Every relationship must be inspectable.
+
+FOUNDER REVIEW WORKFLOW
+
+No AI-generated candidate becomes a canonical invention automatically.
+
+Create review actions:
+
+* approve
+* reject
+* merge
+* mark duplicate
+* mark variation
+* mark improvement
+* request more evidence
+* rename
+* assign family
+* assign patent linkage
+* add founder conception narrative
+* lock record
+
+Preserve all prior states and decisions in an immutable audit history.
+
+RESEARCH AND DOCTORAL MODULE
+
+Create a doctoral archive generator with at least 25 configurable volumes.
+
+Initial volume structure:
+
+1. Academic Profile and Biography
+2. Education, Certifications, and Independent Learning
+3. Independent Research Journey
+4. Research Philosophy
+5. Research Timeline
+6. Unified Research Framework
+7. Fail-Closed Execution Governance
+8. Constitutional and Policy-Bound Computing
+9. Sovereign Digital Infrastructure
+10. Conversational Computing
+11. Human-Centered Artificial Intelligence
+12. AI-Native Education
+13. Enterprise AI and Organizational Systems
+14. Real-Estate Service Exchange Research
+15. Aegis Invention Portfolio I
+16. Aegis Invention Portfolio II
+17. Praesora and RESE Portfolio
+18. RYVYNX and RYVYNX-SC Portfolio
+19. LIFYNX, OrivanX, Astovix, and Conversational Platforms
+20. AAIU Research and Implementation
+21. Patent and Invention Evidence
+22. Software Architecture and Implementation Evidence
+23. Validation, Testing, and Deployment Evidence
+24. Publications and Academic Monographs
+25. Doctoral Dissertation and Submission Appendices
+
+Allow additional volumes without redesigning the database.
+
+Do not generate filler merely to reach a page count.
+
+Every generated page must have a purpose and a source basis.
+
+OUTPUT GENERATION
+
+Generate:
+
+* DOCX
+* PDF
+* Markdown
+* CSV
+* JSON
+* source manifest
+* citation manifest
+* evidence manifest
+* ZIP archive
+
+Every generated document must include:
+
+* title
+* author
+* version
+* generation date
+* source scope
+* evidence status
+* confidentiality level
+* citations
+* limitations
+* AI-assistance disclosure where appropriate
+
+AI ASSISTANCE DISCLOSURE
+
+Include a configurable disclosure stating that AI tools assisted with activities such as drafting, coding, summarization, organization, analysis, and implementation, while the founder directed the objectives, selected and refined concepts, made material decisions, and retained responsibility for final representations.
+
+Do not assert legal inventorship merely from application usage. Preserve evidence so qualified counsel or relevant authorities can evaluate inventorship.
+
+SEARCH AND CHAT
+
+Build grounded research chat over the imported corpus.
+
+Every substantive answer must include source citations.
+
+The system must support:
+
+* exact keyword search
+* semantic search
+* project filter
+* invention-family filter
+* date filter
+* evidence-status filter
+* implementation-status filter
+* patent-status filter
+* source-type filter
+
+The assistant must say when evidence is missing.
+
+SECURITY
+
+Implement:
+
+* private-by-default workspaces
+* authentication
+* authorization
+* encrypted transport
+* encrypted secrets
+* secure file access
+* signed download links
+* upload scanning
+* archive-size limits
+* path-traversal protection
+* decompression-bomb protection
+* rate limiting
+* CSRF protection
+* secure cookies
+* audit logging
+* restrictive CORS
+* content-security policy
+* safe error handling
+* data export
+* deletion workflow
+* backup strategy
+
+Never execute uploaded project code during ordinary ingestion.
+
+Any optional runtime evaluation must occur in an isolated sandbox with no production credentials and strict time, network, CPU, memory, and filesystem restrictions.
+
+USER INTERFACE
+
+Create a polished, accessible interface with:
+
+* executive dashboard
+* source vault
+* synchronization center
+* project registry
+* project forensic auditor
+* invention registry
+* invention candidate review queue
+* invention family explorer
+* evidence graph
+* count reconciliation dashboard
+* books and monographs
+* research contributions
+* publication workspace
+* doctoral volume builder
+* export center
+* audit center
+* settings
+
+The interface must be usable by a nontechnical founder.
+
+Provide plain-English explanations beside technical findings.
+
+DASHBOARD METRICS
+
+Display:
+
+* total source files
+* processed files
+* failed files
+* declared inventions
+* indexed inventions
+* normalized unique inventions
+* verified inventions
+* candidates awaiting review
+* duplicate candidates
+* patent-linked inventions
+* runtime-proven inventions
+* projects analyzed
+* evidence coverage
+* doctoral volumes
+* publication drafts
+
+TESTING REQUIREMENTS
+
+Implement:
+
+* unit tests
+* integration tests
+* database tests
+* authentication tests
+* authorization tests
+* file-ingestion tests
+* duplicate-detection tests
+* ZIP-security tests
+* project-audit tests
+* citation-integrity tests
+* export tests
+* end-to-end tests
+
+Create fixtures that contain no confidential source materials.
+
+VERIFY THESE WORKFLOWS END TO END
+
+1. Connect a source folder.
+2. Synchronize files.
+3. Extract and index a Markdown invention registry.
+4. Import a CSV inventor ledger.
+5. Import a ZIP archive.
+6. Detect duplicate records.
+7. Upload a Replit project ZIP.
+8. audit it for potential inventions.
+9. compare candidates against existing inventions.
+10. approve one candidate.
+11. link supporting evidence.
+12. generate an invention disclosure.
+13. generate a project forensic report.
+14. generate one doctoral volume.
+15. export the package.
+16. confirm unauthorized users cannot access it.
+
+FIRST-RUN ONBOARDING
+
+Create a guided setup:
+
+1. Create private founder workspace.
+2. Configure storage.
+3. Configure database.
+4. configure AI provider.
+5. connect Google Drive.
+6. select approved folders.
+7. upload invention-registry Markdown.
+8. upload inventor-ledger CSV.
+9. upload invention archives.
+10. define declared invention count.
+11. begin source synchronization.
+12. review processing results.
+13. import first Replit project.
+14. run first invention audit.
+
+FINAL ACCEPTANCE REQUIREMENTS
+
+The build is not complete until:
+
+* no core screen is a mock
+* no core button is nonfunctional
+* source citations work
+* data persists
+* security controls are active
+* invention counts are separated correctly
+* project auditing works
+* candidate review works
+* exports work
+* automated tests pass
+* the application can recover from failed ingestion
+* the completion report documents every implemented and deferred requirement
+
+At completion, provide:
+
+1. architecture summary
+2. database schema summary
+3. feature completion matrix
+4. security report
+5. test results
+6. known limitations
+7. environment-variable list without secret values
+8. setup instructions
+9. Google Drive connection instructions
+10. first-source import instructions
+11. Replit project audit instructions
+12. deployment instructions
+13. backup and recovery instructions
+14. recommended next build phase
+
+Begin with the complete existing-workspace audit. Then build, verify, repair, and retest automatically until the system is production-ready within the available environment.
