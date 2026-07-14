@@ -1,8 +1,23 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { db, inventionsTable, inventionComparisonsTable, type Invention, type InventionComparison } from "@workspace/db";
+import { eq } from "drizzle-orm";
+import { db, inventionsTable, inventionComparisonsTable, reviewDecisionsTable, type Invention, type InventionComparison } from "@workspace/db";
+import { MergeInventionFamiliesBody } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
+import { requireRole } from "../middlewares/requireRole";
+import { newId } from "../lib/ids";
+import { recordAuditEvent } from "../lib/audit";
+import { recordTimelineEvent } from "../lib/timeline";
 
 const router: IRouter = Router();
+
+const familyKeyOf = (inv: Invention): string => inv.familyId ?? inv.id;
+
+/** Thrown inside the merge transaction to abort it and map to an HTTP status once rolled back. */
+class MergeError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
 
 /**
  * Groups registered inventions into families using the existing
@@ -27,7 +42,7 @@ router.get(
       db.select().from(inventionComparisonsTable),
     ]);
 
-    const familyOf = (inv: Invention): string => inv.familyId ?? inv.id;
+    const familyOf = familyKeyOf;
 
     const familyMap = new Map<string, Invention[]>();
     for (const inv of inventions) {
@@ -66,6 +81,112 @@ router.get(
     }
 
     res.json({ families, suggestedMerges });
+  },
+);
+
+/**
+ * Merges two family groups into one, driven by a founder action in the
+ * Family Explorer. `sourceFamilyId`/`targetFamilyId` are the group "keys"
+ * as returned by GET /invention-families — either a real inventions.familyId
+ * value, or (for a singleton) that invention's own id standing in for its
+ * not-yet-assigned family. The resulting shared familyId is always the
+ * target group's real familyId if it has one, otherwise the target group's
+ * anchor invention id (which turns a singleton into the seed of a new,
+ * real, shared family). Every member of the source group — and the target's
+ * anchor if it was a singleton — gets that familyId written to it.
+ */
+router.post(
+  "/invention-families/merge",
+  requireAuth,
+  requireRole(["RESEARCH_REVIEWER", "PATENT_REVIEWER", "ADMIN"]),
+  async (req: Request, res: Response): Promise<void> => {
+    const body = MergeInventionFamiliesBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: body.error.message });
+      return;
+    }
+    const { sourceFamilyId, targetFamilyId } = body.data;
+    if (sourceFamilyId === targetFamilyId) {
+      res.status(400).json({ error: "sourceFamilyId and targetFamilyId must differ" });
+      return;
+    }
+
+    try {
+      const updated = await db.transaction(async (tx) => {
+        const inventions = await tx.select().from(inventionsTable);
+        const sourceMembers = inventions.filter((inv) => familyKeyOf(inv) === sourceFamilyId);
+        const targetMembers = inventions.filter((inv) => familyKeyOf(inv) === targetFamilyId);
+        if (!sourceMembers.length) {
+          throw new MergeError(404, "sourceFamilyId does not match any invention");
+        }
+        if (!targetMembers.length) {
+          throw new MergeError(404, "targetFamilyId does not match any invention");
+        }
+
+        const resolvedFamilyId = targetMembers[0]!.familyId ?? targetMembers[0]!.id;
+        const toUpdate = [
+          ...sourceMembers,
+          ...targetMembers.filter((inv) => inv.familyId !== resolvedFamilyId),
+        ];
+
+        const lockedMember = toUpdate.find((inv) => inv.lockedAt);
+        if (lockedMember) {
+          throw new MergeError(409, `Invention "${lockedMember.title}" is locked and cannot be reassigned`);
+        }
+
+        const updated: Invention[] = [];
+        for (const inv of toUpdate) {
+          const [row] = await tx
+            .update(inventionsTable)
+            .set({ familyId: resolvedFamilyId })
+            .where(eq(inventionsTable.id, inv.id))
+            .returning();
+          if (row) updated.push(row);
+
+          await tx.insert(reviewDecisionsTable).values({
+            id: newId("rev"),
+            targetType: "invention",
+            targetId: inv.id,
+            action: "assign_family",
+            actorUserId: req.userId as string,
+            notes: `familyId: ${inv.familyId ?? "(none)"} -> ${resolvedFamilyId}`,
+            previousStatus: inv.status,
+            newStatus: inv.status,
+          });
+        }
+
+        await recordAuditEvent(
+          {
+            actorUserId: req.userId,
+            action: "invention_family.merged",
+            entityType: "invention_family",
+            entityId: resolvedFamilyId,
+            metadata: { sourceFamilyId, targetFamilyId, mergedInventionIds: toUpdate.map((i) => i.id) },
+          },
+          tx,
+        );
+        await recordTimelineEvent(
+          {
+            eventType: "founder_review_decision",
+            relatedEntityType: "invention_family",
+            relatedEntityId: resolvedFamilyId,
+            createdBy: req.userId as string,
+            notes: `Merged ${sourceMembers.length} invention(s) into family of "${targetMembers[0]!.title}"`,
+          },
+          tx,
+        );
+
+        return updated;
+      });
+
+      res.json(updated);
+    } catch (error) {
+      if (error instanceof MergeError) {
+        res.status(error.status).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
   },
 );
 

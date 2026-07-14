@@ -77,6 +77,7 @@ import type {
   ListResearchGapsParams,
   ListSourcesParams,
   ListTimelineEventsParams,
+  MergeInventionFamiliesInput,
   Project,
   ProjectBatch,
   ProjectInput,
@@ -2344,6 +2345,77 @@ export function useListInventionFamilies<TData = Awaited<ReturnType<typeof listI
 
 
 
+
+export const getMergeInventionFamiliesUrl = () => {
+
+
+
+
+  return `/api/invention-families/merge`
+}
+
+/**
+ * @summary Merge two family groups (each identified by the familyId key returned from GET /invention-families, which is either a real familyId or a singleton's own invention id) into one shared family
+ */
+export const mergeInventionFamilies = async (mergeInventionFamiliesInput: MergeInventionFamiliesInput, options?: RequestInit): Promise<Invention[]> => {
+
+  return customFetch<Invention[]>(getMergeInventionFamiliesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(mergeInventionFamiliesInput)
+  }
+);}
+
+
+
+
+
+export const getMergeInventionFamiliesMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mergeInventionFamilies>>, TError,{data: BodyType<MergeInventionFamiliesInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof mergeInventionFamilies>>, TError,{data: BodyType<MergeInventionFamiliesInput>}, TContext> => {
+
+const mutationKey = ['mergeInventionFamilies'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof mergeInventionFamilies>>, {data: BodyType<MergeInventionFamiliesInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  mergeInventionFamilies(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MergeInventionFamiliesMutationResult = NonNullable<Awaited<ReturnType<typeof mergeInventionFamilies>>>
+    export type MergeInventionFamiliesMutationBody = BodyType<MergeInventionFamiliesInput>
+    export type MergeInventionFamiliesMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Merge two family groups (each identified by the familyId key returned from GET /invention-families, which is either a real familyId or a singleton's own invention id) into one shared family
+ */
+export const useMergeInventionFamilies = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mergeInventionFamilies>>, TError,{data: BodyType<MergeInventionFamiliesInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof mergeInventionFamilies>>,
+        TError,
+        {data: BodyType<MergeInventionFamiliesInput>},
+        TContext
+      > => {
+      return useMutation(getMergeInventionFamiliesMutationOptions(options));
+    }
 
 export const getGetFounderReviewQueueUrl = () => {
 

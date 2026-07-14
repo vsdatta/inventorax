@@ -11,3 +11,4 @@
 - [GitHub repo ingestion is public-only](github-public-repo-ingestion.md) — no GitHub connector configured; repo import uses only unauthenticated public GitHub endpoints.
 - [Test auth seeded user ids](test-auth-seeded-user-ids.md) — `as(app, id)` test helper 401s on any id not in the real seeded TestUserId list; don't invent persona names.
 - [Deterministic scoring over AI](deterministic-scoring-over-ai.md) — workflow-gating scores should be rule-based/explainable, not AI-generated; AI is for open-ended extraction only.
+- [Invention family key convention](invention-family-key-convention.md) — a family "key" is real familyId if set, else the invention's own id; merge logic must resolve/write against that convention.

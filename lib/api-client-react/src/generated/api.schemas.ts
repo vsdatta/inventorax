@@ -1600,6 +1600,13 @@ export interface InventionFamiliesResult {
   suggestedMerges: InventionComparison[];
 }
 
+export interface MergeInventionFamiliesInput {
+  /** @minLength 1 */
+  sourceFamilyId: string;
+  /** @minLength 1 */
+  targetFamilyId: string;
+}
+
 export interface FounderReviewQueue {
   pendingCandidates?: InventionCandidate[];
   pendingCandidatesTotal: number;

@@ -1,12 +1,100 @@
 import { useState } from 'react';
 import { Link } from 'wouter';
-import { useListInventionFamilies } from '@workspace/api-client-react';
+import { useListInventionFamilies, useMergeInventionFamilies } from '@workspace/api-client-react';
 import type { Invention, InventionComparison, InventionFamilyItem } from '@workspace/api-client-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useToast } from '@/hooks/use-toast';
 import { formatDate, statusTone } from '@/lib/format';
-import { GitBranch, ChevronDown, ChevronRight } from 'lucide-react';
+import { GitBranch, ChevronDown, ChevronRight, Users } from 'lucide-react';
+
+function familyLabel(family: InventionFamilyItem): string {
+  const members = family.members as Invention[];
+  if (members.length === 1) return members[0]?.title ?? family.familyId;
+  return `Family of ${members.length} — incl. "${members[0]?.title ?? ''}"`;
+}
+
+/** Assigns `sourceFamilyId`'s group into `targetFamilyId`'s group via one merge call, then refetches. */
+function AssignFamilyDialog({
+  trigger,
+  title,
+  description,
+  sourceFamilyId,
+  candidateFamilies,
+  onDone,
+}: {
+  trigger: React.ReactNode;
+  title: string;
+  description: string;
+  sourceFamilyId: string;
+  candidateFamilies: InventionFamilyItem[];
+  onDone: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState<string>('');
+  const merge = useMergeInventionFamilies();
+  const { toast } = useToast();
+
+  async function confirm() {
+    if (!target) return;
+    try {
+      await merge.mutateAsync({ data: { sourceFamilyId, targetFamilyId: target } });
+      toast({ title: 'Family updated' });
+      setOpen(false);
+      setTarget('');
+      onDone();
+    } catch (error) {
+      toast({
+        title: 'Could not update family',
+        description: error instanceof Error ? error.message : undefined,
+        variant: 'destructive',
+      });
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <div onClick={(e) => e.stopPropagation()}>
+        <div onClick={() => setOpen(true)}>{trigger}</div>
+      </div>
+      <DialogContent onClick={(e) => e.stopPropagation()}>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        <Select value={target} onValueChange={setTarget}>
+          <SelectTrigger>
+            <SelectValue placeholder="Choose a family…" />
+          </SelectTrigger>
+          <SelectContent>
+            {candidateFamilies.map((f) => (
+              <SelectItem key={f.familyId} value={f.familyId}>
+                {familyLabel(f)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button onClick={confirm} disabled={!target || merge.isPending}>
+            {merge.isPending ? 'Assigning…' : 'Assign'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 function ComparisonEdge({ comparison }: { comparison: InventionComparison }) {
   const tone =
@@ -88,7 +176,48 @@ function FamilyCard({ family }: { family: InventionFamilyItem }) {
   );
 }
 
-function SuggestedMergeSection({ merges }: { merges: InventionComparison[] }) {
+function MergeSuggestionButton({
+  sourceFamilyId,
+  targetFamilyId,
+  onChanged,
+}: {
+  sourceFamilyId: string;
+  targetFamilyId: string;
+  onChanged: () => void;
+}) {
+  const merge = useMergeInventionFamilies();
+  const { toast } = useToast();
+
+  async function run() {
+    try {
+      await merge.mutateAsync({ data: { sourceFamilyId, targetFamilyId } });
+      toast({ title: 'Families merged' });
+      onChanged();
+    } catch (error) {
+      toast({
+        title: 'Could not merge families',
+        description: error instanceof Error ? error.message : undefined,
+        variant: 'destructive',
+      });
+    }
+  }
+
+  return (
+    <Button size="sm" variant="outline" className="gap-1.5" onClick={run} disabled={merge.isPending}>
+      <Users className="h-3.5 w-3.5" /> {merge.isPending ? 'Merging…' : 'Merge into one family'}
+    </Button>
+  );
+}
+
+function SuggestedMergeSection({
+  merges,
+  familyKeyByInventionId,
+  onChanged,
+}: {
+  merges: InventionComparison[];
+  familyKeyByInventionId: Map<string, string>;
+  onChanged: () => void;
+}) {
   if (!merges.length) return null;
   return (
     <div className="space-y-3">
@@ -96,21 +225,32 @@ function SuggestedMergeSection({ merges }: { merges: InventionComparison[] }) {
         <h2 className="text-lg font-semibold text-gray-900">Cross-family merge suggestions ({merges.length})</h2>
         <p className="text-sm text-gray-500">
           These comparisons classify two inventions currently in different families as related.
-          Use the candidate review action "assign_family" to consolidate, or leave them separate if the distinction is intentional.
+          Merge them into one family to consolidate, or leave them separate if the distinction is intentional.
         </p>
       </div>
       <div className="space-y-2">
-        {merges.map((m) => (
-          <div key={m.id} className="border rounded-md p-3 bg-amber-50 border-amber-200 space-y-1">
-            <ComparisonEdge comparison={m} />
-            {m.recommendedAction && (
-              <p className="text-xs text-amber-700 mt-1">Recommended action: {m.recommendedAction}</p>
-            )}
-            {m.similarities?.length > 0 && (
-              <p className="text-xs text-gray-600">Similarities: {m.similarities.slice(0, 3).join(' · ')}</p>
-            )}
-          </div>
-        ))}
+        {merges.map((m) => {
+          const sourceFamilyId = familyKeyByInventionId.get(m.inventionAId);
+          const targetFamilyId = familyKeyByInventionId.get(m.inventionBId);
+          return (
+            <div key={m.id} className="border rounded-md p-3 bg-amber-50 border-amber-200 space-y-2">
+              <ComparisonEdge comparison={m} />
+              {m.recommendedAction && (
+                <p className="text-xs text-amber-700 mt-1">Recommended action: {m.recommendedAction}</p>
+              )}
+              {m.similarities?.length > 0 && (
+                <p className="text-xs text-gray-600">Similarities: {m.similarities.slice(0, 3).join(' · ')}</p>
+              )}
+              {sourceFamilyId && targetFamilyId && (
+                <MergeSuggestionButton
+                  sourceFamilyId={sourceFamilyId}
+                  targetFamilyId={targetFamilyId}
+                  onChanged={onChanged}
+                />
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -134,6 +274,17 @@ export function InventionFamiliesPage() {
 
   const nonSingletons = filtered.filter((f) => (f.members as Invention[]).length > 1);
   const singletons = filtered.filter((f) => (f.members as Invention[]).length === 1);
+
+  const familyKeyByInventionId = new Map<string, string>();
+  for (const f of familyList as InventionFamilyItem[]) {
+    for (const m of f.members as Invention[]) {
+      familyKeyByInventionId.set(m.id, f.familyId);
+    }
+  }
+
+  function refresh() {
+    families.refetch();
+  }
 
   return (
     <div className="space-y-6">
@@ -173,27 +324,48 @@ export function InventionFamiliesPage() {
             {singletons.map((f) => {
               const inv = (f.members as Invention[])[0];
               if (!inv) return null;
+              const otherFamilies = (familyList as InventionFamilyItem[]).filter(
+                (other) => other.familyId !== f.familyId,
+              );
               return (
-                <Link key={f.familyId} href={`/inventions/${inv.id}`}>
-                  <Card className="cursor-pointer hover:shadow-md transition-shadow h-full">
-                    <CardContent className="pt-4 pb-3">
+                <Card key={f.familyId} className="h-full">
+                  <CardContent className="pt-4 pb-3 space-y-2">
+                    <Link href={`/inventions/${inv.id}`} className="block hover:underline">
                       <p className="text-sm font-medium text-gray-900 truncate">{inv.title}</p>
-                      <div className="flex items-center gap-1.5 mt-1.5">
-                        <Badge variant={statusTone(inv.status)}>{inv.status}</Badge>
-                        {inv.patentLabel !== 'none' && (
-                          <Badge variant="outline" className="text-xs">{inv.patentLabel}</Badge>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-                </Link>
+                    </Link>
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant={statusTone(inv.status)}>{inv.status}</Badge>
+                      {inv.patentLabel !== 'none' && (
+                        <Badge variant="outline" className="text-xs">{inv.patentLabel}</Badge>
+                      )}
+                    </div>
+                    {otherFamilies.length > 0 && (
+                      <AssignFamilyDialog
+                        trigger={
+                          <Button variant="outline" size="sm" className="gap-1.5 w-full">
+                            <Users className="h-3.5 w-3.5" /> Assign to family
+                          </Button>
+                        }
+                        title="Assign to a family"
+                        description={`Choose an existing family for "${inv.title}", or pick another unassigned invention to start a new shared family together.`}
+                        sourceFamilyId={f.familyId}
+                        candidateFamilies={otherFamilies}
+                        onDone={refresh}
+                      />
+                    )}
+                  </CardContent>
+                </Card>
               );
             })}
           </div>
         </div>
       )}
 
-      <SuggestedMergeSection merges={(suggestedMerges as InventionComparison[]) ?? []} />
+      <SuggestedMergeSection
+        merges={(suggestedMerges as InventionComparison[]) ?? []}
+        familyKeyByInventionId={familyKeyByInventionId}
+        onChanged={refresh}
+      />
 
       {filtered.length === 0 && (
         <p className="text-sm text-gray-400">No inventions match your search.</p>

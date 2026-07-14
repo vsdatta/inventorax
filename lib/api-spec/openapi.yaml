@@ -590,6 +590,25 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/InventionFamiliesResult" }
 
+  /invention-families/merge:
+    post:
+      operationId: mergeInventionFamilies
+      tags: [invention-families]
+      summary: Merge two family groups (each identified by the familyId key returned from GET /invention-families, which is either a real familyId or a singleton's own invention id) into one shared family
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MergeInventionFamiliesInput" }
+      responses:
+        "200":
+          description: Updated members of both groups, now sharing one familyId
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Invention" }
+
   /founder-review-queue:
     get:
       operationId: getFounderReviewQueue
@@ -2419,6 +2438,13 @@ components:
         suggestedMerges:
           type: array
           items: { $ref: "#/components/schemas/InventionComparison" }
+
+    MergeInventionFamiliesInput:
+      type: object
+      required: [sourceFamilyId, targetFamilyId]
+      properties:
+        sourceFamilyId: { type: string, minLength: 1 }
+        targetFamilyId: { type: string, minLength: 1 }
 
     FounderReviewQueue:
       type: object

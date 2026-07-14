@@ -12,6 +12,7 @@ import {
   architectureComponentsTable,
   commercializationReadinessTable,
   sourcesTable,
+  reviewDecisionsTable,
 } from "@workspace/db";
 import { newId } from "../src/lib/ids";
 import { computeCommercializationReadiness } from "../src/lib/commercialization";
@@ -295,6 +296,102 @@ describe("GET /api/invention-families", () => {
     await db.delete(inventionComparisonsTable).where(eq(inventionComparisonsTable.id, cmp.id));
     await db.delete(inventionsTable).where(eq(inventionsTable.id, invA.id));
     await db.delete(inventionsTable).where(eq(inventionsTable.id, invB.id));
+  });
+});
+
+describe("POST /api/invention-families/merge", () => {
+  it("merges a singleton into an existing family, making its familyId real and shared", async () => {
+    const fid = newId("fam");
+    const invA = await seedInvention({ title: "Family member A", familyId: fid });
+    const invB = await seedInvention({ title: "Family member B", familyId: fid });
+    const singleton = await seedInvention({ title: "Standalone" });
+
+    const res = await as(app, "test_founder")
+      .post("/api/invention-families/merge")
+      .send({ sourceFamilyId: singleton.id, targetFamilyId: fid });
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(1);
+    expect(res.body[0].id).toBe(singleton.id);
+    expect(res.body[0].familyId).toBe(fid);
+
+    const [reloaded] = await db.select().from(inventionsTable).where(eq(inventionsTable.id, singleton.id));
+    expect(reloaded.familyId).toBe(fid);
+
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, invA.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, invB.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, singleton.id));
+  });
+
+  it("merges two singletons into one new shared family keyed by the target's id", async () => {
+    const invA = await seedInvention({ title: "Alpha" });
+    const invB = await seedInvention({ title: "Beta" });
+
+    const res = await as(app, "test_founder")
+      .post("/api/invention-families/merge")
+      .send({ sourceFamilyId: invA.id, targetFamilyId: invB.id });
+    expect(res.status).toBe(200);
+    const ids = res.body.map((r: { id: string }) => r.id).sort();
+    expect(ids).toEqual([invA.id, invB.id].sort());
+
+    const rows = await db.select().from(inventionsTable).where(eq(inventionsTable.familyId, invB.id));
+    expect(rows.map((r) => r.id).sort()).toEqual([invA.id, invB.id].sort());
+
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, invA.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, invB.id));
+  });
+
+  it("rejects merging a locked invention", async () => {
+    const invA = await seedInvention({ title: "Locked", lockedAt: new Date() });
+    const invB = await seedInvention({ title: "Target" });
+
+    const res = await as(app, "test_founder")
+      .post("/api/invention-families/merge")
+      .send({ sourceFamilyId: invA.id, targetFamilyId: invB.id });
+    expect(res.status).toBe(409);
+
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, invA.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, invB.id));
+  });
+
+  it("rolls back the whole merge (no partial familyId writes) when any member in the batch is locked", async () => {
+    // Two source-group members that would normally both be reassigned, plus
+    // a third, locked member later in the same source group. If the merge
+    // were not transactional, the first two updates could commit before the
+    // locked-member check aborts the request.
+    const fid = newId("fam");
+    const freeA = await seedInvention({ title: "Free A", familyId: fid });
+    const freeB = await seedInvention({ title: "Free B", familyId: fid });
+    const locked = await seedInvention({ title: "Locked C", familyId: fid, lockedAt: new Date() });
+    const target = await seedInvention({ title: "Target" });
+
+    const res = await as(app, "test_founder")
+      .post("/api/invention-families/merge")
+      .send({ sourceFamilyId: fid, targetFamilyId: target.id });
+    expect(res.status).toBe(409);
+
+    const [reloadedA] = await db.select().from(inventionsTable).where(eq(inventionsTable.id, freeA.id));
+    const [reloadedB] = await db.select().from(inventionsTable).where(eq(inventionsTable.id, freeB.id));
+    const [reloadedTarget] = await db.select().from(inventionsTable).where(eq(inventionsTable.id, target.id));
+    expect(reloadedA.familyId).toBe(fid);
+    expect(reloadedB.familyId).toBe(fid);
+    expect(reloadedTarget.familyId).toBeNull();
+
+    const reviewRows = await db.select().from(reviewDecisionsTable).where(eq(reviewDecisionsTable.targetId, freeA.id));
+    expect(reviewRows).toHaveLength(0);
+
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, freeA.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, freeB.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, locked.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, target.id));
+  });
+
+  it("404s when a familyId key matches no invention", async () => {
+    const invA = await seedInvention({ title: "Solo" });
+    const res = await as(app, "test_founder")
+      .post("/api/invention-families/merge")
+      .send({ sourceFamilyId: invA.id, targetFamilyId: newId("nonexistent") });
+    expect(res.status).toBe(404);
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, invA.id));
   });
 });
 

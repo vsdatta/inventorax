@@ -96,6 +96,7 @@ export * from './listResearchDecisionsParams';
 export * from './listResearchGapsParams';
 export * from './listSourcesParams';
 export * from './listTimelineEventsParams';
+export * from './mergeInventionFamiliesInput';
 export * from './project';
 export * from './projectAnalysisMode';
 export * from './projectBatch';

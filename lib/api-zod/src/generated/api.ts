@@ -877,6 +877,36 @@ export const ListInventionFamiliesResponse = zod.object({
 
 
 /**
+ * @summary Merge two family groups (each identified by the familyId key returned from GET /invention-families, which is either a real familyId or a singleton's own invention id) into one shared family
+ */
+
+
+
+
+export const MergeInventionFamiliesBody = zod.object({
+  "sourceFamilyId": zod.string().min(1),
+  "targetFamilyId": zod.string().min(1)
+})
+
+export const MergeInventionFamiliesResponseItem = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "status": zod.string(),
+  "familyId": zod.string().nullish(),
+  "patentLabel": zod.enum(['none', 'invention_candidate', 'requires_prior_art_review', 'requires_patent_counsel']),
+  "inventorshipDisclosure": zod.string().nullish(),
+  "aiAssistanceUsed": zod.string(),
+  "aiAssistanceNotes": zod.string().nullish(),
+  "createdFromCandidateId": zod.string().nullish(),
+  "lockedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const MergeInventionFamiliesResponse = zod.array(MergeInventionFamiliesResponseItem)
+
+
+/**
  * @summary Aggregate everything currently waiting on a founder decision (pending candidates, open conflicts, invention statuses requiring review, pending research contributions/gaps, suggested merges)
  */
 export const GetFounderReviewQueueResponse = zod.object({
