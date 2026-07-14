@@ -1,0 +1,353 @@
+INVENTORAX OS — RELEASE 1.0 STABILIZATION AND SHIP READINESS
+MASTER EXECUTION PROMPT
+
+Continue automatically from the latest checkpoint.
+
+Do not restart the project.
+Do not rebuild completed work.
+Audit first, then build only what is incomplete.
+
+Execution loop:
+
+AUDIT
+→ VERIFY
+→ FIX
+→ RETEST
+→ OPTIMIZE
+→ DOCUMENT
+→ SHIP
+
+==================================================
+PRIMARY OBJECTIVE
+==================================================
+
+Freeze major feature expansion.
+
+The objective is to make InventoraX OS Release 1.0 production-ready.
+
+Every remaining task must improve:
+
+- correctness
+- reliability
+- security
+- usability
+- scalability
+- maintainability
+- documentation
+- deployment readiness
+
+==================================================
+PHASE A — RELEASE AUDIT
+==================================================
+
+Audit the complete codebase.
+
+Generate:
+
+docs/RELEASE_1_READINESS_AUDIT.md
+
+Classify every feature as:
+
+- COMPLETE
+- COMPLETE WITH MINOR ISSUES
+- PARTIAL
+- BROKEN
+- NOT STARTED
+- DEFERRED
+
+Include:
+
+- backend
+- frontend
+- database
+- security
+- ingestion
+- exports
+- graph
+- evidence
+- reports
+- testing
+- documentation
+- deployment
+
+==================================================
+PHASE B — CODE QUALITY
+==================================================
+
+Remove:
+
+- duplicated logic
+- dead code
+- unused routes
+- unused React components
+- unused hooks
+- obsolete migrations
+- stale TODOs
+- stale feature flags
+- unused environment variables
+
+Consolidate repeated patterns.
+
+Reduce technical debt.
+
+==================================================
+PHASE C — PERFORMANCE
+==================================================
+
+Profile:
+
+- dashboard
+- Source Vault
+- project ingestion
+- graph loading
+- report generation
+- DOCX generation
+- exports
+- code intelligence
+- reconciliation queries
+
+Optimize slow operations.
+
+==================================================
+PHASE D — USER EXPERIENCE
+==================================================
+
+Review every founder workflow.
+
+Goal:
+
+One intuitive workflow.
+
+Upload
+
+↓
+
+Analyze
+
+↓
+
+Review
+
+↓
+
+Approve
+
+↓
+
+Export
+
+Reduce unnecessary navigation.
+
+Improve progress reporting.
+
+Improve error messages.
+
+Improve loading states.
+
+==================================================
+PHASE E — IMPORT SANDBOX
+==================================================
+
+Before importing the full invention corpus, create a sandbox.
+
+Every import must first:
+
+- normalize
+- hash
+- classify
+- detect duplicates
+- detect aliases
+- compare against registry
+- generate reconciliation
+- require founder approval
+
+Only then enter the canonical registry.
+
+==================================================
+PHASE F — REGRESSION TESTING
+==================================================
+
+Increase automated coverage.
+
+Include:
+
+authentication
+
+authorization
+
+uploads
+
+large archives
+
+cloud links
+
+Google Drive
+
+project audit
+
+code intelligence
+
+graph
+
+timeline
+
+research DNA
+
+duplicate detection
+
+reports
+
+exports
+
+bulk actions
+
+role permissions
+
+Playwright:
+
+Run every founder workflow.
+
+==================================================
+PHASE G — DOCUMENTATION
+==================================================
+
+Generate:
+
+Founder Guide
+
+Administrator Guide
+
+Reviewer Guide
+
+Deployment Guide
+
+Security Guide
+
+Architecture Guide
+
+API Guide
+
+Database Guide
+
+Backup Guide
+
+Recovery Guide
+
+Import Guide
+
+Corpus Reconciliation Guide
+
+==================================================
+PHASE H — OPERATIONS
+==================================================
+
+Verify:
+
+backups
+
+restore
+
+logging
+
+monitoring
+
+worker recovery
+
+deployment rollback
+
+migration rollback
+
+scheduled cleanup
+
+temporary file cleanup
+
+object storage lifecycle
+
+==================================================
+PHASE I — RELEASE VERIFICATION
+==================================================
+
+Run:
+
+typecheck
+
+unit tests
+
+integration tests
+
+Playwright
+
+security audit
+
+performance audit
+
+authorization audit
+
+Verify:
+
+no broken routes
+
+no broken exports
+
+no mock implementations
+
+no placeholder pages
+
+no orphaned navigation
+
+no unauthorized access
+
+==================================================
+PHASE J — RELEASE REPORT
+==================================================
+
+Generate:
+
+docs/INVENTORAX_RELEASE_1_FINAL_REPORT.md
+
+Include:
+
+Executive Summary
+
+Feature Matrix
+
+Architecture
+
+Database
+
+Security
+
+Testing
+
+Performance
+
+Documentation
+
+Known Limitations
+
+Production Readiness
+
+Deployment Checklist
+
+Remaining Future Milestones
+
+==================================================
+RELEASE CRITERIA
+==================================================
+
+Release 1.0 is complete only when:
+
+- typecheck passes
+- automated tests pass
+- Playwright passes
+- production deployment verified
+- security verification complete
+- documentation generated
+- founder workflows polished
+- no critical bugs remain
+- no known security vulnerabilities remain
+- no core feature is mock or placeholder
+
+Do not begin importing the complete invention corpus until Release 1.0 has passed every verification gate.
+
+Proceed automatically.
