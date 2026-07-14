@@ -1,0 +1,54 @@
+export function formatBytes(bytes?: number | null): string {
+  if (!bytes && bytes !== 0) return '—';
+  if (bytes === 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+  return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+}
+
+export function formatDate(iso?: string | null): string {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+}
+
+export function statusTone(status: string): 'default' | 'secondary' | 'destructive' | 'outline' {
+  const s = status.toUpperCase();
+  if (['FAILED', 'REJECTED', 'REQUIRES_HUMAN_REVIEW'].includes(s)) return 'destructive';
+  if (['VERIFIED', 'COMPLETED', 'SUCCEEDED', 'APPROVED'].includes(s)) return 'default';
+  if (['PENDING', 'PROCESSING', 'RUNNING', 'UNDER_REVIEW', 'DECLARED_UNVERIFIED'].includes(s))
+    return 'secondary';
+  return 'outline';
+}
+
+export function sourceTypeFromFilename(filename: string): string {
+  const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+  const map: Record<string, string> = {
+    md: 'markdown',
+    markdown: 'markdown',
+    csv: 'csv',
+    txt: 'txt',
+    json: 'json',
+    yaml: 'yaml',
+    yml: 'yaml',
+    docx: 'docx',
+    pdf: 'pdf',
+    zip: 'zip',
+    ts: 'code',
+    tsx: 'code',
+    js: 'code',
+    jsx: 'code',
+    py: 'code',
+  };
+  return map[ext] ?? 'other';
+}
+
+export async function sha256Hex(file: File): Promise<string> {
+  const buffer = await file.arrayBuffer();
+  const digest = await crypto.subtle.digest('SHA-256', buffer);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}

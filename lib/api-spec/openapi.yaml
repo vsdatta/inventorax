@@ -3,13 +3,33 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: VND Inventor Intelligence OS API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: me
+    description: Current user
+  - name: sources
+    description: Source vault / import center
+  - name: projects
+    description: Project forensic audits
+  - name: inventions
+    description: Invention registry
+  - name: candidates
+    description: Candidate review queue
+  - name: evidence
+    description: Evidence items
+  - name: reconciliation
+    description: Reconciliation dashboard
+  - name: audit
+    description: Audit log
+  - name: exports
+    description: Export center
+  - name: storage
+    description: Object storage
 paths:
   /healthz:
     get:
@@ -24,6 +44,405 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /me:
+    get:
+      operationId: getMe
+      tags: [me]
+      summary: Get current authenticated user (JIT-provisioned)
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /sources:
+    get:
+      operationId: listSources
+      tags: [sources]
+      summary: List all ingested sources
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string }
+        - name: sourceType
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Sources
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Source" }
+    post:
+      operationId: createSource
+      tags: [sources]
+      summary: Register a newly-uploaded source and enqueue extraction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SourceInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Source" }
+
+  /sources/{id}:
+    get:
+      operationId: getSource
+      tags: [sources]
+      summary: Get a source
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Source
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Source" }
+        "404":
+          description: Not found
+
+  /sources/{id}/extraction-jobs:
+    get:
+      operationId: listExtractionJobsForSource
+      tags: [sources]
+      summary: List extraction jobs for a source
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Extraction jobs
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ExtractionJob" }
+    post:
+      operationId: retryExtraction
+      tags: [sources]
+      summary: Retry/re-run extraction for a source
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "201":
+          description: Extraction job created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExtractionJob" }
+
+  /projects:
+    get:
+      operationId: listProjects
+      tags: [projects]
+      summary: List forensic-audited projects
+      responses:
+        "200":
+          description: Projects
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Project" }
+    post:
+      operationId: createProject
+      tags: [projects]
+      summary: Start a forensic audit for an uploaded ZIP source
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProjectInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+
+  /projects/{id}:
+    get:
+      operationId: getProject
+      tags: [projects]
+      summary: Get a project forensic audit and its report
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Project
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "404":
+          description: Not found
+
+  /inventions:
+    get:
+      operationId: listInventions
+      tags: [inventions]
+      summary: List registered inventions
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string }
+        - name: familyId
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Inventions
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Invention" }
+
+  /inventions/{id}:
+    get:
+      operationId: getInvention
+      tags: [inventions]
+      summary: Get an invention with its evidence
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Invention detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventionDetail" }
+        "404":
+          description: Not found
+    patch:
+      operationId: updateInvention
+      tags: [inventions]
+      summary: Update invention metadata (title, description, disclosures) or lock it
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InventionUpdate" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invention" }
+        "404":
+          description: Not found
+
+  /candidates:
+    get:
+      operationId: listCandidates
+      tags: [candidates]
+      summary: List candidate inventions awaiting founder review
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string }
+        - name: projectId
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Candidates
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/InventionCandidate" }
+
+  /candidates/{id}:
+    get:
+      operationId: getCandidate
+      tags: [candidates]
+      summary: Get a candidate with its evidence
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Candidate detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventionCandidateDetail" }
+        "404":
+          description: Not found
+
+  /candidates/{id}/review:
+    post:
+      operationId: reviewCandidate
+      tags: [candidates]
+      summary: Apply a founder review decision to a candidate (mandatory human-in-the-loop gate)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CandidateReviewInput" }
+      responses:
+        "200":
+          description: Review applied
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventionCandidate" }
+        "404":
+          description: Not found
+
+  /evidence:
+    get:
+      operationId: listEvidence
+      tags: [evidence]
+      summary: List evidence items, optionally scoped to an invention or candidate
+      parameters:
+        - name: inventionId
+          in: query
+          schema: { type: string }
+        - name: candidateId
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Evidence items
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/EvidenceItem" }
+
+  /reconciliation:
+    get:
+      operationId: getReconciliation
+      tags: [reconciliation]
+      summary: Get invention-count reconciliation metrics (declared vs verified vs discrepancies)
+      responses:
+        "200":
+          description: Reconciliation metrics
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReconciliationMetrics" }
+
+  /audit-events:
+    get:
+      operationId: listAuditEvents
+      tags: [audit]
+      summary: List the immutable audit log
+      parameters:
+        - name: entityType
+          in: query
+          schema: { type: string }
+        - name: entityId
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Audit events
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AuditEvent" }
+
+  /exports:
+    get:
+      operationId: listExports
+      tags: [exports]
+      summary: List export jobs
+      responses:
+        "200":
+          description: Exports
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Export" }
+    post:
+      operationId: createExport
+      tags: [exports]
+      summary: Request a new export (CSV/JSON/MD/DOCX) of a registry scope
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExportInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Export" }
+
+  /exports/{id}:
+    get:
+      operationId: getExport
+      tags: [exports]
+      summary: Get export status / download path
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Export
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Export" }
+        "404":
+          description: Not found
+
+  /storage/uploads/request-url:
+    post:
+      operationId: requestUploadUrl
+      tags: [storage]
+      summary: Request a presigned URL to upload a file
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RequestUploadUrlInput" }
+      responses:
+        "200":
+          description: Presigned URL
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RequestUploadUrlResult" }
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +453,248 @@ components:
       required:
         - status
 
+    User:
+      type: object
+      required: [id, email, role, createdAt]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        name: { type: ["string", "null"] }
+        role: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    Source:
+      type: object
+      required: [id, uploadedBy, filename, mimeType, sizeBytes, sha256, objectPath, sourceType, origin, status, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        uploadedBy: { type: string }
+        filename: { type: string }
+        mimeType: { type: string }
+        sizeBytes: { type: integer }
+        sha256: { type: string }
+        objectPath: { type: string }
+        sourceType: { type: string }
+        origin: { type: string }
+        status: { type: string }
+        ingestNotes: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    SourceInput:
+      type: object
+      required: [filename, mimeType, sizeBytes, sha256, objectPath, sourceType]
+      properties:
+        filename: { type: string, minLength: 1 }
+        mimeType: { type: string }
+        sizeBytes: { type: integer, minimum: 0 }
+        sha256: { type: string }
+        objectPath: { type: string }
+        sourceType: { type: string, enum: [markdown, csv, txt, json, yaml, docx, pdf, zip, code, other] }
+        origin: { type: string, enum: [upload, registry_import, csv_ledger_import] }
+
+    ExtractionJob:
+      type: object
+      required: [id, sourceId, status, attempts, createdAt]
+      properties:
+        id: { type: string }
+        sourceId: { type: string }
+        status: { type: string }
+        attempts: { type: integer }
+        error: { type: ["string", "null"] }
+        resultSummary: {}
+        startedAt: { type: ["string", "null"], format: date-time }
+        finishedAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+
+    Project:
+      type: object
+      required: [id, sourceId, name, status, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        sourceId: { type: string }
+        name: { type: string }
+        status: { type: string }
+        fileCount: { type: ["integer", "null"] }
+        totalSizeBytes: { type: ["integer", "null"] }
+        architectureSummary: {}
+        dbApiMap: {}
+        securityFindings: {}
+        duplicateMatches: {}
+        missingEvidence: {}
+        reportObjectPath: { type: ["string", "null"] }
+        error: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    ProjectInput:
+      type: object
+      required: [sourceId, name]
+      properties:
+        sourceId: { type: string }
+        name: { type: string, minLength: 1 }
+
+    Invention:
+      type: object
+      required: [id, title, description, status, aiAssistanceUsed, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        description: { type: string }
+        status: { type: string }
+        familyId: { type: ["string", "null"] }
+        inventorshipDisclosure: { type: ["string", "null"] }
+        aiAssistanceUsed: { type: string }
+        aiAssistanceNotes: { type: ["string", "null"] }
+        createdFromCandidateId: { type: ["string", "null"] }
+        lockedAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    InventionDetail:
+      allOf:
+        - $ref: "#/components/schemas/Invention"
+        - type: object
+          required: [evidence]
+          properties:
+            evidence:
+              type: array
+              items: { $ref: "#/components/schemas/EvidenceItem" }
+
+    InventionUpdate:
+      type: object
+      properties:
+        title: { type: string, minLength: 1 }
+        description: { type: string, minLength: 1 }
+        inventorshipDisclosure: { type: string }
+        aiAssistanceUsed: { type: string, enum: [yes, no, unknown] }
+        aiAssistanceNotes: { type: string }
+        familyId: { type: string }
+        locked: { type: boolean }
+
+    InventionCandidate:
+      type: object
+      required: [id, title, description, status, createdAt]
+      properties:
+        id: { type: string }
+        projectId: { type: ["string", "null"] }
+        sourceId: { type: ["string", "null"] }
+        title: { type: string }
+        description: { type: string }
+        rationale: { type: ["string", "null"] }
+        similarInventionIds:
+          type: array
+          items: { type: string }
+        status: { type: string }
+        reviewedBy: { type: ["string", "null"] }
+        reviewedAt: { type: ["string", "null"], format: date-time }
+        reviewNotes: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+
+    InventionCandidateDetail:
+      allOf:
+        - $ref: "#/components/schemas/InventionCandidate"
+        - type: object
+          required: [evidence]
+          properties:
+            evidence:
+              type: array
+              items: { $ref: "#/components/schemas/EvidenceItem" }
+
+    CandidateReviewInput:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [approve, reject, merge, duplicate, variation, improvement, request_evidence, rename, assign_family, lock]
+        notes: { type: string }
+        title: { type: string }
+        familyId: { type: string }
+        mergeIntoInventionId: { type: string }
+
+    EvidenceItem:
+      type: object
+      required: [id, sourceId, excerpt, sourceSha256, createdAt]
+      properties:
+        id: { type: string }
+        inventionId: { type: ["string", "null"] }
+        candidateId: { type: ["string", "null"] }
+        sourceId: { type: string }
+        locator: {}
+        excerpt: { type: string }
+        sourceSha256: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    ReconciliationMetrics:
+      type: object
+      required: [declaredTotal, verifiedTotal, underReviewTotal, requiresHumanReviewTotal, duplicateTotal, discrepancies, byStatus]
+      properties:
+        declaredTotal: { type: integer }
+        verifiedTotal: { type: integer }
+        underReviewTotal: { type: integer }
+        requiresHumanReviewTotal: { type: integer }
+        duplicateTotal: { type: integer }
+        discrepancies:
+          type: array
+          items: { $ref: "#/components/schemas/ReconciliationDiscrepancy" }
+        byStatus:
+          type: object
+          additionalProperties: { type: integer }
+
+    ReconciliationDiscrepancy:
+      type: object
+      required: [description, severity]
+      properties:
+        description: { type: string }
+        severity: { type: string, enum: [info, warning, critical] }
+        relatedInventionId: { type: string }
+
+    AuditEvent:
+      type: object
+      required: [id, action, entityType, createdAt]
+      properties:
+        id: { type: string }
+        actorUserId: { type: ["string", "null"] }
+        action: { type: string }
+        entityType: { type: string }
+        entityId: { type: ["string", "null"] }
+        metadata: {}
+        createdAt: { type: string, format: date-time }
+
+    Export:
+      type: object
+      required: [id, requestedBy, exportType, scope, status, createdAt]
+      properties:
+        id: { type: string }
+        requestedBy: { type: string }
+        exportType: { type: string }
+        scope: { type: string }
+        scopeId: { type: ["string", "null"] }
+        status: { type: string }
+        objectPath: { type: ["string", "null"] }
+        error: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+
+    ExportInput:
+      type: object
+      required: [exportType, scope]
+      properties:
+        exportType: { type: string, enum: [csv, json, md, docx] }
+        scope: { type: string, enum: [invention_registry, project_audit, evidence_bundle] }
+        scopeId: { type: string }
+
+    RequestUploadUrlInput:
+      type: object
+      required: [name, size, contentType]
+      properties:
+        name: { type: string }
+        size: { type: integer }
+        contentType: { type: string }
+
+    RequestUploadUrlResult:
+      type: object
+      required: [uploadURL, objectPath]
+      properties:
+        uploadURL: { type: string }
+        objectPath: { type: string }

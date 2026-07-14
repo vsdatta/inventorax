@@ -1,0 +1,4 @@
+- [Grounded AI without embeddings](grounded-ai-no-embeddings.md) — Replit AI Integrations OpenAI proxy has no embeddings endpoint; use grounded chat-completion + keyword/Jaccard matching instead of vector search.
+- [pdf-parse v2 API shape](pdf-parse-v2-class-api.md) — v2 exports a `PDFParse` class, not a default extraction function.
+- [Founder-gated invention promotion](founder-gated-invention-promotion.md) — only one review endpoint may create/mutate invention rows; a durable architectural rule.
+- [Orval hook generic + queryKey quirk](orval-hook-enabled-querykey.md) — passing bare `{ query: { enabled } }` to generated single-item hooks fails typecheck; needs explicit generic + queryKey.

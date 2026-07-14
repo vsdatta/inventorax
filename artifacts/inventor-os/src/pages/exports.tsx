@@ -1,0 +1,129 @@
+import { useState } from 'react';
+import { useListExports, useCreateExport } from '@workspace/api-client-react';
+import type { ExportInputExportType, ExportInputScope } from '@workspace/api-client-react';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { useToast } from '@/hooks/use-toast';
+import { formatDate, statusTone } from '@/lib/format';
+
+export function ExportsPage() {
+  const exportsList = useListExports();
+  const createExport = useCreateExport();
+  const { toast } = useToast();
+  const [exportType, setExportType] = useState<ExportInputExportType>('csv');
+  const [scope, setScope] = useState<ExportInputScope>('invention_registry');
+
+  async function generate() {
+    try {
+      const result = await createExport.mutateAsync({ data: { exportType, scope } });
+      if (result.status === 'failed') {
+        toast({ title: 'Export failed', description: result.error ?? undefined, variant: 'destructive' });
+      } else {
+        toast({ title: 'Export ready' });
+      }
+      exportsList.refetch();
+    } catch (error) {
+      toast({ title: 'Export failed', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold text-gray-900">Exports</h1>
+        <p className="mt-1 text-sm text-gray-500">
+          Generate real CSV, JSON, or Markdown exports of the registry and project audits. DOCX is not yet available.
+        </p>
+      </div>
+
+      <Card>
+        <CardContent className="pt-6 flex flex-wrap items-end gap-3">
+          <div>
+            <label className="text-sm font-medium text-gray-700">Scope</label>
+            <Select value={scope} onValueChange={(v) => setScope(v as ExportInputScope)}>
+              <SelectTrigger className="mt-1 w-56"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="invention_registry">Invention registry</SelectItem>
+                <SelectItem value="project_audit">Project audit</SelectItem>
+                <SelectItem value="evidence_bundle">Evidence bundle</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700">Format</label>
+            <Select value={exportType} onValueChange={(v) => setExportType(v as ExportInputExportType)}>
+              <SelectTrigger className="mt-1 w-36"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="csv">CSV</SelectItem>
+                <SelectItem value="json">JSON</SelectItem>
+                <SelectItem value="md">Markdown</SelectItem>
+                <SelectItem value="docx">DOCX</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <Button onClick={generate} disabled={createExport.isPending}>Generate export</Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Scope</TableHead>
+                <TableHead>Format</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Created</TableHead>
+                <TableHead>File</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {exportsList.data?.length ? (
+                exportsList.data.map((e) => (
+                  <TableRow key={e.id}>
+                    <TableCell className="text-gray-700">{e.scope}</TableCell>
+                    <TableCell className="uppercase text-gray-500">{e.exportType}</TableCell>
+                    <TableCell><Badge variant={statusTone(e.status)}>{e.status}</Badge></TableCell>
+                    <TableCell className="text-gray-500">{formatDate(e.createdAt)}</TableCell>
+                    <TableCell>
+                      {e.objectPath ? (
+                        <a
+                          href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}api/storage/objects${e.objectPath.replace('/objects', '')}`}
+                          className="text-gray-900 underline underline-offset-2 text-sm"
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Download
+                        </a>
+                      ) : e.error ? (
+                        <span className="text-xs text-red-600">{e.error}</span>
+                      ) : (
+                        '—'
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center text-gray-400 py-10">
+                    {exportsList.isLoading ? 'Loading…' : 'No exports generated yet.'}
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
