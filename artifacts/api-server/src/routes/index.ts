@@ -26,6 +26,10 @@ import rolesRouter from "./roles";
 import drivePermissionsRouter from "./drivePermissions";
 import docxExportsRouter from "./docxExports";
 import cloudLinksRouter from "./cloudLinks";
+import codeIntelligenceRouter from "./codeIntelligence";
+import inventionFamiliesRouter from "./inventionFamilies";
+import commercializationRouter from "./commercialization";
+import founderReviewRouter from "./founderReview";
 
 const router: IRouter = Router();
 
@@ -56,5 +60,9 @@ router.use(rolesRouter);
 router.use(drivePermissionsRouter);
 router.use(docxExportsRouter);
 router.use(cloudLinksRouter);
+router.use(codeIntelligenceRouter);
+router.use(inventionFamiliesRouter);
+router.use(commercializationRouter);
+router.use(founderReviewRouter);
 
 export default router;

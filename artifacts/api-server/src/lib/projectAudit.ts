@@ -9,6 +9,8 @@ import {
   inventionCandidatesTable,
   inventionsTable,
   evidenceItemsTable,
+  codeSymbolsTable,
+  architectureComponentsTable,
   type Project,
   type Source,
 } from "@workspace/db";
@@ -338,6 +340,21 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       textSamples,
     });
 
+    const codeSymbols = await extractCodeSymbols({
+      projectName: project.name,
+      textSamples,
+    });
+    const architectureComponents = await mapArchitectureComponents({
+      projectName: project.name,
+      symbols: codeSymbols,
+    });
+    await persistCodeIntelligence({
+      projectId,
+      sourceId: source.id,
+      symbols: codeSymbols,
+      components: architectureComponents,
+    });
+
     const missingEvidence: string[] = [];
     if (textSamples.length === 0) {
       missingEvidence.push(
@@ -492,6 +509,21 @@ async function runReEvaluate(project: Project, source: Source): Promise<void> {
     projectName: project.name,
     inventory: retained.inventory,
     textSamples: retained.textSamples,
+  });
+
+  const codeSymbols = await extractCodeSymbols({
+    projectName: project.name,
+    textSamples: retained.textSamples,
+  });
+  const architectureComponents = await mapArchitectureComponents({
+    projectName: project.name,
+    symbols: codeSymbols,
+  });
+  await persistCodeIntelligence({
+    projectId: project.id,
+    sourceId: source.id,
+    symbols: codeSymbols,
+    components: architectureComponents,
   });
 
   await db
@@ -650,6 +682,182 @@ async function summarizeArchitecture(params: {
   } catch (error) {
     logger.warn({ err: error }, "architecture summary skipped");
     return { fileTypeCounts: extCounts, notes: "AI summary unavailable" };
+  }
+}
+
+interface ProposedCodeSymbol {
+  file: string;
+  symbolType: string;
+  name: string;
+  description: string;
+  excerpt: string;
+}
+
+/**
+ * Grounded, citable code-symbol extraction — the structured counterpart to
+ * summarizeArchitecture()'s free-text summary. Every symbol must cite a real
+ * file + excerpt from the corpus. Returns an empty array (never a fabricated
+ * one) when there is no AI key or no text samples, matching the degrade
+ * pattern used by extractCandidatesFromCode().
+ */
+async function extractCodeSymbols(params: {
+  projectName: string;
+  textSamples: TextSample[];
+}): Promise<ProposedCodeSymbol[]> {
+  if (!process.env.AI_INTEGRATIONS_OPENAI_API_KEY || params.textSamples.length === 0) {
+    return [];
+  }
+  try {
+    const { openai } = await import("@workspace/integrations-openai-ai-server");
+    const sample = params.textSamples
+      .slice(0, 20)
+      .map((s) => `--- ${s.file} ---\n${s.text}`)
+      .join("\n\n");
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-5.4",
+      max_completion_tokens: 4096,
+      messages: [
+        {
+          role: "system",
+          content:
+            "You are a senior software architect performing a static, read-only " +
+            "review of an uploaded codebase. Identify the notable code symbols " +
+            "(modules, classes, functions, UI components, API endpoints, or DB " +
+            "schema definitions) that are actually present in the provided " +
+            "excerpts. Every symbol must cite the exact file and a verbatim " +
+            "excerpt it was found in — never invent a symbol that isn't shown. " +
+            "If nothing qualifies, return an empty array. Respond with strict " +
+            'JSON: {"symbols":[{"file":string,"symbolType":' +
+            '"module"|"class"|"function"|"component"|"api_endpoint"|"db_schema"|"other",' +
+            '"name":string,"description":string,"excerpt":string}]}',
+        },
+        { role: "user", content: `Project: ${params.projectName}\n\n${sample}` },
+      ],
+      response_format: { type: "json_object" },
+    });
+
+    const content = response.choices[0]?.message?.content;
+    if (!content) return [];
+    const parsed = JSON.parse(content) as { symbols?: ProposedCodeSymbol[] };
+    return (parsed.symbols ?? []).filter(
+      (s) => s.file && s.name && s.description && s.excerpt,
+    );
+  } catch (error) {
+    logger.warn({ err: error }, "code symbol extraction skipped");
+    return [];
+  }
+}
+
+interface ProposedArchitectureComponent {
+  layer: string;
+  name: string;
+  description: string;
+  evidenceSymbolNames: string[];
+}
+
+/**
+ * Groups already-extracted code symbols into architecture components
+ * (frontend/backend/database/integration/infra layers). Evidence links are
+ * restricted to symbol names that were actually extracted in this run, so a
+ * component can never point at fabricated evidence.
+ */
+async function mapArchitectureComponents(params: {
+  projectName: string;
+  symbols: ProposedCodeSymbol[];
+}): Promise<ProposedArchitectureComponent[]> {
+  if (!process.env.AI_INTEGRATIONS_OPENAI_API_KEY || params.symbols.length === 0) {
+    return [];
+  }
+  try {
+    const { openai } = await import("@workspace/integrations-openai-ai-server");
+    const symbolList = params.symbols
+      .slice(0, 60)
+      .map((s) => `- [${s.symbolType}] ${s.name} (${s.file}): ${s.description}`)
+      .join("\n");
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-5.4",
+      max_completion_tokens: 3000,
+      messages: [
+        {
+          role: "system",
+          content:
+            "You are a senior software architect. Group the following already-" +
+            "extracted, verified code symbols into higher-level architecture " +
+            "components (e.g. 'Auth API', 'React dashboard shell', 'Postgres " +
+            "schema'). Each component's evidenceSymbolNames must be an exact " +
+            "subset of the symbol names given below — never invent a name not " +
+            "in the list, and never fabricate a component with no symbols. " +
+            'Respond with strict JSON: {"components":[{"layer":' +
+            '"frontend"|"backend"|"database"|"integration"|"infra"|"other",' +
+            '"name":string,"description":string,"evidenceSymbolNames":string[]}]}',
+        },
+        { role: "user", content: `Project: ${params.projectName}\n\nSymbols:\n${symbolList}` },
+      ],
+      response_format: { type: "json_object" },
+    });
+
+    const content = response.choices[0]?.message?.content;
+    if (!content) return [];
+    const parsed = JSON.parse(content) as { components?: ProposedArchitectureComponent[] };
+    const knownNames = new Set(params.symbols.map((s) => s.name));
+    return (parsed.components ?? [])
+      .filter((c) => c.name && c.description && c.evidenceSymbolNames?.length)
+      .map((c) => ({
+        ...c,
+        evidenceSymbolNames: c.evidenceSymbolNames.filter((n) => knownNames.has(n)),
+      }))
+      .filter((c) => c.evidenceSymbolNames.length > 0);
+  } catch (error) {
+    logger.warn({ err: error }, "architecture component mapping skipped");
+    return [];
+  }
+}
+
+/**
+ * Persists grounded code symbols + architecture components for a project.
+ * Idempotent-ish for re-runs: since projects are versioned (each re-audit/
+ * re-evaluate creates a new project row), rows are simply inserted against
+ * the current project id — no cross-version cleanup needed.
+ */
+async function persistCodeIntelligence(params: {
+  projectId: string;
+  sourceId: string;
+  symbols: ProposedCodeSymbol[];
+  components: ProposedArchitectureComponent[];
+}): Promise<void> {
+  const nameToId = new Map<string, string>();
+  for (const s of params.symbols) {
+    const [row] = await db
+      .insert(codeSymbolsTable)
+      .values({
+        id: newId("sym"),
+        projectId: params.projectId,
+        sourceId: params.sourceId,
+        filePath: s.file,
+        symbolType: s.symbolType || "other",
+        name: s.name,
+        description: s.description,
+        excerpt: s.excerpt,
+      })
+      .returning();
+    nameToId.set(s.name, row.id);
+  }
+
+  for (const c of params.components) {
+    const evidenceSymbolIds = c.evidenceSymbolNames
+      .map((n) => nameToId.get(n))
+      .filter((id): id is string => Boolean(id));
+    if (evidenceSymbolIds.length === 0) continue;
+    await db.insert(architectureComponentsTable).values({
+      id: newId("arch"),
+      projectId: params.projectId,
+      layer: c.layer || "other",
+      name: c.name,
+      description: c.description,
+      evidenceSymbolIds,
+    });
   }
 }
 

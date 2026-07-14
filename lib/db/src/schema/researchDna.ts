@@ -122,6 +122,25 @@ export const commercializationPathsTable = pgTable("commercialization_paths", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// Rule-based, explainable commercialization-readiness score for an
+// invention (0-100). Deliberately NOT AI-generated — every factor is a real,
+// checkable signal already recorded elsewhere (evidence, disclosure,
+// validation, patent-path progress), so the score never depends on AI
+// availability and is always defensible to a founder. Each compute call
+// inserts a new row so score history is preserved; callers read the most
+// recent row per inventionId.
+export const commercializationReadinessTable = pgTable(
+  "commercialization_readiness",
+  {
+    id: text("id").primaryKey(),
+    inventionId: text("invention_id").notNull(),
+    score: integer("score").notNull(), // 0-100
+    factors: jsonb("factors").notNull(), // [{ label, met, weight, detail }]
+    rationale: text("rationale").notNull(),
+    computedAt: timestamp("computed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+);
+
 export const publicationOpportunitiesTable = pgTable(
   "publication_opportunities",
   {
@@ -145,6 +164,7 @@ export const insertValidationRecordSchema = createInsertSchema(validationRecords
 export const insertLimitationRecordSchema = createInsertSchema(limitationRecordsTable).omit({ id: true, createdAt: true });
 export const insertCommercializationPathSchema = createInsertSchema(commercializationPathsTable).omit({ id: true, createdAt: true });
 export const insertPublicationOpportunitySchema = createInsertSchema(publicationOpportunitiesTable).omit({ id: true, createdAt: true });
+export const insertCommercializationReadinessSchema = createInsertSchema(commercializationReadinessTable).omit({ id: true, computedAt: true });
 
 export type ResearchDomain = typeof researchDomainsTable.$inferSelect;
 export type ResearchTheme = typeof researchThemesTable.$inferSelect;
@@ -157,4 +177,6 @@ export type ValidationRecord = typeof validationRecordsTable.$inferSelect;
 export type LimitationRecord = typeof limitationRecordsTable.$inferSelect;
 export type CommercializationPath = typeof commercializationPathsTable.$inferSelect;
 export type PublicationOpportunity = typeof publicationOpportunitiesTable.$inferSelect;
+export type CommercializationReadiness = typeof commercializationReadinessTable.$inferSelect;
+export type InsertCommercializationReadiness = z.infer<typeof insertCommercializationReadinessSchema>;
 export type InsertResearchContribution = z.infer<typeof insertResearchContributionSchema>;

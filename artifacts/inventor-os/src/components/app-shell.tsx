@@ -16,6 +16,8 @@ import {
   GraduationCap,
   Users,
   CloudCog,
+  GitBranch,
+  ShieldCheck,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -35,6 +37,8 @@ const NAV_ITEMS = [
   { href: '/exports', label: 'Exports', icon: DownloadCloud },
   { href: '/roles', label: 'Roles', icon: Users },
   { href: '/drive-permissions', label: 'Drive Permissions', icon: CloudCog },
+  { href: '/founder-review', label: 'Review Command Center', icon: ShieldCheck },
+  { href: '/invention-families', label: 'Family Explorer', icon: GitBranch },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {

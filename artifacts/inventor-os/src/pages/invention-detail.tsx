@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { useParams, Link } from 'wouter';
-import { useGetInvention, useUpdateInvention } from '@workspace/api-client-react';
-import type { InventionDetail } from '@workspace/api-client-react';
+import {
+  useGetInvention,
+  useUpdateInvention,
+  useGetInventionReadiness,
+  useComputeInventionReadiness,
+  useListCommercializationPaths,
+  useCreateCommercializationPath,
+} from '@workspace/api-client-react';
+import type { InventionDetail, CommercializationReadiness } from '@workspace/api-client-react';
 import type { InventionUpdateAiAssistanceUsed, InventionUpdatePatentLabel } from '@workspace/api-client-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -10,7 +17,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { formatDate, statusTone } from '@/lib/format';
-import { ArrowLeft, Lock } from 'lucide-react';
+import { ArrowLeft, Lock, RefreshCw, TrendingUp } from 'lucide-react';
 
 export function InventionDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -18,10 +25,20 @@ export function InventionDetailPage() {
     query: { enabled: Boolean(id), queryKey: ['invention', id] },
   });
   const update = useUpdateInvention();
+  const readiness = useGetInventionReadiness<CommercializationReadiness>(id ?? '', {
+    query: { enabled: Boolean(id), queryKey: ['readiness', id], retry: false },
+  });
+  const computeReadiness = useComputeInventionReadiness();
+  const paths = useListCommercializationPaths({ inventionId: id ?? '' }, {
+    query: { enabled: Boolean(id), queryKey: ['cpaths', id] },
+  });
+  const createPath = useCreateCommercializationPath();
   const { toast } = useToast();
   const [disclosure, setDisclosure] = useState('');
   const [aiUsed, setAiUsed] = useState<InventionUpdateAiAssistanceUsed>('unknown');
   const [aiNotes, setAiNotes] = useState('');
+  const [newPathType, setNewPathType] = useState('licensing');
+  const [newPathDesc, setNewPathDesc] = useState('');
 
   if (invention.isLoading) return <p className="text-gray-500">Loading…</p>;
   if (!invention.data) return <p className="text-gray-500">Invention not found.</p>;
@@ -52,6 +69,34 @@ export function InventionDetailPage() {
       invention.refetch();
     } catch (error) {
       toast({ title: 'Update failed', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+    }
+  }
+
+  async function recomputeReadiness() {
+    try {
+      await computeReadiness.mutateAsync({ id: id! });
+      toast({ title: 'Readiness score updated' });
+      readiness.refetch();
+    } catch (error) {
+      toast({ title: 'Compute failed', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+    }
+  }
+
+  async function addPath() {
+    if (!newPathDesc.trim()) return;
+    try {
+      await createPath.mutateAsync({
+        data: {
+          inventionId: id!,
+          pathType: newPathType as 'licensing' | 'product' | 'internal_tool' | 'spinoff',
+          description: newPathDesc.trim(),
+        },
+      });
+      toast({ title: 'Path added' });
+      setNewPathDesc('');
+      paths.refetch();
+    } catch (error) {
+      toast({ title: 'Failed to add path', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
     }
   }
 
@@ -121,6 +166,90 @@ export function InventionDetailPage() {
                 "{e.excerpt}"
               </blockquote>
             ))
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <TrendingUp className="h-4 w-4" /> Commercialization readiness
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {readiness.data ? (
+            <div className="space-y-2">
+              <div className="flex items-center gap-3">
+                <div className="text-3xl font-bold text-gray-900">{readiness.data.score}<span className="text-base font-normal text-gray-400">/100</span></div>
+                <div className="flex-1 bg-gray-100 rounded-full h-2.5">
+                  <div
+                    className="h-2.5 rounded-full bg-emerald-500"
+                    style={{ width: `${readiness.data.score}%` }}
+                  />
+                </div>
+              </div>
+              <p className="text-sm text-gray-600">{readiness.data.rationale}</p>
+              <div className="space-y-1">
+                {((readiness.data.factors as { label: string; met: boolean; weight: number; detail: string }[]) ?? []).map((f, i) => (
+                  <div key={i} className="flex items-start gap-2 text-xs">
+                    <span className={f.met ? 'text-emerald-600' : 'text-gray-400'}>
+                      {f.met ? '✓' : '○'}
+                    </span>
+                    <span className={f.met ? 'text-gray-700' : 'text-gray-400'}>
+                      <span className="font-medium">{f.label}</span> (+{f.weight}) — {f.detail}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-gray-400">Computed {formatDate(readiness.data.computedAt)}</p>
+            </div>
+          ) : (
+            <p className="text-sm text-amber-700">No readiness score computed yet. Rule-based scoring uses evidence, disclosure, validation, and review status — no AI key required.</p>
+          )}
+          <Button size="sm" variant="outline" onClick={recomputeReadiness} disabled={computeReadiness.isPending}>
+            <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+            {readiness.data ? 'Recompute score' : 'Compute score'}
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Commercialization paths</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          {(paths.data?.length ?? 0) === 0 ? (
+            <p className="text-sm text-gray-400">No commercialization paths recorded yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {paths.data?.map((p) => (
+                <div key={p.id} className="flex items-start gap-2 border-b border-gray-100 pb-2 last:border-0">
+                  <Badge variant="outline">{p.pathType}</Badge>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-gray-700">{p.description}</p>
+                  </div>
+                  <Badge variant={statusTone(p.status)}>{p.status}</Badge>
+                </div>
+              ))}
+            </div>
+          )}
+          {!locked && (
+            <div className="flex flex-wrap items-end gap-2 pt-2 border-t border-gray-100">
+              <Select value={newPathType} onValueChange={setNewPathType}>
+                <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="licensing">Licensing</SelectItem>
+                  <SelectItem value="product">Product</SelectItem>
+                  <SelectItem value="internal_tool">Internal tool</SelectItem>
+                  <SelectItem value="spinoff">Spinoff</SelectItem>
+                </SelectContent>
+              </Select>
+              <input
+                className="flex-1 min-w-[180px] border border-gray-200 rounded-md px-3 py-2 text-sm"
+                placeholder="Brief path description…"
+                value={newPathDesc}
+                onChange={(e) => setNewPathDesc(e.target.value)}
+              />
+              <Button size="sm" onClick={addPath} disabled={createPath.isPending || !newPathDesc.trim()}>Add path</Button>
+            </div>
           )}
         </CardContent>
       </Card>

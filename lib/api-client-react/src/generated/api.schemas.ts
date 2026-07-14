@@ -1467,6 +1467,156 @@ export interface DocxExportInput {
   scopeId?: string;
 }
 
+export type CodeSymbolSymbolType = typeof CodeSymbolSymbolType[keyof typeof CodeSymbolSymbolType];
+
+
+export const CodeSymbolSymbolType = {
+  module: 'module',
+  class: 'class',
+  function: 'function',
+  component: 'component',
+  api_endpoint: 'api_endpoint',
+  db_schema: 'db_schema',
+  other: 'other',
+} as const;
+
+export interface CodeSymbol {
+  id: string;
+  projectId: string;
+  /** @nullable */
+  sourceId?: string | null;
+  filePath: string;
+  symbolType: CodeSymbolSymbolType;
+  name: string;
+  description: string;
+  excerpt: string;
+  createdAt: string;
+}
+
+export type ArchitectureComponentLayer = typeof ArchitectureComponentLayer[keyof typeof ArchitectureComponentLayer];
+
+
+export const ArchitectureComponentLayer = {
+  frontend: 'frontend',
+  backend: 'backend',
+  database: 'database',
+  integration: 'integration',
+  infra: 'infra',
+  other: 'other',
+} as const;
+
+export interface ArchitectureComponent {
+  id: string;
+  projectId: string;
+  layer: ArchitectureComponentLayer;
+  name: string;
+  description: string;
+  /** @nullable */
+  evidenceSymbolIds?: string[] | null;
+  evidenceSymbols?: CodeSymbol[];
+  createdAt: string;
+}
+
+export interface CommercializationReadiness {
+  id: string;
+  inventionId: string;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  score: number;
+  factors: unknown;
+  rationale: string;
+  computedAt: string;
+}
+
+export type CommercializationPathPathType = typeof CommercializationPathPathType[keyof typeof CommercializationPathPathType];
+
+
+export const CommercializationPathPathType = {
+  licensing: 'licensing',
+  product: 'product',
+  internal_tool: 'internal_tool',
+  spinoff: 'spinoff',
+} as const;
+
+export type CommercializationPathStatus = typeof CommercializationPathStatus[keyof typeof CommercializationPathStatus];
+
+
+export const CommercializationPathStatus = {
+  proposed: 'proposed',
+  active: 'active',
+  shelved: 'shelved',
+} as const;
+
+export interface CommercializationPath {
+  id: string;
+  /** @nullable */
+  inventionId?: string | null;
+  /** @nullable */
+  contributionId?: string | null;
+  pathType: CommercializationPathPathType;
+  description: string;
+  status: CommercializationPathStatus;
+  createdAt: string;
+}
+
+export type CommercializationPathInputPathType = typeof CommercializationPathInputPathType[keyof typeof CommercializationPathInputPathType];
+
+
+export const CommercializationPathInputPathType = {
+  licensing: 'licensing',
+  product: 'product',
+  internal_tool: 'internal_tool',
+  spinoff: 'spinoff',
+} as const;
+
+export type CommercializationPathInputStatus = typeof CommercializationPathInputStatus[keyof typeof CommercializationPathInputStatus];
+
+
+export const CommercializationPathInputStatus = {
+  proposed: 'proposed',
+  active: 'active',
+  shelved: 'shelved',
+} as const;
+
+export interface CommercializationPathInput {
+  inventionId?: string;
+  contributionId?: string;
+  pathType: CommercializationPathInputPathType;
+  /** @minLength 1 */
+  description: string;
+  status?: CommercializationPathInputStatus;
+}
+
+export interface InventionFamilyItem {
+  familyId: string;
+  members: Invention[];
+  internalComparisons: InventionComparison[];
+}
+
+export interface InventionFamiliesResult {
+  families: InventionFamilyItem[];
+  suggestedMerges: InventionComparison[];
+}
+
+export interface FounderReviewQueue {
+  pendingCandidates?: InventionCandidate[];
+  pendingCandidatesTotal: number;
+  needsEvidenceCandidates?: InventionCandidate[];
+  needsEvidenceCandidatesTotal: number;
+  openConflicts?: SourceConflict[];
+  openConflictsTotal: number;
+  requiresHumanReviewInventions?: Invention[];
+  requiresHumanReviewInventionsTotal: number;
+  pendingContributions?: ResearchContribution[];
+  pendingContributionsTotal: number;
+  pendingGaps?: ResearchGap[];
+  pendingGapsTotal: number;
+  suggestedMerges?: InventionComparison[];
+  suggestedMergesTotal: number;
+}
+
 export type ListSourcesParams = {
 status?: string;
 sourceType?: string;
@@ -1475,6 +1625,10 @@ sourceType?: string;
 export type ListInventionsParams = {
 status?: string;
 familyId?: string;
+};
+
+export type ListCommercializationPathsParams = {
+inventionId?: string;
 };
 
 export type ListCandidatesParams = {

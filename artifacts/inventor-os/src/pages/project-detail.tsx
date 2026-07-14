@@ -16,6 +16,7 @@ import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
 import { formatBytes, formatDate, statusTone } from '@/lib/format';
 import { ArrowLeft, RotateCcw, History, GitCompare, AlertTriangle } from 'lucide-react';
+import { ProjectCodeIntelligenceSection } from './project-code-intelligence';
 
 function JsonBlock({ value }: { value: unknown }) {
   if (value === null || value === undefined) {
@@ -229,6 +230,13 @@ export function ProjectDetailPage() {
             ))}
           </CardContent>
         </Card>
+      )}
+
+      {p.status !== 'running' && (
+        <div>
+          <h2 className="text-base font-semibold text-gray-700 mb-3">Code intelligence</h2>
+          <ProjectCodeIntelligenceSection projectId={p.id} />
+        </div>
       )}
 
       <Card>

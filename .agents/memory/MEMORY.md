@@ -9,3 +9,5 @@
 - [No interactive browser automation tool](no-interactive-browser-tool.md) — Screenshot is capture-only; verify authenticated flows via backend test-auth bypass, not by claiming full browser E2E.
 - [Drive folder listing error handling parity](drive-folder-error-handling-parity.md) — preview and execute paths calling the same fallible lookup must catch failures identically, or one silently diverges.
 - [GitHub repo ingestion is public-only](github-public-repo-ingestion.md) — no GitHub connector configured; repo import uses only unauthenticated public GitHub endpoints.
+- [Test auth seeded user ids](test-auth-seeded-user-ids.md) — `as(app, id)` test helper 401s on any id not in the real seeded TestUserId list; don't invent persona names.
+- [Deterministic scoring over AI](deterministic-scoring-over-ai.md) — workflow-gating scores should be rule-based/explainable, not AI-generated; AI is for open-ended extraction only.

@@ -19,3 +19,4 @@ export * from "./researchMemory";
 export * from "./citations";
 export * from "./academicPlans";
 export * from "./drivePermissions";
+export * from "./codeIntelligence";

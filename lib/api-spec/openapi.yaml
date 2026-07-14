@@ -244,6 +244,44 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/ProjectBatch" }
 
+  /projects/{id}/code-symbols:
+    get:
+      operationId: getProjectCodeSymbols
+      tags: [code-intelligence]
+      summary: List grounded, citable code symbols extracted from a project's audit
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Code symbols
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CodeSymbol" }
+
+  /projects/{id}/architecture-map:
+    get:
+      operationId: getProjectArchitectureMap
+      tags: [code-intelligence]
+      summary: List architecture components grouped from the project's extracted code symbols, with evidence
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Architecture components
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ArchitectureComponent" }
+
   /projects/{id}/reaudit:
     post:
       operationId: reauditProject
@@ -372,6 +410,77 @@ paths:
         "404":
           description: Not found
 
+  /inventions/{id}/commercialization-readiness:
+    get:
+      operationId: getInventionReadiness
+      tags: [commercialization]
+      summary: Get the most recently computed commercialization-readiness score for an invention
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Latest readiness score
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommercializationReadiness" }
+        "404":
+          description: No readiness score computed yet
+
+  /inventions/{id}/commercialization-readiness/compute:
+    post:
+      operationId: computeInventionReadiness
+      tags: [commercialization]
+      summary: Recompute the rule-based commercialization-readiness score from current evidence/disclosure/validation/status signals
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "201":
+          description: Readiness score computed and recorded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommercializationReadiness" }
+        "404":
+          description: Invention not found
+
+  /commercialization-paths:
+    get:
+      operationId: listCommercializationPaths
+      tags: [commercialization]
+      summary: List commercialization paths, optionally filtered by invention
+      parameters:
+        - name: inventionId
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Commercialization paths
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CommercializationPath" }
+    post:
+      operationId: createCommercializationPath
+      tags: [commercialization]
+      summary: Record a commercialization path (licensing/product/internal_tool/spinoff) for an invention or research contribution
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CommercializationPathInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommercializationPath" }
+
   /candidates:
     get:
       operationId: listCandidates
@@ -468,6 +577,30 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ReconciliationMetrics" }
+
+  /invention-families:
+    get:
+      operationId: listInventionFamilies
+      tags: [invention-families]
+      summary: Group registered inventions by familyId (own id if unassigned), with lineage from existing invention comparisons and cross-family merge suggestions
+      responses:
+        "200":
+          description: Invention families
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventionFamiliesResult" }
+
+  /founder-review-queue:
+    get:
+      operationId: getFounderReviewQueue
+      tags: [founder-review]
+      summary: Aggregate everything currently waiting on a founder decision (pending candidates, open conflicts, invention statuses requiring review, pending research contributions/gaps, suggested merges)
+      responses:
+        "200":
+          description: Founder review queue
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FounderReviewQueue" }
 
   /audit-events:
     get:
@@ -2201,3 +2334,121 @@ components:
           type: string
           enum: [invention_disclosure, forensic_report, contribution_report, evidence_report, timeline_report, conflict_report, publication_plan, dissertation_plan]
         scopeId: { type: string }
+
+    CodeSymbol:
+      type: object
+      required: [id, projectId, filePath, symbolType, name, description, excerpt, createdAt]
+      properties:
+        id: { type: string }
+        projectId: { type: string }
+        sourceId: { type: ["string", "null"] }
+        filePath: { type: string }
+        symbolType: { type: string, enum: [module, class, function, component, api_endpoint, db_schema, other] }
+        name: { type: string }
+        description: { type: string }
+        excerpt: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    ArchitectureComponent:
+      type: object
+      required: [id, projectId, layer, name, description, createdAt]
+      properties:
+        id: { type: string }
+        projectId: { type: string }
+        layer: { type: string, enum: [frontend, backend, database, integration, infra, other] }
+        name: { type: string }
+        description: { type: string }
+        evidenceSymbolIds: { type: ["array", "null"], items: { type: string } }
+        evidenceSymbols:
+          type: array
+          items: { $ref: "#/components/schemas/CodeSymbol" }
+        createdAt: { type: string, format: date-time }
+
+    CommercializationReadiness:
+      type: object
+      required: [id, inventionId, score, factors, rationale, computedAt]
+      properties:
+        id: { type: string }
+        inventionId: { type: string }
+        score: { type: integer, minimum: 0, maximum: 100 }
+        factors: {}
+        rationale: { type: string }
+        computedAt: { type: string, format: date-time }
+
+    CommercializationPath:
+      type: object
+      required: [id, pathType, description, status, createdAt]
+      properties:
+        id: { type: string }
+        inventionId: { type: ["string", "null"] }
+        contributionId: { type: ["string", "null"] }
+        pathType: { type: string, enum: [licensing, product, internal_tool, spinoff] }
+        description: { type: string }
+        status: { type: string, enum: [proposed, active, shelved] }
+        createdAt: { type: string, format: date-time }
+
+    CommercializationPathInput:
+      type: object
+      required: [pathType, description]
+      properties:
+        inventionId: { type: string }
+        contributionId: { type: string }
+        pathType: { type: string, enum: [licensing, product, internal_tool, spinoff] }
+        description: { type: string, minLength: 1 }
+        status: { type: string, enum: [proposed, active, shelved] }
+
+    InventionFamilyItem:
+      type: object
+      required: [familyId, members, internalComparisons]
+      properties:
+        familyId: { type: string }
+        members:
+          type: array
+          items: { $ref: "#/components/schemas/Invention" }
+        internalComparisons:
+          type: array
+          items: { $ref: "#/components/schemas/InventionComparison" }
+
+    InventionFamiliesResult:
+      type: object
+      required: [families, suggestedMerges]
+      properties:
+        families:
+          type: array
+          items: { $ref: "#/components/schemas/InventionFamilyItem" }
+        suggestedMerges:
+          type: array
+          items: { $ref: "#/components/schemas/InventionComparison" }
+
+    FounderReviewQueue:
+      type: object
+      required: [pendingCandidatesTotal, needsEvidenceCandidatesTotal, openConflictsTotal, requiresHumanReviewInventionsTotal, pendingContributionsTotal, pendingGapsTotal, suggestedMergesTotal]
+      properties:
+        pendingCandidates:
+          type: array
+          items: { $ref: "#/components/schemas/InventionCandidate" }
+        pendingCandidatesTotal: { type: integer }
+        needsEvidenceCandidates:
+          type: array
+          items: { $ref: "#/components/schemas/InventionCandidate" }
+        needsEvidenceCandidatesTotal: { type: integer }
+        openConflicts:
+          type: array
+          items: { $ref: "#/components/schemas/SourceConflict" }
+        openConflictsTotal: { type: integer }
+        requiresHumanReviewInventions:
+          type: array
+          items: { $ref: "#/components/schemas/Invention" }
+        requiresHumanReviewInventionsTotal: { type: integer }
+        pendingContributions:
+          type: array
+          items: { $ref: "#/components/schemas/ResearchContribution" }
+        pendingContributionsTotal: { type: integer }
+        pendingGaps:
+          type: array
+          items: { $ref: "#/components/schemas/ResearchGap" }
+        pendingGapsTotal: { type: integer }
+        suggestedMerges:
+          type: array
+          items: { $ref: "#/components/schemas/InventionComparison" }
+        suggestedMergesTotal: { type: integer }

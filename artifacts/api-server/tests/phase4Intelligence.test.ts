@@ -1,0 +1,360 @@
+import { describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import {
+  db,
+  inventionsTable,
+  evidenceItemsTable,
+  validationRecordsTable,
+  inventionComparisonsTable,
+  inventionCandidatesTable,
+  sourceConflictsTable,
+  codeSymbolsTable,
+  architectureComponentsTable,
+  commercializationReadinessTable,
+  sourcesTable,
+} from "@workspace/db";
+import { newId } from "../src/lib/ids";
+import { computeCommercializationReadiness } from "../src/lib/commercialization";
+import { as } from "./helpers";
+import app from "../src/app";
+
+// Phase 4 code intelligence & commercialization readiness tests.
+// Core philosophy: only test what the code actually does. If an AI key is
+// not present (it isn't in test env), all AI-dependent paths must return
+// empty/degraded output, never fabricated content. Deterministic paths
+// (commercialization scoring, family grouping, founder queue) are tested
+// with real DB fixtures.
+
+async function seedSource() {
+  const [source] = await db
+    .insert(sourcesTable)
+    .values({
+      id: newId("src"),
+      uploadedBy: "test_contributor",
+      origin: "upload",
+      filename: "phase4-fixture.txt",
+      mimeType: "text/plain",
+      sizeBytes: 10,
+      sha256: `sha_${newId("h")}`,
+      objectPath: "/objects/phase4-fixture.txt",
+      sourceType: "document",
+      retentionMode: "retained",
+    })
+    .returning();
+  return source;
+}
+
+async function seedInvention(opts: {
+  title?: string;
+  status?: string;
+  familyId?: string;
+  patentLabel?: string;
+  inventorshipDisclosure?: string | null;
+  aiAssistanceUsed?: string;
+  lockedAt?: Date | null;
+}) {
+  const [inv] = await db
+    .insert(inventionsTable)
+    .values({
+      id: newId("inv"),
+      title: opts.title ?? "Test invention",
+      description: "A test invention for phase 4 coverage",
+      status: opts.status ?? "DECLARED_UNVERIFIED",
+      familyId: opts.familyId ?? null,
+      patentLabel: opts.patentLabel ?? "none",
+      inventorshipDisclosure: opts.inventorshipDisclosure ?? null,
+      aiAssistanceUsed: opts.aiAssistanceUsed ?? "unknown",
+      aiAssistanceNotes: null,
+      createdFromCandidateId: null,
+      lockedAt: opts.lockedAt ?? null,
+    })
+    .returning();
+  return inv;
+}
+
+describe("commercialization readiness scoring (deterministic, no AI key required)", () => {
+  it("scores only the 'no unresolved duplicate' factor for a bare, undisclosed invention", async () => {
+    const inv = await seedInvention({});
+    const result = await computeCommercializationReadiness(inv);
+    // Every factor requiring an explicit action is unmet; only "no unresolved
+    // duplicate signal" (weight 5) is trivially true since no comparisons
+    // exist at all yet.
+    expect(result.score).toBe(5);
+    expect(result.factors.filter((f) => f.met)).toHaveLength(1);
+    expect(result.factors.find((f) => f.label === "No unresolved duplicate signal")?.met).toBe(true);
+    expect(result.rationale).toContain("Missing");
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, inv.id));
+  });
+
+  it("adds points correctly as factors are met", async () => {
+    const inv = await seedInvention({
+      status: "VERIFIED",
+      patentLabel: "invention_candidate",
+      inventorshipDisclosure: "Conceived by the founder independently",
+      aiAssistanceUsed: "no",
+    });
+    const source = await seedSource();
+    const ev = await db.insert(evidenceItemsTable).values({
+      id: newId("ev"),
+      inventionId: inv.id,
+      sourceId: source.id,
+      excerpt: "Test excerpt",
+      sourceSha256: "abc",
+      locator: {},
+    }).returning();
+
+    const result = await computeCommercializationReadiness(inv);
+    expect(result.score).toBeGreaterThan(0);
+    // status=VERIFIED (+20), patentLabel≠none (+15), disclosure (+15), aiUsed≠unknown (+10), evidence (+20), no-duplicate (+5) = 85
+    expect(result.score).toBeGreaterThanOrEqual(80);
+    expect(result.factors.find((f) => f.label === "Evidence linked")?.met).toBe(true);
+    expect(result.factors.find((f) => f.label === "Patent path chosen")?.met).toBe(true);
+    expect(result.factors.find((f) => f.label === "Inventorship disclosure recorded")?.met).toBe(true);
+
+    await db.delete(evidenceItemsTable).where(eq(evidenceItemsTable.id, ev[0].id));
+    await db.delete(sourcesTable).where(eq(sourcesTable.id, source.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, inv.id));
+  });
+
+  it("penalises unresolved duplicate comparisons", async () => {
+    const invA = await seedInvention({ status: "VERIFIED", patentLabel: "invention_candidate", inventorshipDisclosure: "test", aiAssistanceUsed: "no" });
+    const invB = await seedInvention({ status: "VERIFIED" });
+    const source = await seedSource();
+    const evA = await db.insert(evidenceItemsTable).values({ id: newId("ev"), inventionId: invA.id, sourceId: source.id, excerpt: "ex", sourceSha256: "abc", locator: {} }).returning();
+    const cmp = await db.insert(inventionComparisonsTable).values({
+      id: newId("cmp"),
+      inventionAId: invA.id,
+      inventionBId: invB.id,
+      classification: "EXACT_DUPLICATE",
+      similarities: ["same mechanism"],
+      differences: [],
+      confidence: "high",
+      recommendedAction: "Merge",
+    }).returning();
+
+    const result = await computeCommercializationReadiness(invA);
+    const dupFactor = result.factors.find((f) => f.label === "No unresolved duplicate signal");
+    expect(dupFactor?.met).toBe(false);
+
+    await db.delete(inventionComparisonsTable).where(eq(inventionComparisonsTable.id, cmp[0].id));
+    await db.delete(evidenceItemsTable).where(eq(evidenceItemsTable.id, evA[0].id));
+    await db.delete(sourcesTable).where(eq(sourcesTable.id, source.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, invA.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, invB.id));
+  });
+});
+
+describe("GET /api/inventions/:id/commercialization-readiness", () => {
+  it("returns 404 when no score has been computed yet", async () => {
+    const inv = await seedInvention({});
+    const res = await as(app, "test_founder")
+      .get(`/api/inventions/${inv.id}/commercialization-readiness`);
+    expect(res.status).toBe(404);
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, inv.id));
+  });
+});
+
+describe("POST /api/inventions/:id/commercialization-readiness/compute", () => {
+  it("computes and persists a readiness score", async () => {
+    const inv = await seedInvention({ status: "VERIFIED" });
+    const res = await as(app, "test_founder")
+      .post(`/api/inventions/${inv.id}/commercialization-readiness/compute`);
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      inventionId: inv.id,
+      score: expect.any(Number),
+      rationale: expect.any(String),
+    });
+    expect(res.body.score).toBeGreaterThanOrEqual(0);
+    expect(res.body.score).toBeLessThanOrEqual(100);
+
+    // Second call overwrites, most-recent is returned via GET
+    await as(app, "test_founder")
+      .post(`/api/inventions/${inv.id}/commercialization-readiness/compute`);
+    const get = await as(app, "test_founder")
+      .get(`/api/inventions/${inv.id}/commercialization-readiness`);
+    expect(get.status).toBe(200);
+    expect(get.body.inventionId).toBe(inv.id);
+
+    await db.delete(commercializationReadinessTable).where(eq(commercializationReadinessTable.inventionId, inv.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, inv.id));
+  });
+});
+
+describe("GET /api/projects/:id/code-symbols", () => {
+  it("returns an empty array for a project with no extracted symbols (no AI key in test env)", async () => {
+    // Directly insert a project-less symbol to confirm the filter works
+    const fakeProjectId = newId("proj");
+    const sym = await db.insert(codeSymbolsTable).values({
+      id: newId("sym"),
+      projectId: fakeProjectId,
+      filePath: "src/main.ts",
+      symbolType: "function",
+      name: "handleRequest",
+      description: "HTTP handler",
+      excerpt: "export function handleRequest(",
+    }).returning();
+
+    const res = await as(app, "test_founder")
+      .get(`/api/projects/${fakeProjectId}/code-symbols`);
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body)).toBe(true);
+    expect(res.body.length).toBe(1);
+    expect(res.body[0].name).toBe("handleRequest");
+
+    // Different project sees no symbols
+    const res2 = await as(app, "test_founder")
+      .get(`/api/projects/${newId("proj")}/code-symbols`);
+    expect(res2.body).toHaveLength(0);
+
+    await db.delete(codeSymbolsTable).where(eq(codeSymbolsTable.id, sym[0].id));
+  });
+});
+
+describe("GET /api/projects/:id/architecture-map", () => {
+  it("returns enriched components with evidence symbols embedded", async () => {
+    const fakeProjectId = newId("proj");
+    const [sym] = await db.insert(codeSymbolsTable).values({
+      id: newId("sym"),
+      projectId: fakeProjectId,
+      filePath: "src/auth.ts",
+      symbolType: "class",
+      name: "AuthService",
+      description: "Authentication service",
+      excerpt: "class AuthService {",
+    }).returning();
+    await db.insert(architectureComponentsTable).values({
+      id: newId("arch"),
+      projectId: fakeProjectId,
+      layer: "backend",
+      name: "Auth Layer",
+      description: "Handles authentication",
+      evidenceSymbolIds: [sym.id],
+    });
+
+    const res = await as(app, "test_founder")
+      .get(`/api/projects/${fakeProjectId}/architecture-map`);
+    expect(res.status).toBe(200);
+    expect(res.body.length).toBe(1);
+    const component = res.body[0];
+    expect(component.name).toBe("Auth Layer");
+    expect(component.layer).toBe("backend");
+    expect(component.evidenceSymbols).toHaveLength(1);
+    expect(component.evidenceSymbols[0].name).toBe("AuthService");
+
+    await db.delete(architectureComponentsTable).where(eq(architectureComponentsTable.projectId, fakeProjectId));
+    await db.delete(codeSymbolsTable).where(eq(codeSymbolsTable.id, sym.id));
+  });
+});
+
+describe("GET /api/invention-families", () => {
+  it("groups inventions by familyId and returns singleton for unassigned inventions", async () => {
+    const fid = newId("fam");
+    const invA = await seedInvention({ title: "Family member A", familyId: fid });
+    const invB = await seedInvention({ title: "Family member B", familyId: fid });
+    const invC = await seedInvention({ title: "Standalone" });
+
+    const res = await as(app, "test_founder").get("/api/invention-families");
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveProperty("families");
+    expect(res.body).toHaveProperty("suggestedMerges");
+
+    const families: { familyId: string; members: { id: string }[] }[] = res.body.families;
+    const multiFamily = families.find((f) => f.familyId === fid);
+    expect(multiFamily).toBeDefined();
+    expect(multiFamily!.members.map((m) => m.id).sort()).toEqual([invA.id, invB.id].sort());
+
+    const singleton = families.find((f) => f.familyId === invC.id);
+    expect(singleton).toBeDefined();
+    expect(singleton!.members).toHaveLength(1);
+
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, invA.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, invB.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, invC.id));
+  });
+
+  it("surfaces cross-family comparison as suggestedMerge", async () => {
+    const invA = await seedInvention({ title: "Alpha" });
+    const invB = await seedInvention({ title: "Beta" });
+    const [cmp] = await db.insert(inventionComparisonsTable).values({
+      id: newId("cmp"),
+      inventionAId: invA.id,
+      inventionBId: invB.id,
+      classification: "NEAR_DUPLICATE",
+      similarities: ["Similar mechanism"],
+      differences: [],
+      confidence: "high",
+      recommendedAction: "Consider merging into same family",
+    }).returning();
+
+    const res = await as(app, "test_founder").get("/api/invention-families");
+    expect(res.status).toBe(200);
+    const merges: { id: string }[] = res.body.suggestedMerges;
+    expect(merges.some((m) => m.id === cmp.id)).toBe(true);
+
+    await db.delete(inventionComparisonsTable).where(eq(inventionComparisonsTable.id, cmp.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, invA.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, invB.id));
+  });
+});
+
+describe("GET /api/founder-review-queue", () => {
+  it("aggregates pending candidates and open conflicts into a single response", async () => {
+    const cand = await db.insert(inventionCandidatesTable).values({
+      id: newId("cand"),
+      title: "Test candidate",
+      description: "A test",
+      status: "pending",
+    }).returning();
+    const conflict = await db.insert(sourceConflictsTable).values({
+      id: newId("conf"),
+      conflictType: "invention_count_mismatch",
+      sourceAId: newId("src"),
+      sourceAExcerpt: "340 inventions",
+      sourceBId: newId("src"),
+      sourceBExcerpt: "341 inventions",
+      description: "Count mismatch between sources",
+      severity: "high",
+      status: "OPEN",
+    }).returning();
+
+    const res = await as(app, "test_founder").get("/api/founder-review-queue");
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveProperty("pendingCandidatesTotal");
+    expect(res.body.pendingCandidatesTotal).toBeGreaterThanOrEqual(1);
+    expect(res.body).toHaveProperty("openConflictsTotal");
+    expect(res.body.openConflictsTotal).toBeGreaterThanOrEqual(1);
+    expect(Array.isArray(res.body.pendingCandidates)).toBe(true);
+    expect(Array.isArray(res.body.openConflicts)).toBe(true);
+
+    await db.delete(inventionCandidatesTable).where(eq(inventionCandidatesTable.id, cand[0].id));
+    await db.delete(sourceConflictsTable).where(eq(sourceConflictsTable.id, conflict[0].id));
+  });
+});
+
+describe("GET /api/commercialization-paths", () => {
+  it("returns an empty array when no paths recorded", async () => {
+    const inv = await seedInvention({});
+    const res = await as(app, "test_founder")
+      .get(`/api/commercialization-paths?inventionId=${inv.id}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(0);
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, inv.id));
+  });
+});
+
+describe("POST /api/commercialization-paths", () => {
+  it("creates a new commercialization path", async () => {
+    const inv = await seedInvention({});
+    const res = await as(app, "test_founder")
+      .post("/api/commercialization-paths")
+      .send({ inventionId: inv.id, pathType: "licensing", description: "License to third parties" });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      inventionId: inv.id,
+      pathType: "licensing",
+      status: "proposed",
+    });
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, inv.id));
+  });
+});

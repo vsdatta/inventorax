@@ -35,6 +35,8 @@ import { ResearchIntelligencePage } from '@/pages/research-intelligence';
 import { PublicationPlannerPage } from '@/pages/publication-planner';
 import { RoleManagementPage } from '@/pages/role-management';
 import { DrivePermissionsPage } from '@/pages/drive-permissions';
+import { FounderReviewPage } from '@/pages/founder-review';
+import { InventionFamiliesPage } from '@/pages/invention-families';
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -169,6 +171,8 @@ function AuthenticatedApp() {
         <Route path="/exports" component={ExportsPage} />
         <Route path="/roles" component={RoleManagementPage} />
         <Route path="/drive-permissions" component={DrivePermissionsPage} />
+        <Route path="/founder-review" component={FounderReviewPage} />
+        <Route path="/invention-families" component={InventionFamiliesPage} />
         <Route component={NotFound} />
       </Switch>
     </AppShell>

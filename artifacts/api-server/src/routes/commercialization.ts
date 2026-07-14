@@ -1,0 +1,131 @@
+import { Router, type IRouter, type Request, type Response } from "express";
+import { desc, eq } from "drizzle-orm";
+import {
+  db,
+  inventionsTable,
+  commercializationReadinessTable,
+  commercializationPathsTable,
+} from "@workspace/db";
+import {
+  GetInventionReadinessParams,
+  ComputeInventionReadinessParams,
+  ListCommercializationPathsQueryParams,
+  CreateCommercializationPathBody,
+} from "@workspace/api-zod";
+import { requireAuth } from "../middlewares/requireAuth";
+import { newId } from "../lib/ids";
+import { computeCommercializationReadiness } from "../lib/commercialization";
+import { recordAuditEvent } from "../lib/audit";
+
+const router: IRouter = Router();
+
+router.get(
+  "/inventions/:id/commercialization-readiness",
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    const params = GetInventionReadinessParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const [latest] = await db
+      .select()
+      .from(commercializationReadinessTable)
+      .where(eq(commercializationReadinessTable.inventionId, params.data.id))
+      .orderBy(desc(commercializationReadinessTable.computedAt))
+      .limit(1);
+    if (!latest) {
+      res.status(404).json({ error: "No readiness score computed yet for this invention" });
+      return;
+    }
+    res.json(latest);
+  },
+);
+
+router.post(
+  "/inventions/:id/commercialization-readiness/compute",
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    const params = ComputeInventionReadinessParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const [invention] = await db
+      .select()
+      .from(inventionsTable)
+      .where(eq(inventionsTable.id, params.data.id));
+    if (!invention) {
+      res.status(404).json({ error: "Invention not found" });
+      return;
+    }
+    const result = await computeCommercializationReadiness(invention);
+    const [row] = await db
+      .insert(commercializationReadinessTable)
+      .values({
+        id: newId("cread"),
+        inventionId: invention.id,
+        score: result.score,
+        factors: result.factors,
+        rationale: result.rationale,
+      })
+      .returning();
+
+    await recordAuditEvent({
+      actorUserId: req.userId,
+      action: "invention.readiness_computed",
+      entityType: "invention",
+      entityId: invention.id,
+      metadata: { score: result.score },
+    });
+    res.status(201).json(row);
+  },
+);
+
+router.get(
+  "/commercialization-paths",
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    const query = ListCommercializationPathsQueryParams.safeParse(req.query);
+    if (!query.success) {
+      res.status(400).json({ error: query.error.message });
+      return;
+    }
+    const rows = await db
+      .select()
+      .from(commercializationPathsTable)
+      .where(
+        query.data.inventionId
+          ? eq(commercializationPathsTable.inventionId, query.data.inventionId)
+          : undefined,
+      );
+    res.json(rows);
+  },
+);
+
+router.post(
+  "/commercialization-paths",
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    const body = CreateCommercializationPathBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: body.error.message });
+      return;
+    }
+    const [row] = await db
+      .insert(commercializationPathsTable)
+      .values({ id: newId("cpath"), ...body.data })
+      .returning();
+
+    await recordAuditEvent({
+      actorUserId: req.userId,
+      action: "commercialization_path.created",
+      entityType: "commercialization_path",
+      entityId: row.id,
+      metadata: { inventionId: body.data.inventionId, pathType: body.data.pathType },
+    });
+    res.status(201).json(row);
+  },
+);
+
+export default router;

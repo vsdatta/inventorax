@@ -20,6 +20,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ArchitectureComponent,
   AuditEvent,
   BookPlan,
   BookPlanInput,
@@ -30,6 +31,10 @@ import type {
   CloudLinkImportResult,
   CloudLinkInput,
   CloudLinkPreview,
+  CodeSymbol,
+  CommercializationPath,
+  CommercializationPathInput,
+  CommercializationReadiness,
   CompareInventionsInput,
   ConflictScanResult,
   DissertationPlan,
@@ -48,6 +53,7 @@ import type {
   Export,
   ExportInput,
   ExtractionJob,
+  FounderReviewQueue,
   GapScanResult,
   HealthStatus,
   Invention,
@@ -55,10 +61,12 @@ import type {
   InventionCandidateDetail,
   InventionComparison,
   InventionDetail,
+  InventionFamiliesResult,
   InventionUpdate,
   ListAuditEventsParams,
   ListCandidatesParams,
   ListCitationsParams,
+  ListCommercializationPathsParams,
   ListConflictsParams,
   ListEntityLinksParams,
   ListEvidenceAssessmentsParams,
@@ -963,6 +971,160 @@ export function useListProjectBatches<TData = Awaited<ReturnType<typeof listProj
 
 
 
+export const getGetProjectCodeSymbolsUrl = (id: string,) => {
+
+
+
+
+  return `/api/projects/${id}/code-symbols`
+}
+
+/**
+ * @summary List grounded, citable code symbols extracted from a project's audit
+ */
+export const getProjectCodeSymbols = async (id: string, options?: RequestInit): Promise<CodeSymbol[]> => {
+
+  return customFetch<CodeSymbol[]>(getGetProjectCodeSymbolsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProjectCodeSymbolsQueryKey = (id: string,) => {
+    return [
+    `/api/projects/${id}/code-symbols`
+    ] as const;
+    }
+
+
+export const getGetProjectCodeSymbolsQueryOptions = <TData = Awaited<ReturnType<typeof getProjectCodeSymbols>>, TError = ErrorType<unknown>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProjectCodeSymbols>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProjectCodeSymbolsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProjectCodeSymbols>>> = ({ signal }) => getProjectCodeSymbols(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProjectCodeSymbols>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetProjectCodeSymbolsQueryResult = NonNullable<Awaited<ReturnType<typeof getProjectCodeSymbols>>>
+export type GetProjectCodeSymbolsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List grounded, citable code symbols extracted from a project's audit
+ */
+
+export function useGetProjectCodeSymbols<TData = Awaited<ReturnType<typeof getProjectCodeSymbols>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProjectCodeSymbols>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetProjectCodeSymbolsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetProjectArchitectureMapUrl = (id: string,) => {
+
+
+
+
+  return `/api/projects/${id}/architecture-map`
+}
+
+/**
+ * @summary List architecture components grouped from the project's extracted code symbols, with evidence
+ */
+export const getProjectArchitectureMap = async (id: string, options?: RequestInit): Promise<ArchitectureComponent[]> => {
+
+  return customFetch<ArchitectureComponent[]>(getGetProjectArchitectureMapUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProjectArchitectureMapQueryKey = (id: string,) => {
+    return [
+    `/api/projects/${id}/architecture-map`
+    ] as const;
+    }
+
+
+export const getGetProjectArchitectureMapQueryOptions = <TData = Awaited<ReturnType<typeof getProjectArchitectureMap>>, TError = ErrorType<unknown>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProjectArchitectureMap>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProjectArchitectureMapQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProjectArchitectureMap>>> = ({ signal }) => getProjectArchitectureMap(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProjectArchitectureMap>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetProjectArchitectureMapQueryResult = NonNullable<Awaited<ReturnType<typeof getProjectArchitectureMap>>>
+export type GetProjectArchitectureMapQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List architecture components grouped from the project's extracted code symbols, with evidence
+ */
+
+export function useGetProjectArchitectureMap<TData = Awaited<ReturnType<typeof getProjectArchitectureMap>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProjectArchitectureMap>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetProjectArchitectureMapQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getReauditProjectUrl = (id: string,) => {
 
 
@@ -1409,6 +1571,309 @@ export const useUpdateInvention = <TError = ErrorType<void>,
       return useMutation(getUpdateInventionMutationOptions(options));
     }
 
+export const getGetInventionReadinessUrl = (id: string,) => {
+
+
+
+
+  return `/api/inventions/${id}/commercialization-readiness`
+}
+
+/**
+ * @summary Get the most recently computed commercialization-readiness score for an invention
+ */
+export const getInventionReadiness = async (id: string, options?: RequestInit): Promise<CommercializationReadiness> => {
+
+  return customFetch<CommercializationReadiness>(getGetInventionReadinessUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetInventionReadinessQueryKey = (id: string,) => {
+    return [
+    `/api/inventions/${id}/commercialization-readiness`
+    ] as const;
+    }
+
+
+export const getGetInventionReadinessQueryOptions = <TData = Awaited<ReturnType<typeof getInventionReadiness>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInventionReadiness>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetInventionReadinessQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInventionReadiness>>> = ({ signal }) => getInventionReadiness(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInventionReadiness>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetInventionReadinessQueryResult = NonNullable<Awaited<ReturnType<typeof getInventionReadiness>>>
+export type GetInventionReadinessQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get the most recently computed commercialization-readiness score for an invention
+ */
+
+export function useGetInventionReadiness<TData = Awaited<ReturnType<typeof getInventionReadiness>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInventionReadiness>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetInventionReadinessQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getComputeInventionReadinessUrl = (id: string,) => {
+
+
+
+
+  return `/api/inventions/${id}/commercialization-readiness/compute`
+}
+
+/**
+ * @summary Recompute the rule-based commercialization-readiness score from current evidence/disclosure/validation/status signals
+ */
+export const computeInventionReadiness = async (id: string, options?: RequestInit): Promise<CommercializationReadiness> => {
+
+  return customFetch<CommercializationReadiness>(getComputeInventionReadinessUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getComputeInventionReadinessMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof computeInventionReadiness>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof computeInventionReadiness>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['computeInventionReadiness'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof computeInventionReadiness>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  computeInventionReadiness(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ComputeInventionReadinessMutationResult = NonNullable<Awaited<ReturnType<typeof computeInventionReadiness>>>
+
+    export type ComputeInventionReadinessMutationError = ErrorType<void>
+
+    /**
+ * @summary Recompute the rule-based commercialization-readiness score from current evidence/disclosure/validation/status signals
+ */
+export const useComputeInventionReadiness = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof computeInventionReadiness>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof computeInventionReadiness>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getComputeInventionReadinessMutationOptions(options));
+    }
+
+export const getListCommercializationPathsUrl = (params?: ListCommercializationPathsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/commercialization-paths?${stringifiedParams}` : `/api/commercialization-paths`
+}
+
+/**
+ * @summary List commercialization paths, optionally filtered by invention
+ */
+export const listCommercializationPaths = async (params?: ListCommercializationPathsParams, options?: RequestInit): Promise<CommercializationPath[]> => {
+
+  return customFetch<CommercializationPath[]>(getListCommercializationPathsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCommercializationPathsQueryKey = (params?: ListCommercializationPathsParams,) => {
+    return [
+    `/api/commercialization-paths`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListCommercializationPathsQueryOptions = <TData = Awaited<ReturnType<typeof listCommercializationPaths>>, TError = ErrorType<unknown>>(params?: ListCommercializationPathsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCommercializationPaths>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCommercializationPathsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCommercializationPaths>>> = ({ signal }) => listCommercializationPaths(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCommercializationPaths>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCommercializationPathsQueryResult = NonNullable<Awaited<ReturnType<typeof listCommercializationPaths>>>
+export type ListCommercializationPathsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List commercialization paths, optionally filtered by invention
+ */
+
+export function useListCommercializationPaths<TData = Awaited<ReturnType<typeof listCommercializationPaths>>, TError = ErrorType<unknown>>(
+ params?: ListCommercializationPathsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCommercializationPaths>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCommercializationPathsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateCommercializationPathUrl = () => {
+
+
+
+
+  return `/api/commercialization-paths`
+}
+
+/**
+ * @summary Record a commercialization path (licensing/product/internal_tool/spinoff) for an invention or research contribution
+ */
+export const createCommercializationPath = async (commercializationPathInput: CommercializationPathInput, options?: RequestInit): Promise<CommercializationPath> => {
+
+  return customFetch<CommercializationPath>(getCreateCommercializationPathUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(commercializationPathInput)
+  }
+);}
+
+
+
+
+
+export const getCreateCommercializationPathMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCommercializationPath>>, TError,{data: BodyType<CommercializationPathInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCommercializationPath>>, TError,{data: BodyType<CommercializationPathInput>}, TContext> => {
+
+const mutationKey = ['createCommercializationPath'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCommercializationPath>>, {data: BodyType<CommercializationPathInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCommercializationPath(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCommercializationPathMutationResult = NonNullable<Awaited<ReturnType<typeof createCommercializationPath>>>
+    export type CreateCommercializationPathMutationBody = BodyType<CommercializationPathInput>
+    export type CreateCommercializationPathMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Record a commercialization path (licensing/product/internal_tool/spinoff) for an invention or research contribution
+ */
+export const useCreateCommercializationPath = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCommercializationPath>>, TError,{data: BodyType<CommercializationPathInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCommercializationPath>>,
+        TError,
+        {data: BodyType<CommercializationPathInput>},
+        TContext
+      > => {
+      return useMutation(getCreateCommercializationPathMutationOptions(options));
+    }
+
 export const getListCandidatesUrl = (params?: ListCandidatesParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -1791,6 +2256,160 @@ export function useGetReconciliation<TData = Awaited<ReturnType<typeof getReconc
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetReconciliationQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListInventionFamiliesUrl = () => {
+
+
+
+
+  return `/api/invention-families`
+}
+
+/**
+ * @summary Group registered inventions by familyId (own id if unassigned), with lineage from existing invention comparisons and cross-family merge suggestions
+ */
+export const listInventionFamilies = async ( options?: RequestInit): Promise<InventionFamiliesResult> => {
+
+  return customFetch<InventionFamiliesResult>(getListInventionFamiliesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListInventionFamiliesQueryKey = () => {
+    return [
+    `/api/invention-families`
+    ] as const;
+    }
+
+
+export const getListInventionFamiliesQueryOptions = <TData = Awaited<ReturnType<typeof listInventionFamilies>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listInventionFamilies>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListInventionFamiliesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listInventionFamilies>>> = ({ signal }) => listInventionFamilies({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listInventionFamilies>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListInventionFamiliesQueryResult = NonNullable<Awaited<ReturnType<typeof listInventionFamilies>>>
+export type ListInventionFamiliesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Group registered inventions by familyId (own id if unassigned), with lineage from existing invention comparisons and cross-family merge suggestions
+ */
+
+export function useListInventionFamilies<TData = Awaited<ReturnType<typeof listInventionFamilies>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listInventionFamilies>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListInventionFamiliesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetFounderReviewQueueUrl = () => {
+
+
+
+
+  return `/api/founder-review-queue`
+}
+
+/**
+ * @summary Aggregate everything currently waiting on a founder decision (pending candidates, open conflicts, invention statuses requiring review, pending research contributions/gaps, suggested merges)
+ */
+export const getFounderReviewQueue = async ( options?: RequestInit): Promise<FounderReviewQueue> => {
+
+  return customFetch<FounderReviewQueue>(getGetFounderReviewQueueUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFounderReviewQueueQueryKey = () => {
+    return [
+    `/api/founder-review-queue`
+    ] as const;
+    }
+
+
+export const getGetFounderReviewQueueQueryOptions = <TData = Awaited<ReturnType<typeof getFounderReviewQueue>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFounderReviewQueue>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFounderReviewQueueQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFounderReviewQueue>>> = ({ signal }) => getFounderReviewQueue({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFounderReviewQueue>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetFounderReviewQueueQueryResult = NonNullable<Awaited<ReturnType<typeof getFounderReviewQueue>>>
+export type GetFounderReviewQueueQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Aggregate everything currently waiting on a founder decision (pending candidates, open conflicts, invention statuses requiring review, pending research contributions/gaps, suggested merges)
+ */
+
+export function useGetFounderReviewQueue<TData = Awaited<ReturnType<typeof getFounderReviewQueue>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFounderReviewQueue>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetFounderReviewQueueQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

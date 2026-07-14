@@ -329,6 +329,57 @@ export const ListProjectBatchesResponse = zod.array(ListProjectBatchesResponseIt
 
 
 /**
+ * @summary List grounded, citable code symbols extracted from a project's audit
+ */
+export const GetProjectCodeSymbolsParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetProjectCodeSymbolsResponseItem = zod.object({
+  "id": zod.string(),
+  "projectId": zod.string(),
+  "sourceId": zod.string().nullish(),
+  "filePath": zod.string(),
+  "symbolType": zod.enum(['module', 'class', 'function', 'component', 'api_endpoint', 'db_schema', 'other']),
+  "name": zod.string(),
+  "description": zod.string(),
+  "excerpt": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+export const GetProjectCodeSymbolsResponse = zod.array(GetProjectCodeSymbolsResponseItem)
+
+
+/**
+ * @summary List architecture components grouped from the project's extracted code symbols, with evidence
+ */
+export const GetProjectArchitectureMapParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetProjectArchitectureMapResponseItem = zod.object({
+  "id": zod.string(),
+  "projectId": zod.string(),
+  "layer": zod.enum(['frontend', 'backend', 'database', 'integration', 'infra', 'other']),
+  "name": zod.string(),
+  "description": zod.string(),
+  "evidenceSymbolIds": zod.array(zod.string()).nullish(),
+  "evidenceSymbols": zod.array(zod.object({
+  "id": zod.string(),
+  "projectId": zod.string(),
+  "sourceId": zod.string().nullish(),
+  "filePath": zod.string(),
+  "symbolType": zod.enum(['module', 'class', 'function', 'component', 'api_endpoint', 'db_schema', 'other']),
+  "name": zod.string(),
+  "description": zod.string(),
+  "excerpt": zod.string(),
+  "createdAt": zod.coerce.date()
+})).optional(),
+  "createdAt": zod.coerce.date()
+})
+export const GetProjectArchitectureMapResponse = zod.array(GetProjectArchitectureMapResponseItem)
+
+
+/**
  * @summary Start a full re-audit of a project as a new immutable version, re-reading the raw archive
  */
 export const ReauditProjectParams = zod.object({
@@ -558,6 +609,94 @@ export const UpdateInventionResponse = zod.object({
 
 
 /**
+ * @summary Get the most recently computed commercialization-readiness score for an invention
+ */
+export const GetInventionReadinessParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const getInventionReadinessResponseScoreMin = 0;
+export const getInventionReadinessResponseScoreMax = 100;
+
+
+
+export const GetInventionReadinessResponse = zod.object({
+  "id": zod.string(),
+  "inventionId": zod.string(),
+  "score": zod.number().min(getInventionReadinessResponseScoreMin).max(getInventionReadinessResponseScoreMax),
+  "factors": zod.unknown(),
+  "rationale": zod.string(),
+  "computedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Recompute the rule-based commercialization-readiness score from current evidence/disclosure/validation/status signals
+ */
+export const ComputeInventionReadinessParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const computeInventionReadinessResponseScoreMin = 0;
+export const computeInventionReadinessResponseScoreMax = 100;
+
+
+
+export const ComputeInventionReadinessResponse = zod.object({
+  "id": zod.string(),
+  "inventionId": zod.string(),
+  "score": zod.number().min(computeInventionReadinessResponseScoreMin).max(computeInventionReadinessResponseScoreMax),
+  "factors": zod.unknown(),
+  "rationale": zod.string(),
+  "computedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List commercialization paths, optionally filtered by invention
+ */
+export const ListCommercializationPathsQueryParams = zod.object({
+  "inventionId": zod.coerce.string().optional()
+})
+
+export const ListCommercializationPathsResponseItem = zod.object({
+  "id": zod.string(),
+  "inventionId": zod.string().nullish(),
+  "contributionId": zod.string().nullish(),
+  "pathType": zod.enum(['licensing', 'product', 'internal_tool', 'spinoff']),
+  "description": zod.string(),
+  "status": zod.enum(['proposed', 'active', 'shelved']),
+  "createdAt": zod.coerce.date()
+})
+export const ListCommercializationPathsResponse = zod.array(ListCommercializationPathsResponseItem)
+
+
+/**
+ * @summary Record a commercialization path (licensing/product/internal_tool/spinoff) for an invention or research contribution
+ */
+
+
+
+export const CreateCommercializationPathBody = zod.object({
+  "inventionId": zod.string().optional(),
+  "contributionId": zod.string().optional(),
+  "pathType": zod.enum(['licensing', 'product', 'internal_tool', 'spinoff']),
+  "description": zod.string().min(1),
+  "status": zod.enum(['proposed', 'active', 'shelved']).optional()
+})
+
+export const CreateCommercializationPathResponse = zod.object({
+  "id": zod.string(),
+  "inventionId": zod.string().nullish(),
+  "contributionId": zod.string().nullish(),
+  "pathType": zod.enum(['licensing', 'product', 'internal_tool', 'spinoff']),
+  "description": zod.string(),
+  "status": zod.enum(['proposed', 'active', 'shelved']),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
  * @summary List candidate inventions awaiting founder review
  */
 export const ListCandidatesQueryParams = zod.object({
@@ -683,6 +822,188 @@ export const GetReconciliationResponse = zod.object({
   "relatedInventionId": zod.string().optional()
 })),
   "byStatus": zod.record(zod.string(), zod.number())
+})
+
+
+/**
+ * @summary Group registered inventions by familyId (own id if unassigned), with lineage from existing invention comparisons and cross-family merge suggestions
+ */
+export const ListInventionFamiliesResponse = zod.object({
+  "families": zod.array(zod.object({
+  "familyId": zod.string(),
+  "members": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "status": zod.string(),
+  "familyId": zod.string().nullish(),
+  "patentLabel": zod.enum(['none', 'invention_candidate', 'requires_prior_art_review', 'requires_patent_counsel']),
+  "inventorshipDisclosure": zod.string().nullish(),
+  "aiAssistanceUsed": zod.string(),
+  "aiAssistanceNotes": zod.string().nullish(),
+  "createdFromCandidateId": zod.string().nullish(),
+  "lockedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "internalComparisons": zod.array(zod.object({
+  "id": zod.string(),
+  "inventionAId": zod.string(),
+  "inventionBId": zod.string(),
+  "classification": zod.enum(['EXACT_DUPLICATE', 'NEAR_DUPLICATE', 'VARIATION', 'IMPROVEMENT', 'SUBCOMPONENT', 'PARENT_CHILD', 'DISTINCT', 'INSUFFICIENT_EVIDENCE']),
+  "similarities": zod.array(zod.string()),
+  "differences": zod.array(zod.string()),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "confidence": zod.string().optional(),
+  "recommendedAction": zod.string(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+}))
+})),
+  "suggestedMerges": zod.array(zod.object({
+  "id": zod.string(),
+  "inventionAId": zod.string(),
+  "inventionBId": zod.string(),
+  "classification": zod.enum(['EXACT_DUPLICATE', 'NEAR_DUPLICATE', 'VARIATION', 'IMPROVEMENT', 'SUBCOMPONENT', 'PARENT_CHILD', 'DISTINCT', 'INSUFFICIENT_EVIDENCE']),
+  "similarities": zod.array(zod.string()),
+  "differences": zod.array(zod.string()),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "confidence": zod.string().optional(),
+  "recommendedAction": zod.string(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Aggregate everything currently waiting on a founder decision (pending candidates, open conflicts, invention statuses requiring review, pending research contributions/gaps, suggested merges)
+ */
+export const GetFounderReviewQueueResponse = zod.object({
+  "pendingCandidates": zod.array(zod.object({
+  "id": zod.string(),
+  "projectId": zod.string().nullish(),
+  "sourceId": zod.string().nullish(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "rationale": zod.string().nullish(),
+  "similarInventionIds": zod.array(zod.string()).optional(),
+  "status": zod.string(),
+  "reviewedBy": zod.string().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "reviewNotes": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})).optional(),
+  "pendingCandidatesTotal": zod.number(),
+  "needsEvidenceCandidates": zod.array(zod.object({
+  "id": zod.string(),
+  "projectId": zod.string().nullish(),
+  "sourceId": zod.string().nullish(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "rationale": zod.string().nullish(),
+  "similarInventionIds": zod.array(zod.string()).optional(),
+  "status": zod.string(),
+  "reviewedBy": zod.string().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "reviewNotes": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})).optional(),
+  "needsEvidenceCandidatesTotal": zod.number(),
+  "openConflicts": zod.array(zod.object({
+  "id": zod.string(),
+  "conflictType": zod.string(),
+  "relatedEntityType": zod.string().nullish(),
+  "relatedEntityId": zod.string().nullish(),
+  "sourceAId": zod.string(),
+  "sourceAExcerpt": zod.string(),
+  "sourceBId": zod.string(),
+  "sourceBExcerpt": zod.string(),
+  "description": zod.string(),
+  "severity": zod.enum(['low', 'medium', 'high', 'critical']),
+  "status": zod.enum(['OPEN', 'UNDER_REVIEW', 'RESOLVED', 'ACCEPTED_VARIATION', 'SOURCE_ERROR', 'CANONICAL_OVERRIDE']),
+  "recommendedResolution": zod.string().nullish(),
+  "resolvedBy": zod.string().nullish(),
+  "resolvedAt": zod.coerce.date().nullish(),
+  "resolutionNotes": zod.string().nullish(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})).optional(),
+  "openConflictsTotal": zod.number(),
+  "requiresHumanReviewInventions": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "status": zod.string(),
+  "familyId": zod.string().nullish(),
+  "patentLabel": zod.enum(['none', 'invention_candidate', 'requires_prior_art_review', 'requires_patent_counsel']),
+  "inventorshipDisclosure": zod.string().nullish(),
+  "aiAssistanceUsed": zod.string(),
+  "aiAssistanceNotes": zod.string().nullish(),
+  "createdFromCandidateId": zod.string().nullish(),
+  "lockedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})).optional(),
+  "requiresHumanReviewInventionsTotal": zod.number(),
+  "pendingContributions": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "domainId": zod.string().nullish(),
+  "themeId": zod.string().nullish(),
+  "problemId": zod.string().nullish(),
+  "questionId": zod.string().nullish(),
+  "mechanismSummary": zod.string().nullish(),
+  "noveltyStatement": zod.string().nullish(),
+  "differentiationFromConventional": zod.string().nullish(),
+  "limitations": zod.string().nullish(),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "maturityScore": zod.number().nullish(),
+  "publicationReadiness": zod.string().nullish(),
+  "recommendedNextActions": zod.unknown().optional(),
+  "autoSuggested": zod.enum(['yes', 'no']).optional(),
+  "suggestionRationale": zod.string().nullish(),
+  "confidence": zod.string().nullish(),
+  "reviewStatus": zod.enum(['pending_review', 'canonical', 'rejected']),
+  "reviewedBy": zod.string().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})).optional(),
+  "pendingContributionsTotal": zod.number(),
+  "pendingGaps": zod.array(zod.object({
+  "id": zod.string(),
+  "gapCategory": zod.enum(['INTERNAL_CORPUS_GAP', 'EXTERNAL_LITERATURE_GAP', 'IMPLEMENTATION_GAP', 'EVIDENCE_GAP', 'VALIDATION_GAP']),
+  "gapType": zod.string(),
+  "relatedEntityType": zod.string().nullish(),
+  "relatedEntityId": zod.string().nullish(),
+  "severity": zod.enum(['low', 'medium', 'high']),
+  "explanation": zod.string(),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "recommendedAction": zod.string().nullish(),
+  "assignee": zod.string().nullish(),
+  "status": zod.enum(['open', 'in_progress', 'resolved', 'wont_fix']),
+  "dueDate": zod.coerce.date().nullish(),
+  "founderReviewState": zod.enum(['pending', 'reviewed']).optional(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})).optional(),
+  "pendingGapsTotal": zod.number(),
+  "suggestedMerges": zod.array(zod.object({
+  "id": zod.string(),
+  "inventionAId": zod.string(),
+  "inventionBId": zod.string(),
+  "classification": zod.enum(['EXACT_DUPLICATE', 'NEAR_DUPLICATE', 'VARIATION', 'IMPROVEMENT', 'SUBCOMPONENT', 'PARENT_CHILD', 'DISTINCT', 'INSUFFICIENT_EVIDENCE']),
+  "similarities": zod.array(zod.string()),
+  "differences": zod.array(zod.string()),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "confidence": zod.string().optional(),
+  "recommendedAction": zod.string(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})).optional(),
+  "suggestedMergesTotal": zod.number()
 })
 
 
