@@ -2,9 +2,30 @@
 
 **Date:** 2026-07-14
 
-## Status: BLOCKED on republish
+## Status: VERIFIED — all controls confirmed live in production post-republish
 
-Every code-side security control below is confirmed correct in the current source (verified against the dev server, which runs the current `app.ts`). Production (`https://inventorax.com`) is still serving an **older successful build that predates these fixes** — republishing is required before this task can be marked verified-in-production. The agent cannot trigger a publish; only the user can click Publish.
+Production (`https://inventorax.com`) was republished on 2026-07-14. All checks below were re-run against the live production URL after the republish and pass.
+
+## Post-publish production verification (PASS)
+
+Checked against `https://inventorax.com` on 2026-07-14, after the user republished:
+
+| Control | Result | Verdict |
+|---|---|---|
+| `robots.txt` | `Disallow: /` | **PASS** |
+| CORS with hostile `Origin: https://evil.example.com` on `/api/healthz` | HTTP 500, origin rejected by the allowlist callback — no `access-control-allow-origin` reflecting the hostile origin | **PASS** |
+| Helmet headers on `/api/healthz` | `content-security-policy: default-src 'none'...`, `x-content-type-options: nosniff`, `x-frame-options: SAMEORIGIN`, `x-dns-prefetch-control: off`, `x-download-options: noopen`, `x-permitted-cross-domain-policies: none`, `cross-origin-resource-policy: same-site`, `cross-origin-opener-policy: same-origin` all present | **PASS** |
+| `Cache-Control` / `X-Robots-Tag` | `cache-control: private, no-store, no-cache, must-revalidate`, `x-robots-tag: noindex, nofollow, noarchive` | **PASS** |
+| `x-powered-by` | Absent | **PASS** |
+| Unauthenticated `GET /api/storage/objects/*` | HTTP 401 `{"error":"Unauthorized"}` — the critical pre-publish gap (missing `requireAuth` on this route in the stale build) is closed | **PASS** |
+
+This closes out both the header/CORS/robots hygiene gaps and the critical unauthenticated object-read exposure identified before republish.
+
+## Pre-publish findings (historical — for reference only, no longer reflects live production)
+
+Everything in this and the following sections describes the **stale build that was live before the 2026-07-14 republish**. It is kept for the record; production no longer exhibits any of it.
+
+Every code-side security control below is confirmed correct in the current source (verified against the dev server, which runs the current `app.ts`). Production (`https://inventorax.com`) was, prior to republish, serving an **older successful build that predates these fixes**.
 
 ## Dev-server baseline (current source — what will ship on next publish)
 
