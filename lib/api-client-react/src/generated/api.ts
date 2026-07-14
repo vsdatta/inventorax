@@ -37,6 +37,7 @@ import type {
   CommercializationPathInput,
   CommercializationReadiness,
   CompareInventionsInput,
+  ComputeStaleReadinessScoresParams,
   ConflictScanResult,
   DissertationPlan,
   DissertationPlanInput,
@@ -1800,20 +1801,27 @@ export function useListCommercializationReadiness<TData = Awaited<ReturnType<typ
 
 
 
-export const getComputeStaleReadinessScoresUrl = () => {
+export const getComputeStaleReadinessScoresUrl = (params?: ComputeStaleReadinessScoresParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/commercialization-readiness/compute-stale`
+  return stringifiedParams.length > 0 ? `/api/commercialization-readiness/compute-stale?${stringifiedParams}` : `/api/commercialization-readiness/compute-stale`
 }
 
 /**
- * @summary Recompute the readiness score for every invention whose currently-computed score is stale, in one action
+ * @summary Recompute the readiness score for every invention whose currently-computed score is stale. Processes at most `limit` inventions (ordered by id) starting at `offset`, so a huge registry is worked through in bounded batches rather than one unbounded request; callers should keep POSTing with the returned `nextOffset` while `hasMore` is true.
  */
-export const computeStaleReadinessScores = async ( options?: RequestInit): Promise<BulkComputeReadinessResult> => {
+export const computeStaleReadinessScores = async (params?: ComputeStaleReadinessScoresParams, options?: RequestInit): Promise<BulkComputeReadinessResult> => {
 
-  return customFetch<BulkComputeReadinessResult>(getComputeStaleReadinessScoresUrl(),
+  return customFetch<BulkComputeReadinessResult>(getComputeStaleReadinessScoresUrl(params),
   {
     ...options,
     method: 'POST'
@@ -1827,8 +1835,8 @@ export const computeStaleReadinessScores = async ( options?: RequestInit): Promi
 
 
 export const getComputeStaleReadinessScoresMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof computeStaleReadinessScores>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof computeStaleReadinessScores>>, TError,void, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof computeStaleReadinessScores>>, TError,{params?: ComputeStaleReadinessScoresParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof computeStaleReadinessScores>>, TError,{params?: ComputeStaleReadinessScoresParams}, TContext> => {
 
 const mutationKey = ['computeStaleReadinessScores'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -1840,10 +1848,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof computeStaleReadinessScores>>, void> = () => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof computeStaleReadinessScores>>, {params?: ComputeStaleReadinessScoresParams}> = (props) => {
+          const {params} = props ?? {};
 
-
-          return  computeStaleReadinessScores(requestOptions)
+          return  computeStaleReadinessScores(params,requestOptions)
         }
 
 
@@ -1858,14 +1866,14 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ComputeStaleReadinessScoresMutationError = ErrorType<unknown>
 
     /**
- * @summary Recompute the readiness score for every invention whose currently-computed score is stale, in one action
+ * @summary Recompute the readiness score for every invention whose currently-computed score is stale. Processes at most `limit` inventions (ordered by id) starting at `offset`, so a huge registry is worked through in bounded batches rather than one unbounded request; callers should keep POSTing with the returned `nextOffset` while `hasMore` is true.
  */
 export const useComputeStaleReadinessScores = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof computeStaleReadinessScores>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof computeStaleReadinessScores>>, TError,{params?: ComputeStaleReadinessScoresParams}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof computeStaleReadinessScores>>,
         TError,
-        void,
+        {params?: ComputeStaleReadinessScoresParams},
         TContext
       > => {
       return useMutation(getComputeStaleReadinessScoresMutationOptions(options));

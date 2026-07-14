@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { desc, eq } from "drizzle-orm";
+import { asc, count, desc, eq } from "drizzle-orm";
 import {
   db,
   inventionsTable,
@@ -9,6 +9,7 @@ import {
 import {
   GetInventionReadinessParams,
   ComputeInventionReadinessParams,
+  ComputeStaleReadinessScoresQueryParams,
   ListCommercializationPathsQueryParams,
   CreateCommercializationPathBody,
 } from "@workspace/api-zod";
@@ -144,7 +145,29 @@ router.post(
   "/commercialization-readiness/compute-stale",
   requireAuth,
   async (req: Request, res: Response): Promise<void> => {
-    const inventions = await db.select().from(inventionsTable);
+    const query = ComputeStaleReadinessScoresQueryParams.safeParse(req.query);
+    if (!query.success) {
+      res.status(400).json({ error: query.error.message });
+      return;
+    }
+    const { limit, offset } = query.data;
+
+    // Bound the amount of synchronous work per request: on a huge registry
+    // this endpoint would otherwise load and re-check every invention (each
+    // requiring several DB round-trips) in one unbounded request/response
+    // cycle. Instead we sweep a fixed-size, deterministically-ordered batch
+    // per call and tell the caller whether more remain, so callers (and the
+    // UI) can warn founders and continue the sweep across multiple calls.
+    const [{ totalInventionCount }] = await db
+      .select({ totalInventionCount: count() })
+      .from(inventionsTable);
+
+    const inventions = await db
+      .select()
+      .from(inventionsTable)
+      .orderBy(asc(inventionsTable.id))
+      .limit(limit)
+      .offset(offset);
 
     let checkedCount = 0;
     const results: Array<typeof commercializationReadinessTable.$inferSelect & {
@@ -198,7 +221,19 @@ router.post(
       });
     }
 
-    res.status(200).json({ updatedCount: results.length, checkedCount, results });
+    const nextOffset = offset + inventions.length;
+    const hasMore = nextOffset < totalInventionCount;
+
+    res.status(200).json({
+      updatedCount: results.length,
+      checkedCount,
+      results,
+      totalInventionCount,
+      offset,
+      limit,
+      hasMore,
+      nextOffset: hasMore ? nextOffset : null,
+    });
   },
 );
 

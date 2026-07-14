@@ -682,16 +682,29 @@ export const ListCommercializationReadinessResponse = zod.array(ListCommercializ
 
 
 /**
- * @summary Recompute the readiness score for every invention whose currently-computed score is stale, in one action
+ * @summary Recompute the readiness score for every invention whose currently-computed score is stale. Processes at most `limit` inventions (ordered by id) starting at `offset`, so a huge registry is worked through in bounded batches rather than one unbounded request; callers should keep POSTing with the returned `nextOffset` while `hasMore` is true.
  */
+export const computeStaleReadinessScoresQueryLimitDefault = 50;
+export const computeStaleReadinessScoresQueryLimitMax = 200;
+
+export const computeStaleReadinessScoresQueryOffsetDefault = 0;
+export const computeStaleReadinessScoresQueryOffsetMin = 0;
+
+
+
+export const ComputeStaleReadinessScoresQueryParams = zod.object({
+  "limit": zod.coerce.number().min(1).max(computeStaleReadinessScoresQueryLimitMax).default(computeStaleReadinessScoresQueryLimitDefault).describe('Maximum number of inventions to examine in this call. Capped at 200.'),
+  "offset": zod.coerce.number().min(computeStaleReadinessScoresQueryOffsetMin).default(computeStaleReadinessScoresQueryOffsetDefault).describe('Number of inventions (ordered by id) to skip before this batch.')
+})
+
 export const computeStaleReadinessScoresResponseResultsItemScoreMin = 0;
 export const computeStaleReadinessScoresResponseResultsItemScoreMax = 100;
 
 
 
 export const ComputeStaleReadinessScoresResponse = zod.object({
-  "updatedCount": zod.number().describe('Number of inventions whose stale score was recomputed.'),
-  "checkedCount": zod.number().describe('Number of inventions with an existing score that were checked for staleness.'),
+  "updatedCount": zod.number().describe('Number of inventions whose stale score was recomputed in this batch.'),
+  "checkedCount": zod.number().describe('Number of inventions with an existing score that were checked for staleness in this batch.'),
   "results": zod.array(zod.object({
   "id": zod.string(),
   "inventionId": zod.string(),
@@ -701,7 +714,12 @@ export const ComputeStaleReadinessScoresResponse = zod.object({
   "computedAt": zod.coerce.date(),
   "stale": zod.boolean().describe('True when the invention\'s evidence, disclosure, status, patent label, validations, or duplicate signals have changed since this score was computed.'),
   "lastRelevantChangeAt": zod.coerce.date().describe('Timestamp of the most recent change to a signal this score depends on.')
-}))
+})),
+  "totalInventionCount": zod.number().describe('Total number of inventions in the registry, regardless of batch.'),
+  "offset": zod.number().describe('The offset this batch started at.'),
+  "limit": zod.number().describe('The batch size that was applied.'),
+  "hasMore": zod.boolean().describe('True when there are more inventions beyond this batch that have not been examined yet.'),
+  "nextOffset": zod.number().nullable().describe('Offset to pass on the next call to continue the sweep, or null when hasMore is false.')
 })
 
 

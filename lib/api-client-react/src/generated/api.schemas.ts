@@ -1536,11 +1536,21 @@ export interface CommercializationReadiness {
 }
 
 export interface BulkComputeReadinessResult {
-  /** Number of inventions whose stale score was recomputed. */
+  /** Number of inventions whose stale score was recomputed in this batch. */
   updatedCount: number;
-  /** Number of inventions with an existing score that were checked for staleness. */
+  /** Number of inventions with an existing score that were checked for staleness in this batch. */
   checkedCount: number;
   results: CommercializationReadiness[];
+  /** Total number of inventions in the registry, regardless of batch. */
+  totalInventionCount: number;
+  /** The offset this batch started at. */
+  offset: number;
+  /** The batch size that was applied. */
+  limit: number;
+  /** True when there are more inventions beyond this batch that have not been examined yet. */
+  hasMore: boolean;
+  /** Offset to pass on the next call to continue the sweep, or null when hasMore is false. */
+  nextOffset: number | null;
 }
 
 export interface InventionReadinessSummary {
@@ -1668,6 +1678,20 @@ sourceType?: string;
 export type ListInventionsParams = {
 status?: string;
 familyId?: string;
+};
+
+export type ComputeStaleReadinessScoresParams = {
+/**
+ * Maximum number of inventions to examine in this call. Capped at 200.
+ * @minimum 1
+ * @maximum 200
+ */
+limit?: number;
+/**
+ * Number of inventions (ordered by id) to skip before this batch.
+ * @minimum 0
+ */
+offset?: number;
 };
 
 export type ListCommercializationPathsParams = {

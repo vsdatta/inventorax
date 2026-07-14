@@ -466,10 +466,24 @@ paths:
     post:
       operationId: computeStaleReadinessScores
       tags: [commercialization]
-      summary: Recompute the readiness score for every invention whose currently-computed score is stale, in one action
+      summary: >-
+        Recompute the readiness score for every invention whose currently-computed
+        score is stale. Processes at most `limit` inventions (ordered by id) starting
+        at `offset`, so a huge registry is worked through in bounded batches rather
+        than one unbounded request; callers should keep POSTing with the returned
+        `nextOffset` while `hasMore` is true.
+      parameters:
+        - name: limit
+          in: query
+          description: Maximum number of inventions to examine in this call. Capped at 200.
+          schema: { type: integer, default: 50, minimum: 1, maximum: 200 }
+        - name: offset
+          in: query
+          description: Number of inventions (ordered by id) to skip before this batch.
+          schema: { type: integer, default: 0, minimum: 0 }
       responses:
         "200":
-          description: Stale scores recomputed
+          description: Stale scores recomputed for this batch
           content:
             application/json:
               schema: { $ref: "#/components/schemas/BulkComputeReadinessResult" }
@@ -2447,17 +2461,34 @@ components:
 
     BulkComputeReadinessResult:
       type: object
-      required: [updatedCount, checkedCount, results]
+      required:
+        [updatedCount, checkedCount, results, totalInventionCount, offset, limit, hasMore, nextOffset]
       properties:
         updatedCount:
           type: integer
-          description: Number of inventions whose stale score was recomputed.
+          description: Number of inventions whose stale score was recomputed in this batch.
         checkedCount:
           type: integer
-          description: Number of inventions with an existing score that were checked for staleness.
+          description: Number of inventions with an existing score that were checked for staleness in this batch.
         results:
           type: array
           items: { $ref: "#/components/schemas/CommercializationReadiness" }
+        totalInventionCount:
+          type: integer
+          description: Total number of inventions in the registry, regardless of batch.
+        offset:
+          type: integer
+          description: The offset this batch started at.
+        limit:
+          type: integer
+          description: The batch size that was applied.
+        hasMore:
+          type: boolean
+          description: True when there are more inventions beyond this batch that have not been examined yet.
+        nextOffset:
+          type: integer
+          nullable: true
+          description: Offset to pass on the next call to continue the sweep, or null when hasMore is false.
 
     InventionReadinessSummary:
       type: object

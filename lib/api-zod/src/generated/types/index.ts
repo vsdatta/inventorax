@@ -38,6 +38,7 @@ export * from './commercializationPathPathType';
 export * from './commercializationPathStatus';
 export * from './commercializationReadiness';
 export * from './compareInventionsInput';
+export * from './computeStaleReadinessScoresParams';
 export * from './conflictScanResult';
 export * from './dissertationPlan';
 export * from './dissertationPlanInput';

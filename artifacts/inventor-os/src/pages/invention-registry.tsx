@@ -11,6 +11,16 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
   Table,
   TableBody,
   TableCell,
@@ -22,12 +32,23 @@ import { formatDate, statusTone } from '@/lib/format';
 import { useToast } from '@/hooks/use-toast';
 import { RefreshCw } from 'lucide-react';
 
+// A recompute involving more inventions than this is slow enough (each
+// invention needs several DB round-trips) that founders should be warned
+// and asked to confirm before it starts, rather than the button just
+// silently kicking off a long sweep.
+const LARGE_RECOMPUTE_WARNING_THRESHOLD = 20;
+
 export function InventionRegistryPage() {
   const inventions = useListInventions();
   const readiness = useListCommercializationReadiness<InventionReadinessSummary[]>();
   const computeStale = useComputeStaleReadinessScores();
   const { toast } = useToast();
   const [needsRecomputeOnly, setNeedsRecomputeOnly] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [isSweeping, setIsSweeping] = useState(false);
+  const [sweepProgress, setSweepProgress] = useState<{ updated: number; checked: number } | null>(
+    null,
+  );
 
   const readinessByInventionId = useMemo(() => {
     const map = new Map<string, InventionReadinessSummary>();
@@ -48,15 +69,36 @@ export function InventionRegistryPage() {
       : sorted;
   }, [inventions.data, readinessByInventionId, needsRecomputeOnly]);
 
-  async function recomputeAllStale() {
+  const staleCount = (inventions.data ?? []).filter(
+    (inv) => readinessByInventionId.get(inv.id)?.stale ?? false,
+  ).length;
+
+  // The backend processes inventions in bounded batches (see
+  // POST /commercialization-readiness/compute-stale). Sweep every batch
+  // here so the founder still gets a single "done" summary, but no single
+  // request has to churn through the entire registry synchronously.
+  async function runRecomputeSweep() {
+    setIsSweeping(true);
+    setSweepProgress({ updated: 0, checked: 0 });
     try {
-      const result = await computeStale.mutateAsync();
+      let offset = 0;
+      let updatedTotal = 0;
+      let checkedTotal = 0;
+      let hasMore = true;
+      while (hasMore) {
+        const result = await computeStale.mutateAsync({ params: { offset } });
+        updatedTotal += result.updatedCount;
+        checkedTotal += result.checkedCount;
+        setSweepProgress({ updated: updatedTotal, checked: checkedTotal });
+        hasMore = result.hasMore;
+        offset = result.nextOffset ?? offset;
+      }
       toast({
-        title: result.updatedCount > 0 ? 'Readiness scores recomputed' : 'No stale scores found',
+        title: updatedTotal > 0 ? 'Readiness scores recomputed' : 'No stale scores found',
         description:
-          result.updatedCount > 0
-            ? `Updated ${result.updatedCount} of ${result.checkedCount} scored invention(s).`
-            : `Checked ${result.checkedCount} scored invention(s) — all were already up to date.`,
+          updatedTotal > 0
+            ? `Updated ${updatedTotal} of ${checkedTotal} scored invention(s).`
+            : `Checked ${checkedTotal} scored invention(s) — all were already up to date.`,
       });
       inventions.refetch();
       readiness.refetch();
@@ -66,12 +108,20 @@ export function InventionRegistryPage() {
         description: error instanceof Error ? error.message : undefined,
         variant: 'destructive',
       });
+    } finally {
+      setIsSweeping(false);
+      setSweepProgress(null);
     }
   }
 
-  const staleCount = (inventions.data ?? []).filter(
-    (inv) => readinessByInventionId.get(inv.id)?.stale ?? false,
-  ).length;
+  function recomputeAllStale() {
+    const totalInventionCount = (inventions.data ?? []).length;
+    if (totalInventionCount > LARGE_RECOMPUTE_WARNING_THRESHOLD) {
+      setConfirmOpen(true);
+      return;
+    }
+    runRecomputeSweep();
+  }
 
   return (
     <div className="space-y-6">
@@ -82,11 +132,40 @@ export function InventionRegistryPage() {
             The permanent, evidence-linked record of every verified and in-progress invention.
           </p>
         </div>
-        <Button size="sm" variant="outline" onClick={recomputeAllStale} disabled={computeStale.isPending}>
+        <Button size="sm" variant="outline" onClick={recomputeAllStale} disabled={isSweeping}>
           <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
-          Recompute all stale scores
+          {isSweeping
+            ? sweepProgress
+              ? `Recomputing… (${sweepProgress.updated} updated of ${sweepProgress.checked} checked)`
+              : 'Recomputing…'
+            : 'Recompute all stale scores'}
         </Button>
       </div>
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Recompute readiness for a large invention list?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The registry currently holds {(inventions.data ?? []).length} inventions. Recomputing
+              readiness scores checks every scored invention for staleness and may take a while to
+              finish. It runs in the background in batches, so you can keep working while it
+              completes.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmOpen(false);
+                runRecomputeSweep();
+              }}
+            >
+              Recompute now
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <div className="flex items-center gap-2">
         <Switch id="needs-recompute-only" checked={needsRecomputeOnly} onCheckedChange={setNeedsRecomputeOnly} />

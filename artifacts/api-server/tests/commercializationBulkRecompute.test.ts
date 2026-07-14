@@ -163,4 +163,76 @@ describe("POST /api/commercialization-readiness/compute-stale", () => {
     await db.delete(inventionsTable).where(eq(inventionsTable.id, upToDate.id));
     await db.delete(inventionsTable).where(eq(inventionsTable.id, staleInv.id));
   });
+
+  it("processes a huge invention list in bounded batches instead of one unbounded sweep", async () => {
+    // Simulate a large registry: seed more inventions than a single batch
+    // (limit=3 here) can hold, each with a stale score, and confirm the
+    // endpoint only ever touches `limit` inventions per call while
+    // correctly reporting hasMore/nextOffset so a caller (or the UI) can
+    // keep sweeping instead of the request blocking on the whole registry.
+    const seeded = [];
+    for (let i = 0; i < 7; i += 1) {
+      const inv = await seedInvention({ title: `Batch fixture ${i}` });
+      const computeRes = await as(app, "test_founder").post(
+        `/api/inventions/${inv.id}/commercialization-readiness/compute`,
+      );
+      expect(computeRes.status).toBe(201);
+      // Make every seeded invention's score stale immediately.
+      await db
+        .update(inventionsTable)
+        .set({ inventorshipDisclosure: "Backdated disclosure to force staleness" })
+        .where(eq(inventionsTable.id, inv.id));
+      seeded.push(inv);
+    }
+
+    try {
+      const limit = 3;
+      let offset = 0;
+      let hasMore = true;
+      let totalUpdated = 0;
+      let batches = 0;
+      const seenIds = new Set<string>();
+
+      while (hasMore) {
+        const res = await as(app, "test_founder").post(
+          `/api/commercialization-readiness/compute-stale?limit=${limit}&offset=${offset}`,
+        );
+        expect(res.status).toBe(200);
+        expect(res.body.limit).toBe(limit);
+        expect(res.body.offset).toBe(offset);
+        expect(res.body.results.length).toBeLessThanOrEqual(limit);
+
+        for (const r of res.body.results) {
+          expect(seenIds.has(r.inventionId)).toBe(false);
+          seenIds.add(r.inventionId);
+        }
+
+        totalUpdated += res.body.updatedCount;
+        hasMore = res.body.hasMore;
+        batches += 1;
+        if (hasMore) {
+          expect(res.body.nextOffset).toBe(offset + limit);
+          offset = res.body.nextOffset;
+        } else {
+          expect(res.body.nextOffset).toBeNull();
+        }
+      }
+
+      // 7 seeded inventions with limit=3 must take at least 3 batches, and
+      // every seeded invention's stale score must have been recomputed
+      // exactly once across the whole sweep.
+      expect(batches).toBeGreaterThanOrEqual(3);
+      for (const inv of seeded) {
+        expect(seenIds.has(inv.id)).toBe(true);
+      }
+      expect(totalUpdated).toBeGreaterThanOrEqual(seeded.length);
+    } finally {
+      for (const inv of seeded) {
+        await db
+          .delete(commercializationReadinessTable)
+          .where(eq(commercializationReadinessTable.inventionId, inv.id));
+        await db.delete(inventionsTable).where(eq(inventionsTable.id, inv.id));
+      }
+    }
+  });
 });
