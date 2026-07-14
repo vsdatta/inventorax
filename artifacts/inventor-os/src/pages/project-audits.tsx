@@ -48,8 +48,11 @@ export function ProjectAuditsPage() {
   const [uploading, setUploading] = useState(false);
   const [projectName, setProjectName] = useState('');
   const [actioningId, setActioningId] = useState<string | null>(null);
+  const [bulkBackfilling, setBulkBackfilling] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+
+  const flaggedProjects = (projects.data ?? []).filter(needsCodeIntelRescan);
 
   function friendlyErrorMessage(error: unknown): string {
     const message = error instanceof Error ? error.message : 'An unexpected error occurred.';
@@ -74,6 +77,27 @@ export function ProjectAuditsPage() {
       });
     } finally {
       setActioningId(null);
+    }
+  }
+
+  async function backfillAllFlagged() {
+    const targets = flaggedProjects;
+    if (targets.length === 0) return;
+    setBulkBackfilling(true);
+    try {
+      const results = await Promise.allSettled(
+        targets.map((p) => reevaluate.mutateAsync({ id: p.id })),
+      );
+      const succeeded = results.filter((r) => r.status === 'fulfilled').length;
+      const failed = results.length - succeeded;
+      toast({
+        title: failed === 0 ? 'Backfill started for all flagged projects' : 'Backfill started with some failures',
+        description: `${succeeded} of ${targets.length} project(s) queued for re-evaluation.${failed > 0 ? ` ${failed} failed to start.` : ''}`,
+        variant: failed > 0 ? 'destructive' : undefined,
+      });
+      await projects.refetch();
+    } finally {
+      setBulkBackfilling(false);
     }
   }
 
@@ -126,11 +150,29 @@ export function ProjectAuditsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-gray-900">Project Forensic Audits</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Upload a project ZIP for static, read-only architecture and security analysis. Nothing is ever executed.
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold text-gray-900">Project Forensic Audits</h1>
+          <p className="mt-1 text-sm text-gray-500">
+            Upload a project ZIP for static, read-only architecture and security analysis. Nothing is ever executed.
+          </p>
+        </div>
+        {flaggedProjects.length > 0 && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="border-amber-300 text-amber-800 hover:bg-amber-50 shrink-0"
+            disabled={bulkBackfilling}
+            onClick={backfillAllFlagged}
+          >
+            {bulkBackfilling ? (
+              <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+            ) : (
+              <ScanSearch className="h-3.5 w-3.5 mr-1.5" />
+            )}
+            Backfill all flagged projects ({flaggedProjects.length})
+          </Button>
+        )}
       </div>
 
       <Card>
@@ -213,7 +255,7 @@ export function ProjectAuditsPage() {
                               variant="outline"
                               className="border-amber-300 text-amber-800 hover:bg-amber-50"
                               title="Backfill code intelligence via Re-Evaluate"
-                              disabled={actioningId === p.id}
+                              disabled={actioningId === p.id || bulkBackfilling}
                               onClick={() => runAction(p.id, 'reevaluate')}
                             >
                               <ScanSearch className="h-3.5 w-3.5 mr-1.5" />
@@ -224,7 +266,7 @@ export function ProjectAuditsPage() {
                             size="sm"
                             variant="outline"
                             title="Full re-audit from the raw archive"
-                            disabled={actioningId === p.id}
+                            disabled={actioningId === p.id || bulkBackfilling}
                             onClick={() => runAction(p.id, 'reaudit')}
                           >
                             <RotateCcw className="h-3.5 w-3.5" />
@@ -233,7 +275,7 @@ export function ProjectAuditsPage() {
                             size="sm"
                             variant="outline"
                             title="Re-evaluate using retained intelligence"
-                            disabled={actioningId === p.id}
+                            disabled={actioningId === p.id || bulkBackfilling}
                             onClick={() => runAction(p.id, 'reevaluate')}
                           >
                             <History className="h-3.5 w-3.5" />
@@ -242,7 +284,7 @@ export function ProjectAuditsPage() {
                             size="sm"
                             variant="outline"
                             title="Analyze changes only"
-                            disabled={actioningId === p.id}
+                            disabled={actioningId === p.id || bulkBackfilling}
                             onClick={() => runAction(p.id, 'changes')}
                           >
                             <GitCompare className="h-3.5 w-3.5" />
