@@ -1,0 +1,98 @@
+INVENTORAX OS — RELEASE 1.0 BACKLOG PLANNING PROMPT
+
+Planning mode only for this pass.
+
+Do not build yet.
+
+First audit the current repository, backlog, checkpoints, reports, database schema, routes, frontend, tests, deployment state, and completed tasks.
+
+Then create a complete, dependency-ordered, deduplicated Release 1.0 execution backlog without dropping any requirement from the master prompt.
+
+Required outputs:
+
+1. Audit current implementation and backlog.
+2. Dedupe against existing and completed tasks.
+3. Classify each requirement as:
+   - COMPLETE
+   - COMPLETE WITH MINOR ISSUES
+   - PARTIAL
+   - BROKEN
+   - NOT STARTED
+   - BLOCKED
+   - DEFERRED
+   - DUPLICATE OF EXISTING TASK
+
+4. Group tasks into these milestones:
+   - Current-state audit and duplicate prevention
+   - Security repair and production verification
+   - Rebrand verification
+   - Unified founder dashboard
+   - Cloud-link ingestion
+   - Large-project ingestion
+   - Ephemeral processing and source lifecycle
+   - Code intelligence
+   - Architecture intelligence
+   - Mechanism extraction
+   - Invention discovery
+   - Import sandbox
+   - Corpus reconciliation
+   - Duplicate and family intelligence
+   - Runtime evidence
+   - Commercialization readiness
+   - Founder review command center
+   - Reports and exports
+   - Automated testing
+   - Playwright
+   - Performance and reliability
+   - Operations
+   - Documentation
+   - Production deployment
+   - Final 100% completion review and reporting
+
+5. Every task must include:
+   - title
+   - exact scope
+   - dependencies
+   - affected files/modules
+   - acceptance criteria
+   - tests required
+   - security considerations
+   - migration considerations
+   - completion evidence required
+   - parallelization safety
+   - effort estimate
+   - priority
+
+6. Identify:
+   - tasks to close
+   - tasks to merge
+   - tasks to rename
+   - tasks already satisfied
+   - tasks blocked by external sources or permissions
+
+7. For corpus reconciliation:
+   - do not fabricate item-level records
+   - preserve source-level documented counts
+   - identify missing source files per portfolio
+   - create a source-acquisition checklist
+   - keep framework work unblocked where possible
+   - mark only item population as awaiting source import
+
+8. Produce:
+   - docs/RELEASE_1_CURRENT_STATE_AUDIT.md
+   - docs/RELEASE_1_DEDUPED_BACKLOG.md
+   - docs/RELEASE_1_DEPENDENCY_MAP.md
+   - docs/CORPUS_SOURCE_ACQUISITION_CHECKLIST.md
+
+9. End with:
+   - the single highest-priority unblocked build task
+   - why it must be first
+   - what fits in one build session
+   - what remains blocked
+   - exact recommended execution order
+
+Do not claim Release 1.0 complete during planning.
+
+Do not omit any requirement from the master prompt.
+
+After the planning pass is complete, stop and present the task plan for review.
