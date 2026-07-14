@@ -13,3 +13,4 @@
 - [Deterministic scoring over AI](deterministic-scoring-over-ai.md) — workflow-gating scores should be rule-based/explainable, not AI-generated; AI is for open-ended extraction only.
 - [Invention family key convention](invention-family-key-convention.md) — a family "key" is real familyId if set, else the invention's own id; merge logic must resolve/write against that convention.
 - [Static shell bypasses Express security headers](static-shell-bypasses-express-headers.md) — the production SPA's HTML is served by the platform static handler, not app.ts, so Helmet/cache-control/robots headers set in Express never reach it; also, production can run a stale build whose behavior (CORS, robots.txt) silently diverges from current source until republished.
+- [Readiness score staleness detection](readiness-score-staleness.md) — computed live from evidence/validation/comparison timestamps, not a stored flag; invention.updatedAt alone misses evidence changes.

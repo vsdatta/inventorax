@@ -14,7 +14,10 @@ import {
 } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
 import { newId } from "../lib/ids";
-import { computeCommercializationReadiness } from "../lib/commercialization";
+import {
+  computeCommercializationReadiness,
+  getLastRelevantChangeAt,
+} from "../lib/commercialization";
 import { recordAuditEvent } from "../lib/audit";
 
 const router: IRouter = Router();
@@ -38,7 +41,20 @@ router.get(
       res.status(404).json({ error: "No readiness score computed yet for this invention" });
       return;
     }
-    res.json(latest);
+    const [invention] = await db
+      .select()
+      .from(inventionsTable)
+      .where(eq(inventionsTable.id, params.data.id));
+    if (!invention) {
+      res.status(404).json({ error: "Invention not found" });
+      return;
+    }
+    const lastRelevantChangeAt = await getLastRelevantChangeAt(invention);
+    res.json({
+      ...latest,
+      lastRelevantChangeAt,
+      stale: lastRelevantChangeAt > latest.computedAt,
+    });
   },
 );
 
@@ -78,7 +94,7 @@ router.post(
       entityId: invention.id,
       metadata: { score: result.score },
     });
-    res.status(201).json(row);
+    res.status(201).json({ ...row, lastRelevantChangeAt: row.computedAt, stale: false });
   },
 );
 

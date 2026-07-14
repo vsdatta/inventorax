@@ -1528,6 +1528,10 @@ export interface CommercializationReadiness {
   factors: unknown;
   rationale: string;
   computedAt: string;
+  /** True when the invention's evidence, disclosure, status, patent label, validations, or duplicate signals have changed since this score was computed. */
+  stale: boolean;
+  /** Timestamp of the most recent change to a signal this score depends on. */
+  lastRelevantChangeAt: string;
 }
 
 export type CommercializationPathPathType = typeof CommercializationPathPathType[keyof typeof CommercializationPathPathType];

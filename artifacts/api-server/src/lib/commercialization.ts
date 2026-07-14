@@ -1,4 +1,4 @@
-import { eq, or } from "drizzle-orm";
+import { desc, eq, or } from "drizzle-orm";
 import {
   db,
   evidenceItemsTable,
@@ -18,6 +18,51 @@ export interface ReadinessResult {
   score: number;
   factors: ReadinessFactor[];
   rationale: string;
+}
+
+/**
+ * Timestamp of the most recent change to any signal the readiness score
+ * depends on: the invention row itself (status, patent label, disclosure,
+ * AI-assistance), its evidence items, its validation records, and any
+ * duplicate/near-duplicate comparisons involving it. Used to detect when a
+ * previously-computed score has gone stale, regardless of which code path
+ * (manual edit, background audit, extraction pipeline) made the change.
+ */
+export async function getLastRelevantChangeAt(invention: Invention): Promise<Date> {
+  const [latestEvidence] = await db
+    .select({ createdAt: evidenceItemsTable.createdAt })
+    .from(evidenceItemsTable)
+    .where(eq(evidenceItemsTable.inventionId, invention.id))
+    .orderBy(desc(evidenceItemsTable.createdAt))
+    .limit(1);
+
+  const [latestValidation] = await db
+    .select({ createdAt: validationRecordsTable.createdAt })
+    .from(validationRecordsTable)
+    .where(eq(validationRecordsTable.inventionId, invention.id))
+    .orderBy(desc(validationRecordsTable.createdAt))
+    .limit(1);
+
+  const [latestComparison] = await db
+    .select({ createdAt: inventionComparisonsTable.createdAt })
+    .from(inventionComparisonsTable)
+    .where(
+      or(
+        eq(inventionComparisonsTable.inventionAId, invention.id),
+        eq(inventionComparisonsTable.inventionBId, invention.id),
+      ),
+    )
+    .orderBy(desc(inventionComparisonsTable.createdAt))
+    .limit(1);
+
+  const candidates = [
+    invention.updatedAt,
+    latestEvidence?.createdAt,
+    latestValidation?.createdAt,
+    latestComparison?.createdAt,
+  ].filter((d): d is Date => Boolean(d));
+
+  return candidates.reduce((latest, d) => (d > latest ? d : latest), invention.updatedAt);
 }
 
 /**

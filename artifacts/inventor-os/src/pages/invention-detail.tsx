@@ -187,7 +187,17 @@ export function InventionDetailPage() {
                     style={{ width: `${readiness.data.score}%` }}
                   />
                 </div>
+                {readiness.data.stale && (
+                  <Badge variant="destructive" className="whitespace-nowrap">
+                    Recompute recommended
+                  </Badge>
+                )}
               </div>
+              {readiness.data.stale && (
+                <p className="text-xs text-amber-700">
+                  This invention changed after the score was last computed — the numbers below may no longer reflect current evidence, status, or patent label.
+                </p>
+              )}
               <p className="text-sm text-gray-600">{readiness.data.rationale}</p>
               <div className="space-y-1">
                 {((readiness.data.factors as { label: string; met: boolean; weight: number; detail: string }[]) ?? []).map((f, i) => (

@@ -2385,7 +2385,7 @@ components:
 
     CommercializationReadiness:
       type: object
-      required: [id, inventionId, score, factors, rationale, computedAt]
+      required: [id, inventionId, score, factors, rationale, computedAt, stale, lastRelevantChangeAt]
       properties:
         id: { type: string }
         inventionId: { type: string }
@@ -2393,6 +2393,13 @@ components:
         factors: {}
         rationale: { type: string }
         computedAt: { type: string, format: date-time }
+        stale:
+          type: boolean
+          description: True when the invention's evidence, disclosure, status, patent label, validations, or duplicate signals have changed since this score was computed.
+        lastRelevantChangeAt:
+          type: string
+          format: date-time
+          description: Timestamp of the most recent change to a signal this score depends on.
 
     CommercializationPath:
       type: object

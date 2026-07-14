@@ -165,6 +165,7 @@ describe("POST /api/inventions/:id/commercialization-readiness/compute", () => {
       inventionId: inv.id,
       score: expect.any(Number),
       rationale: expect.any(String),
+      stale: false,
     });
     expect(res.body.score).toBeGreaterThanOrEqual(0);
     expect(res.body.score).toBeLessThanOrEqual(100);
@@ -176,8 +177,63 @@ describe("POST /api/inventions/:id/commercialization-readiness/compute", () => {
       .get(`/api/inventions/${inv.id}/commercialization-readiness`);
     expect(get.status).toBe(200);
     expect(get.body.inventionId).toBe(inv.id);
+    expect(get.body.stale).toBe(false);
 
     await db.delete(commercializationReadinessTable).where(eq(commercializationReadinessTable.inventionId, inv.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, inv.id));
+  });
+
+  it("flags the score as stale once the invention changes afterward", async () => {
+    const inv = await seedInvention({ status: "VERIFIED" });
+    await as(app, "test_founder")
+      .post(`/api/inventions/${inv.id}/commercialization-readiness/compute`);
+
+    const freshGet = await as(app, "test_founder")
+      .get(`/api/inventions/${inv.id}/commercialization-readiness`);
+    expect(freshGet.body.stale).toBe(false);
+
+    // Simulate a later edit to a scoring-relevant field (patent label).
+    await as(app, "test_admin")
+      .patch(`/api/inventions/${inv.id}`)
+      .send({ patentLabel: "requires_patent_counsel" });
+
+    const staleGet = await as(app, "test_founder")
+      .get(`/api/inventions/${inv.id}/commercialization-readiness`);
+    expect(staleGet.status).toBe(200);
+    expect(staleGet.body.stale).toBe(true);
+    expect(new Date(staleGet.body.lastRelevantChangeAt).getTime()).toBeGreaterThan(
+      new Date(staleGet.body.computedAt).getTime(),
+    );
+
+    await db.delete(commercializationReadinessTable).where(eq(commercializationReadinessTable.inventionId, inv.id));
+    await db.delete(reviewDecisionsTable).where(eq(reviewDecisionsTable.targetId, inv.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, inv.id));
+  });
+
+  it("flags the score as stale once new evidence is linked, even without touching the invention row", async () => {
+    const source = await seedSource();
+    const inv = await seedInvention({ status: "VERIFIED" });
+    await as(app, "test_founder")
+      .post(`/api/inventions/${inv.id}/commercialization-readiness/compute`);
+
+    const [evidence] = await db
+      .insert(evidenceItemsTable)
+      .values({
+        id: newId("evi"),
+        inventionId: inv.id,
+        sourceId: source.id,
+        excerpt: "New supporting evidence added after scoring.",
+        sourceSha256: `sha_${newId("h")}`,
+      })
+      .returning();
+
+    const get = await as(app, "test_founder")
+      .get(`/api/inventions/${inv.id}/commercialization-readiness`);
+    expect(get.body.stale).toBe(true);
+
+    await db.delete(commercializationReadinessTable).where(eq(commercializationReadinessTable.inventionId, inv.id));
+    await db.delete(evidenceItemsTable).where(eq(evidenceItemsTable.id, evidence.id));
+    await db.delete(sourcesTable).where(eq(sourcesTable.id, source.id));
     await db.delete(inventionsTable).where(eq(inventionsTable.id, inv.id));
   });
 });
