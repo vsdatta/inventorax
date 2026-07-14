@@ -448,6 +448,20 @@ paths:
         "404":
           description: Invention not found
 
+  /commercialization-readiness:
+    get:
+      operationId: listCommercializationReadiness
+      tags: [commercialization]
+      summary: Batch readiness-staleness summary for every invention, for list/registry views
+      responses:
+        "200":
+          description: One summary per invention
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/InventionReadinessSummary" }
+
   /commercialization-readiness/compute-stale:
     post:
       operationId: computeStaleReadinessScores
@@ -2427,6 +2441,24 @@ components:
         results:
           type: array
           items: { $ref: "#/components/schemas/CommercializationReadiness" }
+
+    InventionReadinessSummary:
+      type: object
+      required: [inventionId, hasScore, score, computedAt, lastRelevantChangeAt, stale]
+      properties:
+        inventionId: { type: string }
+        hasScore:
+          type: boolean
+          description: False when no readiness score has ever been computed for this invention.
+        score: { type: ["integer", "null"], minimum: 0, maximum: 100 }
+        computedAt: { type: ["string", "null"], format: date-time }
+        lastRelevantChangeAt:
+          type: string
+          format: date-time
+          description: Timestamp of the most recent change to a signal this score depends on.
+        stale:
+          type: boolean
+          description: True when there is no score yet, or the existing score predates the last relevant change.
 
     CommercializationPath:
       type: object

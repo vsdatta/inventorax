@@ -663,6 +663,25 @@ export const ComputeInventionReadinessResponse = zod.object({
 
 
 /**
+ * @summary Batch readiness-staleness summary for every invention, for list/registry views
+ */
+export const listCommercializationReadinessResponseScoreMin = 0;
+export const listCommercializationReadinessResponseScoreMax = 100;
+
+
+
+export const ListCommercializationReadinessResponseItem = zod.object({
+  "inventionId": zod.string(),
+  "hasScore": zod.boolean().describe('False when no readiness score has ever been computed for this invention.'),
+  "score": zod.number().min(listCommercializationReadinessResponseScoreMin).max(listCommercializationReadinessResponseScoreMax).nullable(),
+  "computedAt": zod.coerce.date().nullable(),
+  "lastRelevantChangeAt": zod.coerce.date().describe('Timestamp of the most recent change to a signal this score depends on.'),
+  "stale": zod.boolean().describe('True when there is no score yet, or the existing score predates the last relevant change.')
+})
+export const ListCommercializationReadinessResponse = zod.array(ListCommercializationReadinessResponseItem)
+
+
+/**
  * @summary Recompute the readiness score for every invention whose currently-computed score is stale, in one action
  */
 export const computeStaleReadinessScoresResponseResultsItemScoreMin = 0;

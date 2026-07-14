@@ -1543,6 +1543,24 @@ export interface BulkComputeReadinessResult {
   results: CommercializationReadiness[];
 }
 
+export interface InventionReadinessSummary {
+  inventionId: string;
+  /** False when no readiness score has ever been computed for this invention. */
+  hasScore: boolean;
+  /**
+     * @minimum 0
+     * @maximum 100
+     * @nullable
+     */
+  score: number | null;
+  /** @nullable */
+  computedAt: string | null;
+  /** Timestamp of the most recent change to a signal this score depends on. */
+  lastRelevantChangeAt: string;
+  /** True when there is no score yet, or the existing score predates the last relevant change. */
+  stale: boolean;
+}
+
 export type CommercializationPathPathType = typeof CommercializationPathPathType[keyof typeof CommercializationPathPathType];
 
 

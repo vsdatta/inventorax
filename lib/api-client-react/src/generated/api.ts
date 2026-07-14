@@ -63,6 +63,7 @@ import type {
   InventionComparison,
   InventionDetail,
   InventionFamiliesResult,
+  InventionReadinessSummary,
   InventionUpdate,
   ListAuditEventsParams,
   ListCandidatesParams,
@@ -1720,6 +1721,83 @@ export const useComputeInventionReadiness = <TError = ErrorType<void>,
       > => {
       return useMutation(getComputeInventionReadinessMutationOptions(options));
     }
+
+export const getListCommercializationReadinessUrl = () => {
+
+
+
+
+  return `/api/commercialization-readiness`
+}
+
+/**
+ * @summary Batch readiness-staleness summary for every invention, for list/registry views
+ */
+export const listCommercializationReadiness = async ( options?: RequestInit): Promise<InventionReadinessSummary[]> => {
+
+  return customFetch<InventionReadinessSummary[]>(getListCommercializationReadinessUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCommercializationReadinessQueryKey = () => {
+    return [
+    `/api/commercialization-readiness`
+    ] as const;
+    }
+
+
+export const getListCommercializationReadinessQueryOptions = <TData = Awaited<ReturnType<typeof listCommercializationReadiness>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCommercializationReadiness>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCommercializationReadinessQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCommercializationReadiness>>> = ({ signal }) => listCommercializationReadiness({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCommercializationReadiness>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCommercializationReadinessQueryResult = NonNullable<Awaited<ReturnType<typeof listCommercializationReadiness>>>
+export type ListCommercializationReadinessQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Batch readiness-staleness summary for every invention, for list/registry views
+ */
+
+export function useListCommercializationReadiness<TData = Awaited<ReturnType<typeof listCommercializationReadiness>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCommercializationReadiness>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCommercializationReadinessQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getComputeStaleReadinessScoresUrl = () => {
 

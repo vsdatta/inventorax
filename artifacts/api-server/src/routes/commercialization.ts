@@ -98,6 +98,48 @@ router.post(
   },
 );
 
+router.get(
+  "/commercialization-readiness",
+  requireAuth,
+  async (_req: Request, res: Response): Promise<void> => {
+    const inventions = await db.select().from(inventionsTable);
+
+    const summaries = await Promise.all(
+      inventions.map(async (invention) => {
+        const [latest] = await db
+          .select()
+          .from(commercializationReadinessTable)
+          .where(eq(commercializationReadinessTable.inventionId, invention.id))
+          .orderBy(desc(commercializationReadinessTable.computedAt))
+          .limit(1);
+        const lastRelevantChangeAt = await getLastRelevantChangeAt(invention);
+
+        if (!latest) {
+          return {
+            inventionId: invention.id,
+            hasScore: false,
+            score: null,
+            computedAt: null,
+            lastRelevantChangeAt,
+            stale: true,
+          };
+        }
+
+        return {
+          inventionId: invention.id,
+          hasScore: true,
+          score: latest.score,
+          computedAt: latest.computedAt,
+          lastRelevantChangeAt,
+          stale: lastRelevantChangeAt > latest.computedAt,
+        };
+      }),
+    );
+
+    res.json(summaries);
+  },
+);
+
 router.post(
   "/commercialization-readiness/compute-stale",
   requireAuth,

@@ -80,6 +80,7 @@ export * from './inventionDetail';
 export * from './inventionFamiliesResult';
 export * from './inventionFamilyItem';
 export * from './inventionPatentLabel';
+export * from './inventionReadinessSummary';
 export * from './inventionUpdate';
 export * from './inventionUpdateAiAssistanceUsed';
 export * from './inventionUpdatePatentLabel';
