@@ -5,3 +5,4 @@
 - [Google Drive connector scope limitation](google-drive-file-scope.md) — grant is drive.file only, not drive.readonly/drive; no arbitrary recursive folder scan is possible, only files explicitly opened/shared with the app.
 - [Orval optional jsonb fields](orval-optional-jsonb-fields.md) — untyped/jsonb OpenAPI fields become optional in generated Zod even when marked required; server inserts need explicit fallbacks.
 - [Reusing existing tables for new features](reuse-existing-tables-source-conflicts.md) — a new route can and should reuse an existing table/enum (e.g. sourceConflicts) instead of creating a parallel one; check generated schema enums before hand-writing frontend option lists.
+- [Object storage scaffold auth gap](object-storage-scaffold-auth-gap.md) — the private-object download route ships with its auth check commented out by default; verify explicitly, never assume.

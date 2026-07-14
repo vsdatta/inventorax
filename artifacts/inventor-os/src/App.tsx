@@ -194,7 +194,7 @@ function LandingPage() {
       <img src={`${basePath}/logo.svg`} alt="VND" className="h-16 w-16" />
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">
-          VND Inventor Intelligence OS
+          InventoraX OS
         </h1>
         <p className="mt-2 text-gray-400 max-w-md mx-auto">
           The permanent, evidence-grounded system of record for Vikas Datta's

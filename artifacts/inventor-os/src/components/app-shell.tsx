@@ -49,7 +49,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <img src={`${basePath}/logo.svg`} alt="" className="h-8 w-8" />
           <div className="leading-tight">
             <div className="text-sm font-semibold text-gray-900">
-              Inventor Intelligence OS
+              InventoraX OS
             </div>
             <div className="text-xs text-gray-500">VND TECH LLC</div>
           </div>

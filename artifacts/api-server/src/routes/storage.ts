@@ -5,7 +5,6 @@ import {
 } from '@workspace/api-zod';
 import { Router, type IRouter, type Request, type Response } from 'express';
 
-import { ObjectPermission } from '../lib/objectAcl';
 import {
   ObjectNotFoundError,
   ObjectStorageService,
@@ -97,31 +96,25 @@ router.get(
  * GET /storage/objects/*
  *
  * Serve object entities from PRIVATE_OBJECT_DIR.
- * These are served from a separate path from /public-objects and can optionally
- * be protected with authentication or ACL checks based on the use case.
+ *
+ * Every source file, extracted archive, DOCX export, and evidence document
+ * in this system is confidential research/invention material — there is no
+ * per-record public/private split within this endpoint. Any authenticated
+ * user (any of the 7 app roles, including VIEWER) may read an object; only
+ * signed-out callers are rejected. This matches how the rest of the API
+ * treats data as "shared corpus reviewed by role" rather than per-owner
+ * private data, so no owner/ACL check is layered on top here.
  */
-router.get('/storage/objects/*path', async (req: Request, res: Response) => {
+router.get(
+  '/storage/objects/*path',
+  requireAuth,
+  async (req: Request, res: Response) => {
   try {
     const raw = req.params.path;
     const wildcardPath = Array.isArray(raw) ? raw.join('/') : raw;
     const objectPath = `/objects/${wildcardPath}`;
     const objectFile =
       await objectStorageService.getObjectEntityFile(objectPath);
-
-    // --- Protected route example (uncomment when using replit-auth) ---
-    // if (!req.isAuthenticated()) {
-    //   res.status(401).json({ error: "Unauthorized" });
-    //   return;
-    // }
-    // const canAccess = await objectStorageService.canAccessObjectEntity({
-    //   userId: req.user.id,
-    //   objectFile,
-    //   requestedPermission: ObjectPermission.READ,
-    // });
-    // if (!canAccess) {
-    //   res.status(403).json({ error: "Forbidden" });
-    //   return;
-    // }
 
     const response = await objectStorageService.downloadObject(objectFile);
 

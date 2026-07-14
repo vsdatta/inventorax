@@ -1,4 +1,4 @@
-# VND Inventor Intelligence OS ("InventraX")
+# InventoraX OS (VND TECH LLC)
 
 The permanent research, invention-discovery, evidence-management, and
 forensic-audit platform for Vikas Datta's (VND TECH LLC) full body of
