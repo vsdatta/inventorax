@@ -4,6 +4,10 @@ import {
   useListCandidates,
   useListInventions,
   useGetReconciliation,
+  useListResearchContributions,
+  useListConflicts,
+  useListResearchGaps,
+  useListPublicationCandidates,
 } from '@workspace/api-client-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -41,9 +45,16 @@ export function DashboardPage() {
   const candidates = useListCandidates({ status: 'pending' });
   const inventions = useListInventions();
   const reconciliation = useGetReconciliation();
+  const contributions = useListResearchContributions();
+  const conflicts = useListConflicts();
+  const gaps = useListResearchGaps();
+  const publications = useListPublicationCandidates();
 
   const pendingReview = candidates.data?.length ?? 0;
   const verified = inventions.data?.filter((i) => i.status === 'VERIFIED').length ?? 0;
+  const openConflicts = conflicts.data?.filter((c) => c.status === 'OPEN').length ?? 0;
+  const openGaps = gaps.data?.filter((g) => g.status === 'open').length ?? 0;
+  const readyPublications = publications.data?.filter((p) => p.approvalStatus === 'founder_approved').length ?? 0;
 
   return (
     <div className="space-y-8">
@@ -59,6 +70,33 @@ export function DashboardPage() {
         <StatCard label="Pending review" value={pendingReview} href="/candidates" loading={candidates.isLoading} />
         <StatCard label="Registered inventions" value={inventions.data?.length ?? 0} href="/inventions" loading={inventions.isLoading} />
         <StatCard label="Verified" value={verified} href="/inventions" loading={inventions.isLoading} />
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <StatCard
+          label="Research contributions"
+          value={contributions.data?.length ?? 0}
+          href="/research-intelligence"
+          loading={contributions.isLoading}
+        />
+        <StatCard
+          label="Open source conflicts"
+          value={openConflicts}
+          href="/research-intelligence"
+          loading={conflicts.isLoading}
+        />
+        <StatCard
+          label="Open research gaps"
+          value={openGaps}
+          href="/research-intelligence"
+          loading={gaps.isLoading}
+        />
+        <StatCard
+          label="Publications ready"
+          value={readyPublications}
+          href="/publication-planner"
+          loading={publications.isLoading}
+        />
       </div>
 
       <Card>

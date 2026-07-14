@@ -31,6 +31,10 @@ import { KnowledgeGraphPage } from '@/pages/knowledge-graph';
 import { ReconciliationPage } from '@/pages/reconciliation';
 import { AuditLogPage } from '@/pages/audit-log';
 import { ExportsPage } from '@/pages/exports';
+import { ResearchIntelligencePage } from '@/pages/research-intelligence';
+import { PublicationPlannerPage } from '@/pages/publication-planner';
+import { RoleManagementPage } from '@/pages/role-management';
+import { DrivePermissionsPage } from '@/pages/drive-permissions';
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -158,9 +162,13 @@ function AuthenticatedApp() {
         <Route path="/inventions" component={InventionRegistryPage} />
         <Route path="/inventions/:id" component={InventionDetailPage} />
         <Route path="/knowledge-graph" component={KnowledgeGraphPage} />
+        <Route path="/research-intelligence" component={ResearchIntelligencePage} />
+        <Route path="/publication-planner" component={PublicationPlannerPage} />
         <Route path="/reconciliation" component={ReconciliationPage} />
         <Route path="/audit-log" component={AuditLogPage} />
         <Route path="/exports" component={ExportsPage} />
+        <Route path="/roles" component={RoleManagementPage} />
+        <Route path="/drive-permissions" component={DrivePermissionsPage} />
         <Route component={NotFound} />
       </Switch>
     </AppShell>

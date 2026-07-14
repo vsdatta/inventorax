@@ -7,7 +7,11 @@ export const usersTable = pgTable("users", {
   id: text("id").primaryKey(), // Clerk user id
   email: text("email").notNull(),
   name: text("name"),
-  role: text("role").notNull().default("founder"), // founder | reviewer
+  // FOUNDER|ADMIN|RESEARCH_REVIEWER|PATENT_REVIEWER|ACADEMIC_REVIEWER|CONTRIBUTOR|VIEWER
+  // (see roles.ts). Phase 2 used lowercase "founder"/"reviewer" — migrated
+  // to uppercase in the Phase 3 data migration; loadRole() also
+  // upper-cases defensively so older rows never silently fail auth.
+  role: text("role").notNull().default("FOUNDER"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

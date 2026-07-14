@@ -561,9 +561,19 @@ export const ListEntityLinksResponseItem = zod.object({
   "targetType": zod.string(),
   "targetId": zod.string(),
   "relation": zod.string(),
+  "description": zod.string().nullish(),
+  "evidenceStrength": zod.string().nullish(),
+  "confidence": zod.string().nullish(),
+  "supportingEvidenceIds": zod.array(zod.string()).nullish(),
+  "citationIds": zod.array(zod.string()).nullish(),
   "notes": zod.string().nullish(),
   "createdBy": zod.string().nullish(),
-  "createdAt": zod.coerce.date()
+  "reviewedBy": zod.string().nullish(),
+  "reviewStatus": zod.enum(['unreviewed', 'reviewed', 'rejected']),
+  "version": zod.number(),
+  "active": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
 })
 export const ListEntityLinksResponse = zod.array(ListEntityLinksResponseItem)
 
@@ -575,12 +585,20 @@ export const ListEntityLinksResponse = zod.array(ListEntityLinksResponseItem)
 
 
 
+
+
+
 export const CreateEntityLinkBody = zod.object({
-  "sourceType": zod.enum(['project', 'repository', 'file', 'class', 'function', 'mechanism', 'invention', 'candidate', 'research_contribution', 'book', 'patent_family', 'publication', 'dissertation_chapter', 'commercial_product', 'source']),
+  "sourceType": zod.string().min(1),
   "sourceId": zod.string().min(1),
-  "targetType": zod.enum(['project', 'repository', 'file', 'class', 'function', 'mechanism', 'invention', 'candidate', 'research_contribution', 'book', 'patent_family', 'publication', 'dissertation_chapter', 'commercial_product', 'source']),
+  "targetType": zod.string().min(1),
   "targetId": zod.string().min(1),
-  "relation": zod.enum(['contains', 'implements', 'derived_from', 'evidences', 'cites', 'part_of', 'supersedes', 'duplicates', 'related_to']),
+  "relation": zod.string().min(1),
+  "description": zod.string().optional(),
+  "evidenceStrength": zod.string().optional(),
+  "confidence": zod.enum(['low', 'medium', 'high']).optional(),
+  "supportingEvidenceIds": zod.array(zod.string()).optional(),
+  "citationIds": zod.array(zod.string()).optional(),
   "notes": zod.string().optional()
 })
 
@@ -591,9 +609,60 @@ export const CreateEntityLinkResponse = zod.object({
   "targetType": zod.string(),
   "targetId": zod.string(),
   "relation": zod.string(),
+  "description": zod.string().nullish(),
+  "evidenceStrength": zod.string().nullish(),
+  "confidence": zod.string().nullish(),
+  "supportingEvidenceIds": zod.array(zod.string()).nullish(),
+  "citationIds": zod.array(zod.string()).nullish(),
   "notes": zod.string().nullish(),
   "createdBy": zod.string().nullish(),
-  "createdAt": zod.coerce.date()
+  "reviewedBy": zod.string().nullish(),
+  "reviewStatus": zod.enum(['unreviewed', 'reviewed', 'rejected']),
+  "version": zod.number(),
+  "active": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Review/update a knowledge-graph edge (or soft-deactivate via active:false)
+ */
+export const UpdateEntityLinkParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const UpdateEntityLinkBody = zod.object({
+  "description": zod.string().optional(),
+  "evidenceStrength": zod.string().optional(),
+  "confidence": zod.enum(['low', 'medium', 'high']).optional(),
+  "supportingEvidenceIds": zod.array(zod.string()).optional(),
+  "citationIds": zod.array(zod.string()).optional(),
+  "notes": zod.string().optional(),
+  "reviewStatus": zod.enum(['unreviewed', 'reviewed', 'rejected']).optional(),
+  "active": zod.boolean().optional()
+})
+
+export const UpdateEntityLinkResponse = zod.object({
+  "id": zod.string(),
+  "sourceType": zod.string(),
+  "sourceId": zod.string(),
+  "targetType": zod.string(),
+  "targetId": zod.string(),
+  "relation": zod.string(),
+  "description": zod.string().nullish(),
+  "evidenceStrength": zod.string().nullish(),
+  "confidence": zod.string().nullish(),
+  "supportingEvidenceIds": zod.array(zod.string()).nullish(),
+  "citationIds": zod.array(zod.string()).nullish(),
+  "notes": zod.string().nullish(),
+  "createdBy": zod.string().nullish(),
+  "reviewedBy": zod.string().nullish(),
+  "reviewStatus": zod.enum(['unreviewed', 'reviewed', 'rejected']),
+  "version": zod.number(),
+  "active": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
 })
 
 
@@ -649,6 +718,972 @@ export const ImportDriveFileResponse = zod.object({
   "driveMetadata": zod.unknown().optional(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List timeline events, optionally filtered
+ */
+export const ListTimelineEventsQueryParams = zod.object({
+  "relatedEntityType": zod.coerce.string().optional(),
+  "relatedEntityId": zod.coerce.string().optional(),
+  "eventType": zod.coerce.string().optional()
+})
+
+export const ListTimelineEventsResponseItem = zod.object({
+  "id": zod.string(),
+  "eventType": zod.string(),
+  "date": zod.coerce.date(),
+  "dateCertainty": zod.enum(['EXACT', 'DOCUMENTED', 'INFERRED', 'APPROXIMATE', 'UNKNOWN']),
+  "relatedEntityType": zod.string().nullish(),
+  "relatedEntityId": zod.string().nullish(),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "sourceCitationId": zod.string().nullish(),
+  "confidence": zod.string().nullish(),
+  "notes": zod.string().nullish(),
+  "auditEventId": zod.string().nullish(),
+  "metadata": zod.unknown().optional(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListTimelineEventsResponse = zod.array(ListTimelineEventsResponseItem)
+
+
+/**
+ * @summary Manually record a timeline event (auto-generated events are created server-side)
+ */
+export const CreateTimelineEventBody = zod.object({
+  "eventType": zod.string(),
+  "date": zod.coerce.date(),
+  "dateCertainty": zod.enum(['EXACT', 'DOCUMENTED', 'INFERRED', 'APPROXIMATE', 'UNKNOWN']),
+  "relatedEntityType": zod.string().optional(),
+  "relatedEntityId": zod.string().optional(),
+  "evidenceIds": zod.array(zod.string()).optional(),
+  "sourceCitationId": zod.string().optional(),
+  "confidence": zod.string().optional(),
+  "notes": zod.string().optional()
+})
+
+export const CreateTimelineEventResponse = zod.object({
+  "id": zod.string(),
+  "eventType": zod.string(),
+  "date": zod.coerce.date(),
+  "dateCertainty": zod.enum(['EXACT', 'DOCUMENTED', 'INFERRED', 'APPROXIMATE', 'UNKNOWN']),
+  "relatedEntityType": zod.string().nullish(),
+  "relatedEntityId": zod.string().nullish(),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "sourceCitationId": zod.string().nullish(),
+  "confidence": zod.string().nullish(),
+  "notes": zod.string().nullish(),
+  "auditEventId": zod.string().nullish(),
+  "metadata": zod.unknown().optional(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List research domains
+ */
+export const ListResearchDomainsResponseItem = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListResearchDomainsResponse = zod.array(ListResearchDomainsResponseItem)
+
+
+
+
+
+export const CreateResearchDomainBody = zod.object({
+  "name": zod.string().min(1),
+  "description": zod.string().optional()
+})
+
+export const CreateResearchDomainResponse = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List research contributions
+ */
+export const ListResearchContributionsQueryParams = zod.object({
+  "reviewStatus": zod.coerce.string().optional()
+})
+
+export const ListResearchContributionsResponseItem = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "domainId": zod.string().nullish(),
+  "themeId": zod.string().nullish(),
+  "problemId": zod.string().nullish(),
+  "questionId": zod.string().nullish(),
+  "mechanismSummary": zod.string().nullish(),
+  "noveltyStatement": zod.string().nullish(),
+  "differentiationFromConventional": zod.string().nullish(),
+  "limitations": zod.string().nullish(),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "maturityScore": zod.number().nullish(),
+  "publicationReadiness": zod.string().nullish(),
+  "recommendedNextActions": zod.unknown().optional(),
+  "autoSuggested": zod.enum(['yes', 'no']).optional(),
+  "suggestionRationale": zod.string().nullish(),
+  "confidence": zod.string().nullish(),
+  "reviewStatus": zod.enum(['pending_review', 'canonical', 'rejected']),
+  "reviewedBy": zod.string().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListResearchContributionsResponse = zod.array(ListResearchContributionsResponseItem)
+
+
+/**
+ * @summary Create or auto-suggest a research contribution (starts pending_review)
+ */
+
+
+
+export const CreateResearchContributionBody = zod.object({
+  "title": zod.string().min(1),
+  "domainId": zod.string().optional(),
+  "themeId": zod.string().optional(),
+  "problemId": zod.string().optional(),
+  "questionId": zod.string().optional(),
+  "mechanismSummary": zod.string().optional(),
+  "noveltyStatement": zod.string().optional(),
+  "differentiationFromConventional": zod.string().optional(),
+  "limitations": zod.string().optional(),
+  "evidenceIds": zod.array(zod.string()).optional(),
+  "inventionIds": zod.array(zod.string()).optional(),
+  "autoSuggested": zod.enum(['yes', 'no']).optional(),
+  "suggestionRationale": zod.string().optional(),
+  "confidence": zod.enum(['low', 'medium', 'high']).optional()
+})
+
+export const CreateResearchContributionResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "domainId": zod.string().nullish(),
+  "themeId": zod.string().nullish(),
+  "problemId": zod.string().nullish(),
+  "questionId": zod.string().nullish(),
+  "mechanismSummary": zod.string().nullish(),
+  "noveltyStatement": zod.string().nullish(),
+  "differentiationFromConventional": zod.string().nullish(),
+  "limitations": zod.string().nullish(),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "maturityScore": zod.number().nullish(),
+  "publicationReadiness": zod.string().nullish(),
+  "recommendedNextActions": zod.unknown().optional(),
+  "autoSuggested": zod.enum(['yes', 'no']).optional(),
+  "suggestionRationale": zod.string().nullish(),
+  "confidence": zod.string().nullish(),
+  "reviewStatus": zod.enum(['pending_review', 'canonical', 'rejected']),
+  "reviewedBy": zod.string().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+export const GetResearchContributionParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetResearchContributionResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "domainId": zod.string().nullish(),
+  "themeId": zod.string().nullish(),
+  "problemId": zod.string().nullish(),
+  "questionId": zod.string().nullish(),
+  "mechanismSummary": zod.string().nullish(),
+  "noveltyStatement": zod.string().nullish(),
+  "differentiationFromConventional": zod.string().nullish(),
+  "limitations": zod.string().nullish(),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "maturityScore": zod.number().nullish(),
+  "publicationReadiness": zod.string().nullish(),
+  "recommendedNextActions": zod.unknown().optional(),
+  "autoSuggested": zod.enum(['yes', 'no']).optional(),
+  "suggestionRationale": zod.string().nullish(),
+  "confidence": zod.string().nullish(),
+  "reviewStatus": zod.enum(['pending_review', 'canonical', 'rejected']),
+  "reviewedBy": zod.string().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "linkedInventionIds": zod.array(zod.string())
+}))
+
+
+/**
+ * @summary Founder review of a contribution (canonical/rejected) or field edits
+ */
+export const ReviewResearchContributionParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ReviewResearchContributionBody = zod.object({
+  "action": zod.enum(['approve', 'reject', 'edit']),
+  "title": zod.string().optional(),
+  "mechanismSummary": zod.string().optional(),
+  "noveltyStatement": zod.string().optional(),
+  "maturityScore": zod.number().optional(),
+  "publicationReadiness": zod.string().optional(),
+  "notes": zod.string().optional()
+})
+
+export const ReviewResearchContributionResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "domainId": zod.string().nullish(),
+  "themeId": zod.string().nullish(),
+  "problemId": zod.string().nullish(),
+  "questionId": zod.string().nullish(),
+  "mechanismSummary": zod.string().nullish(),
+  "noveltyStatement": zod.string().nullish(),
+  "differentiationFromConventional": zod.string().nullish(),
+  "limitations": zod.string().nullish(),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "maturityScore": zod.number().nullish(),
+  "publicationReadiness": zod.string().nullish(),
+  "recommendedNextActions": zod.unknown().optional(),
+  "autoSuggested": zod.enum(['yes', 'no']).optional(),
+  "suggestionRationale": zod.string().nullish(),
+  "confidence": zod.string().nullish(),
+  "reviewStatus": zod.enum(['pending_review', 'canonical', 'rejected']),
+  "reviewedBy": zod.string().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+export const ListEvidenceAssessmentsQueryParams = zod.object({
+  "entityType": zod.coerce.string().optional(),
+  "entityId": zod.coerce.string().optional()
+})
+
+export const ListEvidenceAssessmentsResponseItem = zod.object({
+  "id": zod.string(),
+  "entityType": zod.string(),
+  "entityId": zod.string(),
+  "status": zod.enum(['VERIFIED', 'STRONG', 'MODERATE', 'PARTIAL', 'WEAK', 'CONFLICTING', 'MISSING', 'UNVERIFIED']),
+  "dimensionScores": zod.unknown(),
+  "overallScore": zod.number(),
+  "confidence": zod.string().optional(),
+  "supportingEvidenceIds": zod.array(zod.string()).nullish(),
+  "opposingEvidenceIds": zod.array(zod.string()).nullish(),
+  "missingEvidenceNotes": zod.string().nullish(),
+  "explanation": zod.string(),
+  "reviewStatus": zod.string().optional(),
+  "reviewedBy": zod.string().nullish(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListEvidenceAssessmentsResponse = zod.array(ListEvidenceAssessmentsResponseItem)
+
+
+/**
+ * @summary Score an entity's evidence quality with a transparent, explained breakdown
+ */
+
+
+
+
+export const CreateEvidenceAssessmentBody = zod.object({
+  "entityType": zod.string().min(1),
+  "entityId": zod.string().min(1)
+})
+
+export const CreateEvidenceAssessmentResponse = zod.object({
+  "id": zod.string(),
+  "entityType": zod.string(),
+  "entityId": zod.string(),
+  "status": zod.enum(['VERIFIED', 'STRONG', 'MODERATE', 'PARTIAL', 'WEAK', 'CONFLICTING', 'MISSING', 'UNVERIFIED']),
+  "dimensionScores": zod.unknown(),
+  "overallScore": zod.number(),
+  "confidence": zod.string().optional(),
+  "supportingEvidenceIds": zod.array(zod.string()).nullish(),
+  "opposingEvidenceIds": zod.array(zod.string()).nullish(),
+  "missingEvidenceNotes": zod.string().nullish(),
+  "explanation": zod.string(),
+  "reviewStatus": zod.string().optional(),
+  "reviewedBy": zod.string().nullish(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+export const ListConflictsQueryParams = zod.object({
+  "status": zod.coerce.string().optional()
+})
+
+export const ListConflictsResponseItem = zod.object({
+  "id": zod.string(),
+  "conflictType": zod.string(),
+  "relatedEntityType": zod.string().nullish(),
+  "relatedEntityId": zod.string().nullish(),
+  "sourceAId": zod.string(),
+  "sourceAExcerpt": zod.string(),
+  "sourceBId": zod.string(),
+  "sourceBExcerpt": zod.string(),
+  "description": zod.string(),
+  "severity": zod.enum(['low', 'medium', 'high', 'critical']),
+  "status": zod.enum(['OPEN', 'UNDER_REVIEW', 'RESOLVED', 'ACCEPTED_VARIATION', 'SOURCE_ERROR', 'CANONICAL_OVERRIDE']),
+  "recommendedResolution": zod.string().nullish(),
+  "resolvedBy": zod.string().nullish(),
+  "resolvedAt": zod.coerce.date().nullish(),
+  "resolutionNotes": zod.string().nullish(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListConflictsResponse = zod.array(ListConflictsResponseItem)
+
+
+export const CreateConflictBody = zod.object({
+  "conflictType": zod.string(),
+  "relatedEntityType": zod.string().optional(),
+  "relatedEntityId": zod.string().optional(),
+  "sourceAId": zod.string(),
+  "sourceAExcerpt": zod.string(),
+  "sourceBId": zod.string(),
+  "sourceBExcerpt": zod.string(),
+  "description": zod.string(),
+  "severity": zod.enum(['low', 'medium', 'high', 'critical']).optional(),
+  "recommendedResolution": zod.string().optional()
+})
+
+export const CreateConflictResponse = zod.object({
+  "id": zod.string(),
+  "conflictType": zod.string(),
+  "relatedEntityType": zod.string().nullish(),
+  "relatedEntityId": zod.string().nullish(),
+  "sourceAId": zod.string(),
+  "sourceAExcerpt": zod.string(),
+  "sourceBId": zod.string(),
+  "sourceBExcerpt": zod.string(),
+  "description": zod.string(),
+  "severity": zod.enum(['low', 'medium', 'high', 'critical']),
+  "status": zod.enum(['OPEN', 'UNDER_REVIEW', 'RESOLVED', 'ACCEPTED_VARIATION', 'SOURCE_ERROR', 'CANONICAL_OVERRIDE']),
+  "recommendedResolution": zod.string().nullish(),
+  "resolvedBy": zod.string().nullish(),
+  "resolvedAt": zod.coerce.date().nullish(),
+  "resolutionNotes": zod.string().nullish(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Heuristically scan inventions/sources for conflicting claims and record them as OPEN conflicts
+ */
+export const ScanForConflictsResponse = zod.object({
+  "createdCount": zod.number(),
+  "conflicts": zod.array(zod.object({
+  "id": zod.string(),
+  "conflictType": zod.string(),
+  "relatedEntityType": zod.string().nullish(),
+  "relatedEntityId": zod.string().nullish(),
+  "sourceAId": zod.string(),
+  "sourceAExcerpt": zod.string(),
+  "sourceBId": zod.string(),
+  "sourceBExcerpt": zod.string(),
+  "description": zod.string(),
+  "severity": zod.enum(['low', 'medium', 'high', 'critical']),
+  "status": zod.enum(['OPEN', 'UNDER_REVIEW', 'RESOLVED', 'ACCEPTED_VARIATION', 'SOURCE_ERROR', 'CANONICAL_OVERRIDE']),
+  "recommendedResolution": zod.string().nullish(),
+  "resolvedBy": zod.string().nullish(),
+  "resolvedAt": zod.coerce.date().nullish(),
+  "resolutionNotes": zod.string().nullish(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Founder-only conflict resolution
+ */
+export const ResolveConflictParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ResolveConflictBody = zod.object({
+  "status": zod.enum(['UNDER_REVIEW', 'RESOLVED', 'ACCEPTED_VARIATION', 'SOURCE_ERROR', 'CANONICAL_OVERRIDE']),
+  "resolutionNotes": zod.string().optional()
+})
+
+export const ResolveConflictResponse = zod.object({
+  "id": zod.string(),
+  "conflictType": zod.string(),
+  "relatedEntityType": zod.string().nullish(),
+  "relatedEntityId": zod.string().nullish(),
+  "sourceAId": zod.string(),
+  "sourceAExcerpt": zod.string(),
+  "sourceBId": zod.string(),
+  "sourceBExcerpt": zod.string(),
+  "description": zod.string(),
+  "severity": zod.enum(['low', 'medium', 'high', 'critical']),
+  "status": zod.enum(['OPEN', 'UNDER_REVIEW', 'RESOLVED', 'ACCEPTED_VARIATION', 'SOURCE_ERROR', 'CANONICAL_OVERRIDE']),
+  "recommendedResolution": zod.string().nullish(),
+  "resolvedBy": zod.string().nullish(),
+  "resolvedAt": zod.coerce.date().nullish(),
+  "resolutionNotes": zod.string().nullish(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+export const ListInventionComparisonsResponseItem = zod.object({
+  "id": zod.string(),
+  "inventionAId": zod.string(),
+  "inventionBId": zod.string(),
+  "classification": zod.enum(['EXACT_DUPLICATE', 'NEAR_DUPLICATE', 'VARIATION', 'IMPROVEMENT', 'SUBCOMPONENT', 'PARENT_CHILD', 'DISTINCT', 'INSUFFICIENT_EVIDENCE']),
+  "similarities": zod.array(zod.string()),
+  "differences": zod.array(zod.string()),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "confidence": zod.string().optional(),
+  "recommendedAction": zod.string(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListInventionComparisonsResponse = zod.array(ListInventionComparisonsResponseItem)
+
+
+/**
+ * @summary Compare two inventions beyond title similarity (mechanism/architecture/workflow/etc.) and classify the result
+ */
+export const CompareInventionsBody = zod.object({
+  "inventionAId": zod.string(),
+  "inventionBId": zod.string()
+})
+
+export const CompareInventionsResponse = zod.object({
+  "id": zod.string(),
+  "inventionAId": zod.string(),
+  "inventionBId": zod.string(),
+  "classification": zod.enum(['EXACT_DUPLICATE', 'NEAR_DUPLICATE', 'VARIATION', 'IMPROVEMENT', 'SUBCOMPONENT', 'PARENT_CHILD', 'DISTINCT', 'INSUFFICIENT_EVIDENCE']),
+  "similarities": zod.array(zod.string()),
+  "differences": zod.array(zod.string()),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "confidence": zod.string().optional(),
+  "recommendedAction": zod.string(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+export const ListResearchGapsQueryParams = zod.object({
+  "status": zod.coerce.string().optional()
+})
+
+export const ListResearchGapsResponseItem = zod.object({
+  "id": zod.string(),
+  "gapCategory": zod.enum(['INTERNAL_CORPUS_GAP', 'EXTERNAL_LITERATURE_GAP', 'IMPLEMENTATION_GAP', 'EVIDENCE_GAP', 'VALIDATION_GAP']),
+  "gapType": zod.string(),
+  "relatedEntityType": zod.string().nullish(),
+  "relatedEntityId": zod.string().nullish(),
+  "severity": zod.enum(['low', 'medium', 'high']),
+  "explanation": zod.string(),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "recommendedAction": zod.string().nullish(),
+  "assignee": zod.string().nullish(),
+  "status": zod.enum(['open', 'in_progress', 'resolved', 'wont_fix']),
+  "dueDate": zod.coerce.date().nullish(),
+  "founderReviewState": zod.enum(['pending', 'reviewed']).optional(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListResearchGapsResponse = zod.array(ListResearchGapsResponseItem)
+
+
+
+
+
+export const CreateResearchGapBody = zod.object({
+  "gapCategory": zod.enum(['INTERNAL_CORPUS_GAP', 'EXTERNAL_LITERATURE_GAP', 'IMPLEMENTATION_GAP', 'EVIDENCE_GAP', 'VALIDATION_GAP']),
+  "gapType": zod.string(),
+  "relatedEntityType": zod.string().optional(),
+  "relatedEntityId": zod.string().optional(),
+  "severity": zod.enum(['low', 'medium', 'high']),
+  "explanation": zod.string().min(1),
+  "recommendedAction": zod.string().optional(),
+  "assignee": zod.string().optional(),
+  "dueDate": zod.coerce.date().optional()
+})
+
+export const CreateResearchGapResponse = zod.object({
+  "id": zod.string(),
+  "gapCategory": zod.enum(['INTERNAL_CORPUS_GAP', 'EXTERNAL_LITERATURE_GAP', 'IMPLEMENTATION_GAP', 'EVIDENCE_GAP', 'VALIDATION_GAP']),
+  "gapType": zod.string(),
+  "relatedEntityType": zod.string().nullish(),
+  "relatedEntityId": zod.string().nullish(),
+  "severity": zod.enum(['low', 'medium', 'high']),
+  "explanation": zod.string(),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "recommendedAction": zod.string().nullish(),
+  "assignee": zod.string().nullish(),
+  "status": zod.enum(['open', 'in_progress', 'resolved', 'wont_fix']),
+  "dueDate": zod.coerce.date().nullish(),
+  "founderReviewState": zod.enum(['pending', 'reviewed']).optional(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Scan the corpus (inventions/evidence/contributions) for missing evidence, validation, chronology, etc.
+ */
+export const ScanForResearchGapsResponse = zod.object({
+  "createdCount": zod.number(),
+  "gaps": zod.array(zod.object({
+  "id": zod.string(),
+  "gapCategory": zod.enum(['INTERNAL_CORPUS_GAP', 'EXTERNAL_LITERATURE_GAP', 'IMPLEMENTATION_GAP', 'EVIDENCE_GAP', 'VALIDATION_GAP']),
+  "gapType": zod.string(),
+  "relatedEntityType": zod.string().nullish(),
+  "relatedEntityId": zod.string().nullish(),
+  "severity": zod.enum(['low', 'medium', 'high']),
+  "explanation": zod.string(),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "recommendedAction": zod.string().nullish(),
+  "assignee": zod.string().nullish(),
+  "status": zod.enum(['open', 'in_progress', 'resolved', 'wont_fix']),
+  "dueDate": zod.coerce.date().nullish(),
+  "founderReviewState": zod.enum(['pending', 'reviewed']).optional(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+export const UpdateResearchGapParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const UpdateResearchGapBody = zod.object({
+  "status": zod.enum(['open', 'in_progress', 'resolved', 'wont_fix']).optional(),
+  "founderReviewState": zod.enum(['pending', 'reviewed']).optional(),
+  "assignee": zod.string().optional(),
+  "recommendedAction": zod.string().optional()
+})
+
+export const UpdateResearchGapResponse = zod.object({
+  "id": zod.string(),
+  "gapCategory": zod.enum(['INTERNAL_CORPUS_GAP', 'EXTERNAL_LITERATURE_GAP', 'IMPLEMENTATION_GAP', 'EVIDENCE_GAP', 'VALIDATION_GAP']),
+  "gapType": zod.string(),
+  "relatedEntityType": zod.string().nullish(),
+  "relatedEntityId": zod.string().nullish(),
+  "severity": zod.enum(['low', 'medium', 'high']),
+  "explanation": zod.string(),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "recommendedAction": zod.string().nullish(),
+  "assignee": zod.string().nullish(),
+  "status": zod.enum(['open', 'in_progress', 'resolved', 'wont_fix']),
+  "dueDate": zod.coerce.date().nullish(),
+  "founderReviewState": zod.enum(['pending', 'reviewed']).optional(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+export const ListResearchDecisionsQueryParams = zod.object({
+  "entityType": zod.coerce.string().optional(),
+  "entityId": zod.coerce.string().optional()
+})
+
+export const ListResearchDecisionsResponseItem = zod.object({
+  "id": zod.string(),
+  "entityType": zod.string(),
+  "entityId": zod.string(),
+  "previousState": zod.unknown().optional(),
+  "newState": zod.unknown().optional(),
+  "rationale": zod.string(),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "founderInstruction": zod.string().nullish(),
+  "aiRecommendation": zod.string().nullish(),
+  "finalDecisionMaker": zod.string(),
+  "downstreamEffects": zod.unknown().optional(),
+  "relatedRegeneratedArtifacts": zod.array(zod.string()).nullish(),
+  "reversible": zod.enum(['yes', 'no', 'unknown']).optional(),
+  "auditEventId": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListResearchDecisionsResponse = zod.array(ListResearchDecisionsResponseItem)
+
+
+export const ListCitationsQueryParams = zod.object({
+  "sourceId": zod.coerce.string().optional()
+})
+
+export const ListCitationsResponseItem = zod.object({
+  "id": zod.string(),
+  "label": zod.string(),
+  "locatorType": zod.enum(['pdf_page', 'docx_paragraph', 'markdown_heading', 'csv_row', 'spreadsheet_cell', 'json_path', 'code_file', 'api_route', 'db_schema', 'screenshot', 'image', 'test', 'deployment', 'audit_report', 'book_chapter', 'web_source']),
+  "locator": zod.unknown(),
+  "sourceId": zod.string().nullish(),
+  "sourceVersion": zod.string().nullish(),
+  "sourceSha256": zod.string().nullish(),
+  "excerpt": zod.string().nullish(),
+  "linkUrl": zod.string().nullish(),
+  "extractionDate": zod.coerce.date().nullish(),
+  "validationStatus": zod.enum(['unverified', 'verified', 'broken']),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListCitationsResponse = zod.array(ListCitationsResponseItem)
+
+
+
+
+
+export const CreateCitationBody = zod.object({
+  "label": zod.string().min(1),
+  "locatorType": zod.enum(['pdf_page', 'docx_paragraph', 'markdown_heading', 'csv_row', 'spreadsheet_cell', 'json_path', 'code_file', 'api_route', 'db_schema', 'screenshot', 'image', 'test', 'deployment', 'audit_report', 'book_chapter', 'web_source']),
+  "locator": zod.unknown(),
+  "sourceId": zod.string().optional(),
+  "sourceVersion": zod.string().optional(),
+  "excerpt": zod.string().optional(),
+  "linkUrl": zod.string().optional()
+})
+
+export const CreateCitationResponse = zod.object({
+  "id": zod.string(),
+  "label": zod.string(),
+  "locatorType": zod.enum(['pdf_page', 'docx_paragraph', 'markdown_heading', 'csv_row', 'spreadsheet_cell', 'json_path', 'code_file', 'api_route', 'db_schema', 'screenshot', 'image', 'test', 'deployment', 'audit_report', 'book_chapter', 'web_source']),
+  "locator": zod.unknown(),
+  "sourceId": zod.string().nullish(),
+  "sourceVersion": zod.string().nullish(),
+  "sourceSha256": zod.string().nullish(),
+  "excerpt": zod.string().nullish(),
+  "linkUrl": zod.string().nullish(),
+  "extractionDate": zod.coerce.date().nullish(),
+  "validationStatus": zod.enum(['unverified', 'verified', 'broken']),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+export const ListPublicationCandidatesResponseItem = zod.object({
+  "id": zod.string(),
+  "workingTitle": zod.string(),
+  "contributionId": zod.string(),
+  "abstractDraft": zod.string().nullish(),
+  "researchQuestionId": zod.string().nullish(),
+  "supportingInventionIds": zod.array(zod.string()).nullish(),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "methodologyRequirements": zod.string().nullish(),
+  "validationRequirements": zod.string().nullish(),
+  "publicationType": zod.enum(['journal_article', 'conference_paper', 'technical_report', 'white_paper', 'book_chapter', 'monograph', 'case_study', 'workshop_paper', 'dissertation_chapter']),
+  "missingWork": zod.string().nullish(),
+  "readinessScore": zod.number().nullish(),
+  "conflictWarnings": zod.unknown().optional(),
+  "aiAssistanceDisclosure": zod.string().nullish(),
+  "approvalStatus": zod.enum(['draft', 'founder_approved', 'rejected']),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListPublicationCandidatesResponse = zod.array(ListPublicationCandidatesResponseItem)
+
+
+/**
+ * @summary Generate a grounded publication candidate from an approved research contribution
+ */
+
+
+
+export const CreatePublicationCandidateBody = zod.object({
+  "workingTitle": zod.string().min(1),
+  "contributionId": zod.string(),
+  "publicationType": zod.enum(['journal_article', 'conference_paper', 'technical_report', 'white_paper', 'book_chapter', 'monograph', 'case_study', 'workshop_paper', 'dissertation_chapter'])
+})
+
+export const CreatePublicationCandidateResponse = zod.object({
+  "id": zod.string(),
+  "workingTitle": zod.string(),
+  "contributionId": zod.string(),
+  "abstractDraft": zod.string().nullish(),
+  "researchQuestionId": zod.string().nullish(),
+  "supportingInventionIds": zod.array(zod.string()).nullish(),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "methodologyRequirements": zod.string().nullish(),
+  "validationRequirements": zod.string().nullish(),
+  "publicationType": zod.enum(['journal_article', 'conference_paper', 'technical_report', 'white_paper', 'book_chapter', 'monograph', 'case_study', 'workshop_paper', 'dissertation_chapter']),
+  "missingWork": zod.string().nullish(),
+  "readinessScore": zod.number().nullish(),
+  "conflictWarnings": zod.unknown().optional(),
+  "aiAssistanceDisclosure": zod.string().nullish(),
+  "approvalStatus": zod.enum(['draft', 'founder_approved', 'rejected']),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Founder approval or edits
+ */
+export const UpdatePublicationCandidateParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const UpdatePublicationCandidateBody = zod.object({
+  "approvalStatus": zod.enum(['draft', 'founder_approved', 'rejected']).optional(),
+  "abstractDraft": zod.string().optional(),
+  "missingWork": zod.string().optional()
+})
+
+export const UpdatePublicationCandidateResponse = zod.object({
+  "id": zod.string(),
+  "workingTitle": zod.string(),
+  "contributionId": zod.string(),
+  "abstractDraft": zod.string().nullish(),
+  "researchQuestionId": zod.string().nullish(),
+  "supportingInventionIds": zod.array(zod.string()).nullish(),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "methodologyRequirements": zod.string().nullish(),
+  "validationRequirements": zod.string().nullish(),
+  "publicationType": zod.enum(['journal_article', 'conference_paper', 'technical_report', 'white_paper', 'book_chapter', 'monograph', 'case_study', 'workshop_paper', 'dissertation_chapter']),
+  "missingWork": zod.string().nullish(),
+  "readinessScore": zod.number().nullish(),
+  "conflictWarnings": zod.unknown().optional(),
+  "aiAssistanceDisclosure": zod.string().nullish(),
+  "approvalStatus": zod.enum(['draft', 'founder_approved', 'rejected']),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+export const ListDissertationPlansResponseItem = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "chapters": zod.unknown(),
+  "overallReadiness": zod.enum(['not_ready', 'drafting', 'ready']),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListDissertationPlansResponse = zod.array(ListDissertationPlansResponseItem)
+
+
+
+
+
+export const CreateDissertationPlanBody = zod.object({
+  "title": zod.string().min(1),
+  "chapters": zod.unknown(),
+  "overallReadiness": zod.enum(['not_ready', 'drafting', 'ready']).optional()
+})
+
+export const CreateDissertationPlanResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "chapters": zod.unknown(),
+  "overallReadiness": zod.enum(['not_ready', 'drafting', 'ready']),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+export const UpdateDissertationPlanParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+
+
+
+export const UpdateDissertationPlanBody = zod.object({
+  "title": zod.string().min(1),
+  "chapters": zod.unknown(),
+  "overallReadiness": zod.enum(['not_ready', 'drafting', 'ready']).optional()
+})
+
+export const UpdateDissertationPlanResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "chapters": zod.unknown(),
+  "overallReadiness": zod.enum(['not_ready', 'drafting', 'ready']),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+export const ListBookPlansResponseItem = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "thesis": zod.string(),
+  "audience": zod.string().nullish(),
+  "chapters": zod.unknown(),
+  "version": zod.number(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListBookPlansResponse = zod.array(ListBookPlansResponseItem)
+
+
+
+
+
+
+export const CreateBookPlanBody = zod.object({
+  "title": zod.string().min(1),
+  "thesis": zod.string().min(1),
+  "audience": zod.string().optional(),
+  "chapters": zod.unknown()
+})
+
+export const CreateBookPlanResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "thesis": zod.string(),
+  "audience": zod.string().nullish(),
+  "chapters": zod.unknown(),
+  "version": zod.number(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+export const UpdateBookPlanParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+
+
+
+
+export const UpdateBookPlanBody = zod.object({
+  "title": zod.string().min(1),
+  "thesis": zod.string().min(1),
+  "audience": zod.string().optional(),
+  "chapters": zod.unknown()
+})
+
+export const UpdateBookPlanResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "thesis": zod.string(),
+  "audience": zod.string().nullish(),
+  "chapters": zod.unknown(),
+  "version": zod.number(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List users and roles (founder/admin only server-side)
+ */
+export const ListUsersResponseItem = zod.object({
+  "id": zod.string(),
+  "email": zod.string(),
+  "name": zod.string().nullish(),
+  "role": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+export const ListUsersResponse = zod.array(ListUsersResponseItem)
+
+
+/**
+ * @summary Change a user's role (founder-only)
+ */
+export const UpdateUserRoleParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const UpdateUserRoleBody = zod.object({
+  "role": zod.enum(['FOUNDER', 'ADMIN', 'RESEARCH_REVIEWER', 'PATENT_REVIEWER', 'ACADEMIC_REVIEWER', 'CONTRIBUTOR', 'VIEWER'])
+})
+
+export const UpdateUserRoleResponse = zod.object({
+  "id": zod.string(),
+  "email": zod.string(),
+  "name": zod.string().nullish(),
+  "role": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Current scope, a dry-run sync preview, and readiness for a future broader-scope connection
+ */
+export const GetDrivePermissionsResponse = zod.object({
+  "currentScope": zod.array(zod.string()),
+  "requestedScope": zod.array(zod.string()).nullish(),
+  "folderSelection": zod.unknown().optional(),
+  "syncExclusions": zod.array(zod.string()).nullish(),
+  "consentGiven": zod.enum(['yes', 'no']),
+  "consentAt": zod.coerce.date().nullish(),
+  "dryRunPreview": zod.object({
+  "filesVisibleUnderCurrentScope": zod.number().optional(),
+  "explanation": zod.string().optional()
+}).optional()
+})
+
+
+/**
+ * @summary Save sync exclusions / consent preferences (does not activate any new OAuth scope)
+ */
+export const UpdateDrivePermissionPreferencesBody = zod.object({
+  "requestedScope": zod.array(zod.string()).optional(),
+  "syncExclusions": zod.array(zod.string()).optional(),
+  "consentGiven": zod.enum(['yes', 'no']).optional()
+})
+
+export const UpdateDrivePermissionPreferencesResponse = zod.object({
+  "currentScope": zod.array(zod.string()),
+  "requestedScope": zod.array(zod.string()).nullish(),
+  "folderSelection": zod.unknown().optional(),
+  "syncExclusions": zod.array(zod.string()).nullish(),
+  "consentGiven": zod.enum(['yes', 'no']),
+  "consentAt": zod.coerce.date().nullish(),
+  "dryRunPreview": zod.object({
+  "filesVisibleUnderCurrentScope": zod.number().optional(),
+  "explanation": zod.string().optional()
+}).optional()
+})
+
+
+/**
+ * @summary Generate a real DOCX report (invention disclosure, forensic report, contribution report, evidence report, timeline report, conflict report, publication plan, dissertation plan)
+ */
+export const GenerateDocxExportBody = zod.object({
+  "reportType": zod.enum(['invention_disclosure', 'forensic_report', 'contribution_report', 'evidence_report', 'timeline_report', 'conflict_report', 'publication_plan', 'dissertation_plan']),
+  "scopeId": zod.string().optional()
+})
+
+export const GenerateDocxExportResponse = zod.object({
+  "id": zod.string(),
+  "requestedBy": zod.string(),
+  "exportType": zod.string(),
+  "scope": zod.string(),
+  "scopeId": zod.string().nullish(),
+  "status": zod.string(),
+  "objectPath": zod.string().nullish(),
+  "error": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
 })
 
 

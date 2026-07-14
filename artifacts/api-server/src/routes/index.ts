@@ -12,6 +12,19 @@ import auditEventsRouter from "./auditEvents";
 import exportsRouter from "./exports";
 import knowledgeGraphRouter from "./knowledgeGraph";
 import driveRouter from "./drive";
+import timelineRouter from "./timeline";
+import researchDnaRouter from "./researchDna";
+import evidenceQualityRouter from "./evidenceQuality";
+import conflictsRouter from "./conflicts";
+import duplicateIntelligenceRouter from "./duplicateIntelligence";
+import researchGapsRouter from "./researchGaps";
+import researchMemoryRouter from "./researchMemory";
+import citationsRouter from "./citations";
+import publicationsRouter from "./publications";
+import academicPlansRouter from "./academicPlans";
+import rolesRouter from "./roles";
+import drivePermissionsRouter from "./drivePermissions";
+import docxExportsRouter from "./docxExports";
 
 const router: IRouter = Router();
 
@@ -28,5 +41,18 @@ router.use(auditEventsRouter);
 router.use(exportsRouter);
 router.use(knowledgeGraphRouter);
 router.use(driveRouter);
+router.use(timelineRouter);
+router.use(researchDnaRouter);
+router.use(evidenceQualityRouter);
+router.use(conflictsRouter);
+router.use(duplicateIntelligenceRouter);
+router.use(researchGapsRouter);
+router.use(researchMemoryRouter);
+router.use(citationsRouter);
+router.use(publicationsRouter);
+router.use(academicPlansRouter);
+router.use(rolesRouter);
+router.use(drivePermissionsRouter);
+router.use(docxExportsRouter);
 
 export default router;

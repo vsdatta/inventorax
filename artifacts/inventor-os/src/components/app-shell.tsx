@@ -12,6 +12,10 @@ import {
   DownloadCloud,
   Share2,
   LogOut,
+  Microscope,
+  GraduationCap,
+  Users,
+  CloudCog,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -24,9 +28,13 @@ const NAV_ITEMS = [
   { href: '/candidates', label: 'Review Queue', icon: ListChecks },
   { href: '/inventions', label: 'Invention Registry', icon: BookMarked },
   { href: '/knowledge-graph', label: 'Knowledge Graph', icon: Share2 },
+  { href: '/research-intelligence', label: 'Research Intelligence', icon: Microscope },
+  { href: '/publication-planner', label: 'Publication Planner', icon: GraduationCap },
   { href: '/reconciliation', label: 'Reconciliation', icon: Scale },
   { href: '/audit-log', label: 'Audit Log', icon: ScrollText },
   { href: '/exports', label: 'Exports', icon: DownloadCloud },
+  { href: '/roles', label: 'Roles', icon: Users },
+  { href: '/drive-permissions', label: 'Drive Permissions', icon: CloudCog },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {

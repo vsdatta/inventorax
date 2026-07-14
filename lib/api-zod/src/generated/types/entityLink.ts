@@ -5,6 +5,7 @@
  * VND Inventor Intelligence OS API
  * OpenAPI spec version: 0.1.0
  */
+import type { EntityLinkReviewStatus } from './entityLinkReviewStatus';
 
 export interface EntityLink {
   id: string;
@@ -14,8 +15,24 @@ export interface EntityLink {
   targetId: string;
   relation: string;
   /** @nullable */
+  description?: string | null;
+  /** @nullable */
+  evidenceStrength?: string | null;
+  /** @nullable */
+  confidence?: string | null;
+  /** @nullable */
+  supportingEvidenceIds?: string[] | null;
+  /** @nullable */
+  citationIds?: string[] | null;
+  /** @nullable */
   notes?: string | null;
   /** @nullable */
   createdBy?: string | null;
+  /** @nullable */
+  reviewedBy?: string | null;
+  reviewStatus: EntityLinkReviewStatus;
+  version: number;
+  active: boolean;
   createdAt: Date;
+  updatedAt: Date;
 }

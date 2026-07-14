@@ -45,7 +45,10 @@ changes or things that need real human authorization.
 - `artifacts/api-server/src/lib/projectAudit.ts` — ZIP forensic audit pipeline (security scan + architecture summary + candidate extraction from code)
 - `artifacts/api-server/src/lib/exportGenerators.ts` — real CSV/JSON/MD export generation
 - `lib/db/src/schema/` — Drizzle schema (source of truth for the data model)
-- `artifacts/inventor-os/src/pages/` — one file per screen (dashboard, source-vault, project-audits/-detail, candidate-review, invention-registry/-detail, reconciliation, audit-log, exports)
+- `artifacts/inventor-os/src/pages/` — one file per screen (dashboard, source-vault, project-audits/-detail, candidate-review, invention-registry/-detail, knowledge-graph, research-intelligence, publication-planner, reconciliation, audit-log, exports, roles, drive-permissions)
+- `artifacts/api-server/src/lib/docxGenerators.ts` — real DOCX report generation (8 report types) from live DB queries
+- `artifacts/api-server/src/lib/researchAI.ts` — shared grounded-JSON-completion helper for AI-assisted analyzers (evidence scoring, conflict/duplicate/gap detection, publication drafting); returns `null` on any doubt rather than fabricating
+- `artifacts/api-server/src/lib/timeline.ts` — shared helper for recording timeline events consistently alongside audit events
 
 ## Architecture decisions
 
@@ -53,7 +56,11 @@ changes or things that need real human authorization.
 - **Audit log is append-only.** `auditEvents` rows are never updated or deleted; every mutating action writes one.
 - **No embeddings API is available** through the Replit AI Integrations OpenAI proxy — semantic search/dedup uses grounded chat-completion calls (candidate proposal requires a verbatim excerpt + chunk index, or the model must return nothing) plus Jaccard title-similarity for duplicate detection, instead of vector search.
 - **ZIP ingestion is static-analysis only** — uploaded project archives are never executed. The audit pipeline hard-limits decompression ratio, file count, and per-file size, and rejects path-traversal entries before touching disk.
-- **DOCX export intentionally throws "not yet implemented"** rather than silently degrading; CSV/JSON/MD exports are real and read from the live DB.
+- **DOCX export is real**: `docxGenerators.ts` builds 8 report types (invention disclosure, forensic report, contribution report, evidence report, timeline report, conflict report, publication plan, dissertation plan) live from the DB at generation time via the `docx` npm package, uploaded through the same object-storage flow as CSV/JSON/MD.
+- **Research Intelligence (Phase 3)** adds: timeline events, Research DNA (domains/themes/contributions with founder-gated review), evidence quality scoring (AI-or-heuristic fallback), source conflict detection (heuristic Jaccard scan feeding the existing `sourceConflicts` table/founder-only resolve), duplicate/invention-comparison intelligence (grounded pairwise comparison), research gap scanning (deterministic DB-based), a read-only research-decisions memory log, and a citation library.
+- **Publication planning (Phase 3)** adds publication candidates (require a canonical/approved research contribution, founder-only approval), dissertation plans, and book plans — chapters are stored as a single jsonb map per plan (edited as a unit), not one row per chapter, to avoid a large new table set for what is currently a planning aid.
+- **Roles expanded to 7 values** (`FOUNDER, ADMIN, RESEARCH_REVIEWER, PATENT_REVIEWER, ACADEMIC_REVIEWER, CONTRIBUTOR, VIEWER`); only `FOUNDER` can change a user's role (`PATCH /users/:id/role`), and FOUNDER retains override authority over every review/approval action regardless of the acting reviewer's role.
+- **No new Google OAuth scope was requested or activated in Phase 3.** The Drive Permissions page only reads/writes a local preferences table (consent-to-request-later + a dry-run preview of the current `drive.file` grant); actually requesting a broader scope is a disabled action requiring a separate, explicit step outside this app.
 - **Trimmed Phase-1 schema**: the full enterprise data model was intentionally reduced to a small core table set for Phase 1; expand deliberately rather than resurrecting the larger draft schema.
 - **Knowledge graph is one generic edge table (`entityLinks`), not one table per node type.** The constitution's node taxonomy (projects/repositories/files/classes/functions/mechanisms/inventions/research/books/patent families/publications/dissertation chapters/products) is satisfied by letting `sourceType`/`targetType` reference any stable string id, including ids from node types that don't have a dedicated table yet — avoids a migration per new node type.
 - **Patent labels are workflow labels, never a patentability determination.** `inventions.patentLabel` only ever takes `none | invention_candidate | requires_prior_art_review | requires_patent_counsel`; nothing in the system may claim an invention "is patentable" — that judgment is reserved for patent counsel.
@@ -69,6 +76,9 @@ changes or things that need real human authorization.
 - Immutable audit log of every mutating action; export center generates real CSV/JSON/MD exports of the registry, project audits, and evidence bundles.
 - Knowledge Graph page: manually connect any two entities (invention, source, project, book, patent family, publication, dissertation chapter, etc.) with a typed relation; every invention carries a patent-support label (invention candidate / requires prior-art review / requires patent counsel).
 - Source Vault includes a Google Drive import panel (real API calls against the connected Drive account, scoped to `drive.file`-granted files) alongside direct upload.
+- Research Intelligence page (tabs: Timeline, Contributions, Evidence Quality, Conflicts, Duplicate Intelligence, Research Gaps, Decision Memory, Citations) and Publication Planner page (tabs: Publications, Dissertation, Book) cover the Phase 3 research-DNA/publication subsystems.
+- Role Management page (founder-only role changes) and Drive Permissions readiness page (consent tracking, no live scope change) round out Phase 3 admin surfaces.
+- Exports page can generate real DOCX reports (8 types) in addition to CSV/JSON/MD.
 
 ## User preferences
 

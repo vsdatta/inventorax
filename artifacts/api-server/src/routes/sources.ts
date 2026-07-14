@@ -12,8 +12,10 @@ import {
   RetryExtractionParams,
 } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
+import { requireRole } from "../middlewares/requireRole";
 import { newId } from "../lib/ids";
 import { recordAuditEvent } from "../lib/audit";
+import { recordTimelineEvent } from "../lib/timeline";
 import { runExtractionJob } from "../lib/extraction";
 
 const router: IRouter = Router();
@@ -40,6 +42,7 @@ router.get(
 router.post(
   "/sources",
   requireAuth,
+  requireRole(["CONTRIBUTOR", "RESEARCH_REVIEWER", "ADMIN"]),
   async (req: Request, res: Response): Promise<void> => {
     const parsed = CreateSourceBody.safeParse(req.body);
     if (!parsed.success) {
@@ -63,6 +66,13 @@ router.post(
       entityType: "source",
       entityId: source.id,
       metadata: { filename: source.filename, sourceType: source.sourceType },
+    });
+    await recordTimelineEvent({
+      eventType: "source_ingested",
+      relatedEntityType: "source",
+      relatedEntityId: source.id,
+      createdBy: req.userId as string,
+      notes: `Source "${source.filename}" (${source.sourceType}) ingested`,
     });
 
     const [job] = await db

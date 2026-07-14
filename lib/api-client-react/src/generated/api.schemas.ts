@@ -335,6 +335,15 @@ export interface RequestUploadUrlResult {
   objectPath: string;
 }
 
+export type EntityLinkReviewStatus = typeof EntityLinkReviewStatus[keyof typeof EntityLinkReviewStatus];
+
+
+export const EntityLinkReviewStatus = {
+  unreviewed: 'unreviewed',
+  reviewed: 'reviewed',
+  rejected: 'rejected',
+} as const;
+
 export interface EntityLink {
   id: string;
   sourceType: string;
@@ -343,78 +352,83 @@ export interface EntityLink {
   targetId: string;
   relation: string;
   /** @nullable */
+  description?: string | null;
+  /** @nullable */
+  evidenceStrength?: string | null;
+  /** @nullable */
+  confidence?: string | null;
+  /** @nullable */
+  supportingEvidenceIds?: string[] | null;
+  /** @nullable */
+  citationIds?: string[] | null;
+  /** @nullable */
   notes?: string | null;
   /** @nullable */
   createdBy?: string | null;
+  /** @nullable */
+  reviewedBy?: string | null;
+  reviewStatus: EntityLinkReviewStatus;
+  version: number;
+  active: boolean;
   createdAt: string;
+  updatedAt: string;
 }
 
-export type EntityLinkInputSourceType = typeof EntityLinkInputSourceType[keyof typeof EntityLinkInputSourceType];
+export type EntityLinkInputConfidence = typeof EntityLinkInputConfidence[keyof typeof EntityLinkInputConfidence];
 
 
-export const EntityLinkInputSourceType = {
-  project: 'project',
-  repository: 'repository',
-  file: 'file',
-  class: 'class',
-  function: 'function',
-  mechanism: 'mechanism',
-  invention: 'invention',
-  candidate: 'candidate',
-  research_contribution: 'research_contribution',
-  book: 'book',
-  patent_family: 'patent_family',
-  publication: 'publication',
-  dissertation_chapter: 'dissertation_chapter',
-  commercial_product: 'commercial_product',
-  source: 'source',
-} as const;
-
-export type EntityLinkInputTargetType = typeof EntityLinkInputTargetType[keyof typeof EntityLinkInputTargetType];
-
-
-export const EntityLinkInputTargetType = {
-  project: 'project',
-  repository: 'repository',
-  file: 'file',
-  class: 'class',
-  function: 'function',
-  mechanism: 'mechanism',
-  invention: 'invention',
-  candidate: 'candidate',
-  research_contribution: 'research_contribution',
-  book: 'book',
-  patent_family: 'patent_family',
-  publication: 'publication',
-  dissertation_chapter: 'dissertation_chapter',
-  commercial_product: 'commercial_product',
-  source: 'source',
-} as const;
-
-export type EntityLinkInputRelation = typeof EntityLinkInputRelation[keyof typeof EntityLinkInputRelation];
-
-
-export const EntityLinkInputRelation = {
-  contains: 'contains',
-  implements: 'implements',
-  derived_from: 'derived_from',
-  evidences: 'evidences',
-  cites: 'cites',
-  part_of: 'part_of',
-  supersedes: 'supersedes',
-  duplicates: 'duplicates',
-  related_to: 'related_to',
+export const EntityLinkInputConfidence = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
 } as const;
 
 export interface EntityLinkInput {
-  sourceType: EntityLinkInputSourceType;
+  /** @minLength 1 */
+  sourceType: string;
   /** @minLength 1 */
   sourceId: string;
-  targetType: EntityLinkInputTargetType;
+  /** @minLength 1 */
+  targetType: string;
   /** @minLength 1 */
   targetId: string;
-  relation: EntityLinkInputRelation;
+  /** @minLength 1 */
+  relation: string;
+  description?: string;
+  evidenceStrength?: string;
+  confidence?: EntityLinkInputConfidence;
+  supportingEvidenceIds?: string[];
+  citationIds?: string[];
   notes?: string;
+}
+
+export type EntityLinkUpdateInputConfidence = typeof EntityLinkUpdateInputConfidence[keyof typeof EntityLinkUpdateInputConfidence];
+
+
+export const EntityLinkUpdateInputConfidence = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+} as const;
+
+export type EntityLinkUpdateInputReviewStatus = typeof EntityLinkUpdateInputReviewStatus[keyof typeof EntityLinkUpdateInputReviewStatus];
+
+
+export const EntityLinkUpdateInputReviewStatus = {
+  unreviewed: 'unreviewed',
+  reviewed: 'reviewed',
+  rejected: 'rejected',
+} as const;
+
+export interface EntityLinkUpdateInput {
+  description?: string;
+  evidenceStrength?: string;
+  confidence?: EntityLinkUpdateInputConfidence;
+  supportingEvidenceIds?: string[];
+  citationIds?: string[];
+  notes?: string;
+  reviewStatus?: EntityLinkUpdateInputReviewStatus;
+  active?: boolean;
 }
 
 export interface DriveFile {
@@ -435,6 +449,842 @@ export interface DriveFile {
 export interface DriveImportInput {
   /** @minLength 1 */
   fileId: string;
+}
+
+export type TimelineEventDateCertainty = typeof TimelineEventDateCertainty[keyof typeof TimelineEventDateCertainty];
+
+
+export const TimelineEventDateCertainty = {
+  EXACT: 'EXACT',
+  DOCUMENTED: 'DOCUMENTED',
+  INFERRED: 'INFERRED',
+  APPROXIMATE: 'APPROXIMATE',
+  UNKNOWN: 'UNKNOWN',
+} as const;
+
+export interface TimelineEvent {
+  id: string;
+  eventType: string;
+  date: string;
+  dateCertainty: TimelineEventDateCertainty;
+  /** @nullable */
+  relatedEntityType?: string | null;
+  /** @nullable */
+  relatedEntityId?: string | null;
+  /** @nullable */
+  evidenceIds?: string[] | null;
+  /** @nullable */
+  sourceCitationId?: string | null;
+  /** @nullable */
+  confidence?: string | null;
+  /** @nullable */
+  notes?: string | null;
+  /** @nullable */
+  auditEventId?: string | null;
+  metadata?: unknown;
+  /** @nullable */
+  createdBy?: string | null;
+  createdAt: string;
+}
+
+export type TimelineEventInputDateCertainty = typeof TimelineEventInputDateCertainty[keyof typeof TimelineEventInputDateCertainty];
+
+
+export const TimelineEventInputDateCertainty = {
+  EXACT: 'EXACT',
+  DOCUMENTED: 'DOCUMENTED',
+  INFERRED: 'INFERRED',
+  APPROXIMATE: 'APPROXIMATE',
+  UNKNOWN: 'UNKNOWN',
+} as const;
+
+export interface TimelineEventInput {
+  eventType: string;
+  date: string;
+  dateCertainty: TimelineEventInputDateCertainty;
+  relatedEntityType?: string;
+  relatedEntityId?: string;
+  evidenceIds?: string[];
+  sourceCitationId?: string;
+  confidence?: string;
+  notes?: string;
+}
+
+export interface ResearchDomain {
+  id: string;
+  name: string;
+  /** @nullable */
+  description?: string | null;
+  /** @nullable */
+  createdBy?: string | null;
+  createdAt: string;
+}
+
+export interface ResearchDomainInput {
+  /** @minLength 1 */
+  name: string;
+  description?: string;
+}
+
+export type ResearchContributionAutoSuggested = typeof ResearchContributionAutoSuggested[keyof typeof ResearchContributionAutoSuggested];
+
+
+export const ResearchContributionAutoSuggested = {
+  yes: 'yes',
+  no: 'no',
+} as const;
+
+export type ResearchContributionReviewStatus = typeof ResearchContributionReviewStatus[keyof typeof ResearchContributionReviewStatus];
+
+
+export const ResearchContributionReviewStatus = {
+  pending_review: 'pending_review',
+  canonical: 'canonical',
+  rejected: 'rejected',
+} as const;
+
+export interface ResearchContribution {
+  id: string;
+  title: string;
+  /** @nullable */
+  domainId?: string | null;
+  /** @nullable */
+  themeId?: string | null;
+  /** @nullable */
+  problemId?: string | null;
+  /** @nullable */
+  questionId?: string | null;
+  /** @nullable */
+  mechanismSummary?: string | null;
+  /** @nullable */
+  noveltyStatement?: string | null;
+  /** @nullable */
+  differentiationFromConventional?: string | null;
+  /** @nullable */
+  limitations?: string | null;
+  /** @nullable */
+  evidenceIds?: string[] | null;
+  /** @nullable */
+  maturityScore?: number | null;
+  /** @nullable */
+  publicationReadiness?: string | null;
+  recommendedNextActions?: unknown;
+  autoSuggested?: ResearchContributionAutoSuggested;
+  /** @nullable */
+  suggestionRationale?: string | null;
+  /** @nullable */
+  confidence?: string | null;
+  reviewStatus: ResearchContributionReviewStatus;
+  /** @nullable */
+  reviewedBy?: string | null;
+  /** @nullable */
+  reviewedAt?: string | null;
+  /** @nullable */
+  createdBy?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ResearchContributionDetail = ResearchContribution & {
+  linkedInventionIds: string[];
+};
+
+export type ResearchContributionInputAutoSuggested = typeof ResearchContributionInputAutoSuggested[keyof typeof ResearchContributionInputAutoSuggested];
+
+
+export const ResearchContributionInputAutoSuggested = {
+  yes: 'yes',
+  no: 'no',
+} as const;
+
+export type ResearchContributionInputConfidence = typeof ResearchContributionInputConfidence[keyof typeof ResearchContributionInputConfidence];
+
+
+export const ResearchContributionInputConfidence = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+} as const;
+
+export interface ResearchContributionInput {
+  /** @minLength 1 */
+  title: string;
+  domainId?: string;
+  themeId?: string;
+  problemId?: string;
+  questionId?: string;
+  mechanismSummary?: string;
+  noveltyStatement?: string;
+  differentiationFromConventional?: string;
+  limitations?: string;
+  evidenceIds?: string[];
+  inventionIds?: string[];
+  autoSuggested?: ResearchContributionInputAutoSuggested;
+  suggestionRationale?: string;
+  confidence?: ResearchContributionInputConfidence;
+}
+
+export type ResearchContributionReviewInputAction = typeof ResearchContributionReviewInputAction[keyof typeof ResearchContributionReviewInputAction];
+
+
+export const ResearchContributionReviewInputAction = {
+  approve: 'approve',
+  reject: 'reject',
+  edit: 'edit',
+} as const;
+
+export interface ResearchContributionReviewInput {
+  action: ResearchContributionReviewInputAction;
+  title?: string;
+  mechanismSummary?: string;
+  noveltyStatement?: string;
+  maturityScore?: number;
+  publicationReadiness?: string;
+  notes?: string;
+}
+
+export type EvidenceAssessmentStatus = typeof EvidenceAssessmentStatus[keyof typeof EvidenceAssessmentStatus];
+
+
+export const EvidenceAssessmentStatus = {
+  VERIFIED: 'VERIFIED',
+  STRONG: 'STRONG',
+  MODERATE: 'MODERATE',
+  PARTIAL: 'PARTIAL',
+  WEAK: 'WEAK',
+  CONFLICTING: 'CONFLICTING',
+  MISSING: 'MISSING',
+  UNVERIFIED: 'UNVERIFIED',
+} as const;
+
+export interface EvidenceAssessment {
+  id: string;
+  entityType: string;
+  entityId: string;
+  status: EvidenceAssessmentStatus;
+  dimensionScores: unknown;
+  overallScore: number;
+  confidence?: string;
+  /** @nullable */
+  supportingEvidenceIds?: string[] | null;
+  /** @nullable */
+  opposingEvidenceIds?: string[] | null;
+  /** @nullable */
+  missingEvidenceNotes?: string | null;
+  explanation: string;
+  reviewStatus?: string;
+  /** @nullable */
+  reviewedBy?: string | null;
+  /** @nullable */
+  createdBy?: string | null;
+  createdAt: string;
+}
+
+export interface EvidenceAssessmentInput {
+  /** @minLength 1 */
+  entityType: string;
+  /** @minLength 1 */
+  entityId: string;
+}
+
+export type SourceConflictSeverity = typeof SourceConflictSeverity[keyof typeof SourceConflictSeverity];
+
+
+export const SourceConflictSeverity = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  critical: 'critical',
+} as const;
+
+export type SourceConflictStatus = typeof SourceConflictStatus[keyof typeof SourceConflictStatus];
+
+
+export const SourceConflictStatus = {
+  OPEN: 'OPEN',
+  UNDER_REVIEW: 'UNDER_REVIEW',
+  RESOLVED: 'RESOLVED',
+  ACCEPTED_VARIATION: 'ACCEPTED_VARIATION',
+  SOURCE_ERROR: 'SOURCE_ERROR',
+  CANONICAL_OVERRIDE: 'CANONICAL_OVERRIDE',
+} as const;
+
+export interface SourceConflict {
+  id: string;
+  conflictType: string;
+  /** @nullable */
+  relatedEntityType?: string | null;
+  /** @nullable */
+  relatedEntityId?: string | null;
+  sourceAId: string;
+  sourceAExcerpt: string;
+  sourceBId: string;
+  sourceBExcerpt: string;
+  description: string;
+  severity: SourceConflictSeverity;
+  status: SourceConflictStatus;
+  /** @nullable */
+  recommendedResolution?: string | null;
+  /** @nullable */
+  resolvedBy?: string | null;
+  /** @nullable */
+  resolvedAt?: string | null;
+  /** @nullable */
+  resolutionNotes?: string | null;
+  /** @nullable */
+  createdBy?: string | null;
+  createdAt: string;
+}
+
+export type SourceConflictInputSeverity = typeof SourceConflictInputSeverity[keyof typeof SourceConflictInputSeverity];
+
+
+export const SourceConflictInputSeverity = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  critical: 'critical',
+} as const;
+
+export interface SourceConflictInput {
+  conflictType: string;
+  relatedEntityType?: string;
+  relatedEntityId?: string;
+  sourceAId: string;
+  sourceAExcerpt: string;
+  sourceBId: string;
+  sourceBExcerpt: string;
+  description: string;
+  severity?: SourceConflictInputSeverity;
+  recommendedResolution?: string;
+}
+
+export type SourceConflictResolveInputStatus = typeof SourceConflictResolveInputStatus[keyof typeof SourceConflictResolveInputStatus];
+
+
+export const SourceConflictResolveInputStatus = {
+  UNDER_REVIEW: 'UNDER_REVIEW',
+  RESOLVED: 'RESOLVED',
+  ACCEPTED_VARIATION: 'ACCEPTED_VARIATION',
+  SOURCE_ERROR: 'SOURCE_ERROR',
+  CANONICAL_OVERRIDE: 'CANONICAL_OVERRIDE',
+} as const;
+
+export interface SourceConflictResolveInput {
+  status: SourceConflictResolveInputStatus;
+  resolutionNotes?: string;
+}
+
+export interface ConflictScanResult {
+  createdCount: number;
+  conflicts: SourceConflict[];
+}
+
+export type InventionComparisonClassification = typeof InventionComparisonClassification[keyof typeof InventionComparisonClassification];
+
+
+export const InventionComparisonClassification = {
+  EXACT_DUPLICATE: 'EXACT_DUPLICATE',
+  NEAR_DUPLICATE: 'NEAR_DUPLICATE',
+  VARIATION: 'VARIATION',
+  IMPROVEMENT: 'IMPROVEMENT',
+  SUBCOMPONENT: 'SUBCOMPONENT',
+  PARENT_CHILD: 'PARENT_CHILD',
+  DISTINCT: 'DISTINCT',
+  INSUFFICIENT_EVIDENCE: 'INSUFFICIENT_EVIDENCE',
+} as const;
+
+export interface InventionComparison {
+  id: string;
+  inventionAId: string;
+  inventionBId: string;
+  classification: InventionComparisonClassification;
+  similarities: string[];
+  differences: string[];
+  /** @nullable */
+  evidenceIds?: string[] | null;
+  confidence?: string;
+  recommendedAction: string;
+  /** @nullable */
+  createdBy?: string | null;
+  createdAt: string;
+}
+
+export interface CompareInventionsInput {
+  inventionAId: string;
+  inventionBId: string;
+}
+
+export type ResearchGapGapCategory = typeof ResearchGapGapCategory[keyof typeof ResearchGapGapCategory];
+
+
+export const ResearchGapGapCategory = {
+  INTERNAL_CORPUS_GAP: 'INTERNAL_CORPUS_GAP',
+  EXTERNAL_LITERATURE_GAP: 'EXTERNAL_LITERATURE_GAP',
+  IMPLEMENTATION_GAP: 'IMPLEMENTATION_GAP',
+  EVIDENCE_GAP: 'EVIDENCE_GAP',
+  VALIDATION_GAP: 'VALIDATION_GAP',
+} as const;
+
+export type ResearchGapSeverity = typeof ResearchGapSeverity[keyof typeof ResearchGapSeverity];
+
+
+export const ResearchGapSeverity = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+} as const;
+
+export type ResearchGapStatus = typeof ResearchGapStatus[keyof typeof ResearchGapStatus];
+
+
+export const ResearchGapStatus = {
+  open: 'open',
+  in_progress: 'in_progress',
+  resolved: 'resolved',
+  wont_fix: 'wont_fix',
+} as const;
+
+export type ResearchGapFounderReviewState = typeof ResearchGapFounderReviewState[keyof typeof ResearchGapFounderReviewState];
+
+
+export const ResearchGapFounderReviewState = {
+  pending: 'pending',
+  reviewed: 'reviewed',
+} as const;
+
+export interface ResearchGap {
+  id: string;
+  gapCategory: ResearchGapGapCategory;
+  gapType: string;
+  /** @nullable */
+  relatedEntityType?: string | null;
+  /** @nullable */
+  relatedEntityId?: string | null;
+  severity: ResearchGapSeverity;
+  explanation: string;
+  /** @nullable */
+  evidenceIds?: string[] | null;
+  /** @nullable */
+  recommendedAction?: string | null;
+  /** @nullable */
+  assignee?: string | null;
+  status: ResearchGapStatus;
+  /** @nullable */
+  dueDate?: string | null;
+  founderReviewState?: ResearchGapFounderReviewState;
+  /** @nullable */
+  createdBy?: string | null;
+  createdAt: string;
+}
+
+export type ResearchGapInputGapCategory = typeof ResearchGapInputGapCategory[keyof typeof ResearchGapInputGapCategory];
+
+
+export const ResearchGapInputGapCategory = {
+  INTERNAL_CORPUS_GAP: 'INTERNAL_CORPUS_GAP',
+  EXTERNAL_LITERATURE_GAP: 'EXTERNAL_LITERATURE_GAP',
+  IMPLEMENTATION_GAP: 'IMPLEMENTATION_GAP',
+  EVIDENCE_GAP: 'EVIDENCE_GAP',
+  VALIDATION_GAP: 'VALIDATION_GAP',
+} as const;
+
+export type ResearchGapInputSeverity = typeof ResearchGapInputSeverity[keyof typeof ResearchGapInputSeverity];
+
+
+export const ResearchGapInputSeverity = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+} as const;
+
+export interface ResearchGapInput {
+  gapCategory: ResearchGapInputGapCategory;
+  gapType: string;
+  relatedEntityType?: string;
+  relatedEntityId?: string;
+  severity: ResearchGapInputSeverity;
+  /** @minLength 1 */
+  explanation: string;
+  recommendedAction?: string;
+  assignee?: string;
+  dueDate?: string;
+}
+
+export type ResearchGapUpdateInputStatus = typeof ResearchGapUpdateInputStatus[keyof typeof ResearchGapUpdateInputStatus];
+
+
+export const ResearchGapUpdateInputStatus = {
+  open: 'open',
+  in_progress: 'in_progress',
+  resolved: 'resolved',
+  wont_fix: 'wont_fix',
+} as const;
+
+export type ResearchGapUpdateInputFounderReviewState = typeof ResearchGapUpdateInputFounderReviewState[keyof typeof ResearchGapUpdateInputFounderReviewState];
+
+
+export const ResearchGapUpdateInputFounderReviewState = {
+  pending: 'pending',
+  reviewed: 'reviewed',
+} as const;
+
+export interface ResearchGapUpdateInput {
+  status?: ResearchGapUpdateInputStatus;
+  founderReviewState?: ResearchGapUpdateInputFounderReviewState;
+  assignee?: string;
+  recommendedAction?: string;
+}
+
+export interface GapScanResult {
+  createdCount: number;
+  gaps: ResearchGap[];
+}
+
+export type ResearchDecisionReversible = typeof ResearchDecisionReversible[keyof typeof ResearchDecisionReversible];
+
+
+export const ResearchDecisionReversible = {
+  yes: 'yes',
+  no: 'no',
+  unknown: 'unknown',
+} as const;
+
+export interface ResearchDecision {
+  id: string;
+  entityType: string;
+  entityId: string;
+  previousState?: unknown;
+  newState?: unknown;
+  rationale: string;
+  /** @nullable */
+  evidenceIds?: string[] | null;
+  /** @nullable */
+  founderInstruction?: string | null;
+  /** @nullable */
+  aiRecommendation?: string | null;
+  finalDecisionMaker: string;
+  downstreamEffects?: unknown;
+  /** @nullable */
+  relatedRegeneratedArtifacts?: string[] | null;
+  reversible?: ResearchDecisionReversible;
+  /** @nullable */
+  auditEventId?: string | null;
+  createdAt: string;
+}
+
+export type CitationLocatorType = typeof CitationLocatorType[keyof typeof CitationLocatorType];
+
+
+export const CitationLocatorType = {
+  pdf_page: 'pdf_page',
+  docx_paragraph: 'docx_paragraph',
+  markdown_heading: 'markdown_heading',
+  csv_row: 'csv_row',
+  spreadsheet_cell: 'spreadsheet_cell',
+  json_path: 'json_path',
+  code_file: 'code_file',
+  api_route: 'api_route',
+  db_schema: 'db_schema',
+  screenshot: 'screenshot',
+  image: 'image',
+  test: 'test',
+  deployment: 'deployment',
+  audit_report: 'audit_report',
+  book_chapter: 'book_chapter',
+  web_source: 'web_source',
+} as const;
+
+export type CitationValidationStatus = typeof CitationValidationStatus[keyof typeof CitationValidationStatus];
+
+
+export const CitationValidationStatus = {
+  unverified: 'unverified',
+  verified: 'verified',
+  broken: 'broken',
+} as const;
+
+export interface Citation {
+  id: string;
+  label: string;
+  locatorType: CitationLocatorType;
+  locator: unknown;
+  /** @nullable */
+  sourceId?: string | null;
+  /** @nullable */
+  sourceVersion?: string | null;
+  /** @nullable */
+  sourceSha256?: string | null;
+  /** @nullable */
+  excerpt?: string | null;
+  /** @nullable */
+  linkUrl?: string | null;
+  /** @nullable */
+  extractionDate?: string | null;
+  validationStatus: CitationValidationStatus;
+  /** @nullable */
+  createdBy?: string | null;
+  createdAt: string;
+}
+
+export type CitationInputLocatorType = typeof CitationInputLocatorType[keyof typeof CitationInputLocatorType];
+
+
+export const CitationInputLocatorType = {
+  pdf_page: 'pdf_page',
+  docx_paragraph: 'docx_paragraph',
+  markdown_heading: 'markdown_heading',
+  csv_row: 'csv_row',
+  spreadsheet_cell: 'spreadsheet_cell',
+  json_path: 'json_path',
+  code_file: 'code_file',
+  api_route: 'api_route',
+  db_schema: 'db_schema',
+  screenshot: 'screenshot',
+  image: 'image',
+  test: 'test',
+  deployment: 'deployment',
+  audit_report: 'audit_report',
+  book_chapter: 'book_chapter',
+  web_source: 'web_source',
+} as const;
+
+export interface CitationInput {
+  /** @minLength 1 */
+  label: string;
+  locatorType: CitationInputLocatorType;
+  locator: unknown;
+  sourceId?: string;
+  sourceVersion?: string;
+  excerpt?: string;
+  linkUrl?: string;
+}
+
+export type PublicationCandidatePublicationType = typeof PublicationCandidatePublicationType[keyof typeof PublicationCandidatePublicationType];
+
+
+export const PublicationCandidatePublicationType = {
+  journal_article: 'journal_article',
+  conference_paper: 'conference_paper',
+  technical_report: 'technical_report',
+  white_paper: 'white_paper',
+  book_chapter: 'book_chapter',
+  monograph: 'monograph',
+  case_study: 'case_study',
+  workshop_paper: 'workshop_paper',
+  dissertation_chapter: 'dissertation_chapter',
+} as const;
+
+export type PublicationCandidateApprovalStatus = typeof PublicationCandidateApprovalStatus[keyof typeof PublicationCandidateApprovalStatus];
+
+
+export const PublicationCandidateApprovalStatus = {
+  draft: 'draft',
+  founder_approved: 'founder_approved',
+  rejected: 'rejected',
+} as const;
+
+export interface PublicationCandidate {
+  id: string;
+  workingTitle: string;
+  contributionId: string;
+  /** @nullable */
+  abstractDraft?: string | null;
+  /** @nullable */
+  researchQuestionId?: string | null;
+  /** @nullable */
+  supportingInventionIds?: string[] | null;
+  /** @nullable */
+  evidenceIds?: string[] | null;
+  /** @nullable */
+  methodologyRequirements?: string | null;
+  /** @nullable */
+  validationRequirements?: string | null;
+  publicationType: PublicationCandidatePublicationType;
+  /** @nullable */
+  missingWork?: string | null;
+  /** @nullable */
+  readinessScore?: number | null;
+  conflictWarnings?: unknown;
+  /** @nullable */
+  aiAssistanceDisclosure?: string | null;
+  approvalStatus: PublicationCandidateApprovalStatus;
+  /** @nullable */
+  createdBy?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type PublicationCandidateInputPublicationType = typeof PublicationCandidateInputPublicationType[keyof typeof PublicationCandidateInputPublicationType];
+
+
+export const PublicationCandidateInputPublicationType = {
+  journal_article: 'journal_article',
+  conference_paper: 'conference_paper',
+  technical_report: 'technical_report',
+  white_paper: 'white_paper',
+  book_chapter: 'book_chapter',
+  monograph: 'monograph',
+  case_study: 'case_study',
+  workshop_paper: 'workshop_paper',
+  dissertation_chapter: 'dissertation_chapter',
+} as const;
+
+export interface PublicationCandidateInput {
+  /** @minLength 1 */
+  workingTitle: string;
+  contributionId: string;
+  publicationType: PublicationCandidateInputPublicationType;
+}
+
+export type PublicationCandidateUpdateInputApprovalStatus = typeof PublicationCandidateUpdateInputApprovalStatus[keyof typeof PublicationCandidateUpdateInputApprovalStatus];
+
+
+export const PublicationCandidateUpdateInputApprovalStatus = {
+  draft: 'draft',
+  founder_approved: 'founder_approved',
+  rejected: 'rejected',
+} as const;
+
+export interface PublicationCandidateUpdateInput {
+  approvalStatus?: PublicationCandidateUpdateInputApprovalStatus;
+  abstractDraft?: string;
+  missingWork?: string;
+}
+
+export type DissertationPlanOverallReadiness = typeof DissertationPlanOverallReadiness[keyof typeof DissertationPlanOverallReadiness];
+
+
+export const DissertationPlanOverallReadiness = {
+  not_ready: 'not_ready',
+  drafting: 'drafting',
+  ready: 'ready',
+} as const;
+
+export interface DissertationPlan {
+  id: string;
+  title: string;
+  chapters: unknown;
+  overallReadiness: DissertationPlanOverallReadiness;
+  /** @nullable */
+  createdBy?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type DissertationPlanInputOverallReadiness = typeof DissertationPlanInputOverallReadiness[keyof typeof DissertationPlanInputOverallReadiness];
+
+
+export const DissertationPlanInputOverallReadiness = {
+  not_ready: 'not_ready',
+  drafting: 'drafting',
+  ready: 'ready',
+} as const;
+
+export interface DissertationPlanInput {
+  /** @minLength 1 */
+  title: string;
+  chapters: unknown;
+  overallReadiness?: DissertationPlanInputOverallReadiness;
+}
+
+export interface BookPlan {
+  id: string;
+  title: string;
+  thesis: string;
+  /** @nullable */
+  audience?: string | null;
+  chapters: unknown;
+  version: number;
+  /** @nullable */
+  createdBy?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BookPlanInput {
+  /** @minLength 1 */
+  title: string;
+  /** @minLength 1 */
+  thesis: string;
+  audience?: string;
+  chapters: unknown;
+}
+
+export type UpdateUserRoleInputRole = typeof UpdateUserRoleInputRole[keyof typeof UpdateUserRoleInputRole];
+
+
+export const UpdateUserRoleInputRole = {
+  FOUNDER: 'FOUNDER',
+  ADMIN: 'ADMIN',
+  RESEARCH_REVIEWER: 'RESEARCH_REVIEWER',
+  PATENT_REVIEWER: 'PATENT_REVIEWER',
+  ACADEMIC_REVIEWER: 'ACADEMIC_REVIEWER',
+  CONTRIBUTOR: 'CONTRIBUTOR',
+  VIEWER: 'VIEWER',
+} as const;
+
+export interface UpdateUserRoleInput {
+  role: UpdateUserRoleInputRole;
+}
+
+export type DrivePermissionsSnapshotConsentGiven = typeof DrivePermissionsSnapshotConsentGiven[keyof typeof DrivePermissionsSnapshotConsentGiven];
+
+
+export const DrivePermissionsSnapshotConsentGiven = {
+  yes: 'yes',
+  no: 'no',
+} as const;
+
+export type DrivePermissionsSnapshotDryRunPreview = {
+  filesVisibleUnderCurrentScope?: number;
+  explanation?: string;
+};
+
+export interface DrivePermissionsSnapshot {
+  currentScope: string[];
+  /** @nullable */
+  requestedScope?: string[] | null;
+  folderSelection?: unknown;
+  /** @nullable */
+  syncExclusions?: string[] | null;
+  consentGiven: DrivePermissionsSnapshotConsentGiven;
+  /** @nullable */
+  consentAt?: string | null;
+  dryRunPreview?: DrivePermissionsSnapshotDryRunPreview;
+}
+
+export type DrivePermissionPreferencesInputConsentGiven = typeof DrivePermissionPreferencesInputConsentGiven[keyof typeof DrivePermissionPreferencesInputConsentGiven];
+
+
+export const DrivePermissionPreferencesInputConsentGiven = {
+  yes: 'yes',
+  no: 'no',
+} as const;
+
+export interface DrivePermissionPreferencesInput {
+  requestedScope?: string[];
+  syncExclusions?: string[];
+  consentGiven?: DrivePermissionPreferencesInputConsentGiven;
+}
+
+export type DocxExportInputReportType = typeof DocxExportInputReportType[keyof typeof DocxExportInputReportType];
+
+
+export const DocxExportInputReportType = {
+  invention_disclosure: 'invention_disclosure',
+  forensic_report: 'forensic_report',
+  contribution_report: 'contribution_report',
+  evidence_report: 'evidence_report',
+  timeline_report: 'timeline_report',
+  conflict_report: 'conflict_report',
+  publication_plan: 'publication_plan',
+  dissertation_plan: 'dissertation_plan',
+} as const;
+
+export interface DocxExportInput {
+  reportType: DocxExportInputReportType;
+  scopeId?: string;
 }
 
 export type ListSourcesParams = {
@@ -466,5 +1316,37 @@ limit?: number;
 export type ListEntityLinksParams = {
 entityType?: string;
 entityId?: string;
+};
+
+export type ListTimelineEventsParams = {
+relatedEntityType?: string;
+relatedEntityId?: string;
+eventType?: string;
+};
+
+export type ListResearchContributionsParams = {
+reviewStatus?: string;
+};
+
+export type ListEvidenceAssessmentsParams = {
+entityType?: string;
+entityId?: string;
+};
+
+export type ListConflictsParams = {
+status?: string;
+};
+
+export type ListResearchGapsParams = {
+status?: string;
+};
+
+export type ListResearchDecisionsParams = {
+entityType?: string;
+entityId?: string;
+};
+
+export type ListCitationsParams = {
+sourceId?: string;
 };
 

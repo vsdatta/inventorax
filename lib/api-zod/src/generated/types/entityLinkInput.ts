@@ -5,17 +5,23 @@
  * VND Inventor Intelligence OS API
  * OpenAPI spec version: 0.1.0
  */
-import type { EntityLinkInputRelation } from './entityLinkInputRelation';
-import type { EntityLinkInputSourceType } from './entityLinkInputSourceType';
-import type { EntityLinkInputTargetType } from './entityLinkInputTargetType';
+import type { EntityLinkInputConfidence } from './entityLinkInputConfidence';
 
 export interface EntityLinkInput {
-  sourceType: EntityLinkInputSourceType;
+  /** @minLength 1 */
+  sourceType: string;
   /** @minLength 1 */
   sourceId: string;
-  targetType: EntityLinkInputTargetType;
+  /** @minLength 1 */
+  targetType: string;
   /** @minLength 1 */
   targetId: string;
-  relation: EntityLinkInputRelation;
+  /** @minLength 1 */
+  relation: string;
+  description?: string;
+  evidenceStrength?: string;
+  confidence?: EntityLinkInputConfidence;
+  supportingEvidenceIds?: string[];
+  citationIds?: string[];
   notes?: string;
 }

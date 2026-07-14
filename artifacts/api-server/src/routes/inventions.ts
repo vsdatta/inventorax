@@ -7,8 +7,10 @@ import {
   UpdateInventionParams,
 } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
+import { requireRole } from "../middlewares/requireRole";
 import { newId } from "../lib/ids";
 import { recordAuditEvent } from "../lib/audit";
+import { recordTimelineEvent } from "../lib/timeline";
 
 const router: IRouter = Router();
 
@@ -58,6 +60,7 @@ router.get(
 router.patch(
   "/inventions/:id",
   requireAuth,
+  requireRole(["RESEARCH_REVIEWER", "PATENT_REVIEWER", "ADMIN"]),
   async (req: Request, res: Response): Promise<void> => {
     const params = UpdateInventionParams.safeParse(req.params);
     if (!params.success) {
@@ -122,6 +125,17 @@ router.patch(
       action: "invention.updated",
       entityType: "invention",
       entityId: existing.id,
+    });
+    await recordTimelineEvent({
+      eventType: locked ? "founder_review_decision" : "candidate_reviewed",
+      relatedEntityType: "invention",
+      relatedEntityId: existing.id,
+      createdBy: req.userId as string,
+      notes: locked
+        ? `Invention "${existing.title}" locked`
+        : patentLabel && patentLabel !== existing.patentLabel
+          ? `Invention "${existing.title}" patent label changed: ${existing.patentLabel} -> ${patentLabel}`
+          : `Invention "${existing.title}" updated`,
     });
 
     res.json(updated);

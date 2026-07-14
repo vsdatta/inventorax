@@ -14,8 +14,10 @@ import {
   ReviewCandidateParams,
 } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
+import { requireRole } from "../middlewares/requireRole";
 import { newId } from "../lib/ids";
 import { recordAuditEvent } from "../lib/audit";
+import { recordTimelineEvent } from "../lib/timeline";
 
 const router: IRouter = Router();
 
@@ -69,6 +71,7 @@ router.get(
 router.post(
   "/candidates/:id/review",
   requireAuth,
+  requireRole(["RESEARCH_REVIEWER", "ADMIN"]),
   async (req: Request, res: Response): Promise<void> => {
     const params = ReviewCandidateParams.safeParse(req.params);
     if (!params.success) {
@@ -185,6 +188,13 @@ router.post(
       entityType: "candidate",
       entityId: candidate.id,
       metadata: { previousStatus, newStatus },
+    });
+    await recordTimelineEvent({
+      eventType: "founder_review_decision",
+      relatedEntityType: "candidate",
+      relatedEntityId: candidate.id,
+      createdBy: actorUserId,
+      notes: `Candidate "${candidate.title}" reviewed: ${action} (${previousStatus} -> ${newStatus})`,
     });
 
     res.json(updated);

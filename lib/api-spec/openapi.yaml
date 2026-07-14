@@ -34,6 +34,30 @@ tags:
     description: Entity relationship graph (projects/files/mechanisms/inventions/publications/etc.)
   - name: drive
     description: Google Drive corpus import
+  - name: timeline
+    description: Research timeline engine
+  - name: research-dna
+    description: Research DNA hierarchy (domains/themes/problems/questions/contributions)
+  - name: evidence-quality
+    description: Evidence confidence and quality scoring
+  - name: conflicts
+    description: Source conflict detection and resolution
+  - name: duplicate-intelligence
+    description: Invention pairwise comparison and duplicate/variation classification
+  - name: research-gaps
+    description: Research gap tracking
+  - name: research-memory
+    description: Durable AI/founder decision memory
+  - name: citations
+    description: Canonical citation library
+  - name: publications
+    description: Publication planner
+  - name: academic-plans
+    description: Dissertation and book planners
+  - name: roles
+    description: Founder/reviewer role management
+  - name: drive-permissions
+    description: Google Drive permission-upgrade readiness
 paths:
   /healthz:
     get:
@@ -467,6 +491,28 @@ paths:
               schema: { $ref: "#/components/schemas/EntityLink" }
 
   /entity-links/{id}:
+    patch:
+      operationId: updateEntityLink
+      tags: [knowledge-graph]
+      summary: Review/update a knowledge-graph edge (or soft-deactivate via active:false)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntityLinkUpdateInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EntityLink" }
+        "404":
+          description: Not found
     delete:
       operationId: deleteEntityLink
       tags: [knowledge-graph]
@@ -519,6 +565,591 @@ paths:
               schema: { $ref: "#/components/schemas/Source" }
         "404":
           description: Drive file not found or not accessible
+
+  /timeline:
+    get:
+      operationId: listTimelineEvents
+      tags: [timeline]
+      summary: List timeline events, optionally filtered
+      parameters:
+        - name: relatedEntityType
+          in: query
+          schema: { type: string }
+        - name: relatedEntityId
+          in: query
+          schema: { type: string }
+        - name: eventType
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Timeline events (chronological)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TimelineEvent" }
+    post:
+      operationId: createTimelineEvent
+      tags: [timeline]
+      summary: Manually record a timeline event (auto-generated events are created server-side)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TimelineEventInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TimelineEvent" }
+
+  /research-domains:
+    get:
+      operationId: listResearchDomains
+      tags: [research-dna]
+      summary: List research domains
+      responses:
+        "200":
+          description: Domains
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ResearchDomain" } }
+    post:
+      operationId: createResearchDomain
+      tags: [research-dna]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResearchDomainInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResearchDomain" }
+
+  /research-contributions:
+    get:
+      operationId: listResearchContributions
+      tags: [research-dna]
+      summary: List research contributions
+      parameters:
+        - name: reviewStatus
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Contributions
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ResearchContribution" } }
+    post:
+      operationId: createResearchContribution
+      tags: [research-dna]
+      summary: Create or auto-suggest a research contribution (starts pending_review)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResearchContributionInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResearchContribution" }
+
+  /research-contributions/{id}:
+    get:
+      operationId: getResearchContribution
+      tags: [research-dna]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Contribution detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResearchContributionDetail" }
+        "404":
+          description: Not found
+    patch:
+      operationId: reviewResearchContribution
+      tags: [research-dna]
+      summary: Founder review of a contribution (canonical/rejected) or field edits
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResearchContributionReviewInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResearchContribution" }
+
+  /evidence-assessments:
+    get:
+      operationId: listEvidenceAssessments
+      tags: [evidence-quality]
+      parameters:
+        - name: entityType
+          in: query
+          schema: { type: string }
+        - name: entityId
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Assessments
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/EvidenceAssessment" } }
+    post:
+      operationId: createEvidenceAssessment
+      tags: [evidence-quality]
+      summary: Score an entity's evidence quality with a transparent, explained breakdown
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EvidenceAssessmentInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvidenceAssessment" }
+
+  /conflicts:
+    get:
+      operationId: listConflicts
+      tags: [conflicts]
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Conflicts
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SourceConflict" } }
+    post:
+      operationId: createConflict
+      tags: [conflicts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SourceConflictInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SourceConflict" }
+
+  /conflicts/scan:
+    post:
+      operationId: scanForConflicts
+      tags: [conflicts]
+      summary: Heuristically scan inventions/sources for conflicting claims and record them as OPEN conflicts
+      responses:
+        "200":
+          description: Scan result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConflictScanResult" }
+
+  /conflicts/{id}:
+    patch:
+      operationId: resolveConflict
+      tags: [conflicts]
+      summary: Founder-only conflict resolution
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SourceConflictResolveInput" }
+      responses:
+        "200":
+          description: Resolved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SourceConflict" }
+
+  /invention-comparisons:
+    get:
+      operationId: listInventionComparisons
+      tags: [duplicate-intelligence]
+      responses:
+        "200":
+          description: Comparisons
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/InventionComparison" } }
+
+  /invention-comparisons/compare:
+    post:
+      operationId: compareInventions
+      tags: [duplicate-intelligence]
+      summary: Compare two inventions beyond title similarity (mechanism/architecture/workflow/etc.) and classify the result
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CompareInventionsInput" }
+      responses:
+        "201":
+          description: Comparison recorded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventionComparison" }
+
+  /research-gaps:
+    get:
+      operationId: listResearchGaps
+      tags: [research-gaps]
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Gaps
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ResearchGap" } }
+    post:
+      operationId: createResearchGap
+      tags: [research-gaps]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResearchGapInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResearchGap" }
+
+  /research-gaps/scan:
+    post:
+      operationId: scanForResearchGaps
+      tags: [research-gaps]
+      summary: Scan the corpus (inventions/evidence/contributions) for missing evidence, validation, chronology, etc.
+      responses:
+        "200":
+          description: Scan result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GapScanResult" }
+
+  /research-gaps/{id}:
+    patch:
+      operationId: updateResearchGap
+      tags: [research-gaps]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResearchGapUpdateInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResearchGap" }
+
+  /research-decisions:
+    get:
+      operationId: listResearchDecisions
+      tags: [research-memory]
+      parameters:
+        - name: entityType
+          in: query
+          schema: { type: string }
+        - name: entityId
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Decisions (chronological)
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ResearchDecision" } }
+
+  /citations:
+    get:
+      operationId: listCitations
+      tags: [citations]
+      parameters:
+        - name: sourceId
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Citations
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Citation" } }
+    post:
+      operationId: createCitation
+      tags: [citations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CitationInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Citation" }
+
+  /publication-candidates:
+    get:
+      operationId: listPublicationCandidates
+      tags: [publications]
+      responses:
+        "200":
+          description: Publication candidates
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PublicationCandidate" } }
+    post:
+      operationId: createPublicationCandidate
+      tags: [publications]
+      summary: Generate a grounded publication candidate from an approved research contribution
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PublicationCandidateInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicationCandidate" }
+
+  /publication-candidates/{id}:
+    patch:
+      operationId: updatePublicationCandidate
+      tags: [publications]
+      summary: Founder approval or edits
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PublicationCandidateUpdateInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicationCandidate" }
+
+  /dissertation-plans:
+    get:
+      operationId: listDissertationPlans
+      tags: [academic-plans]
+      responses:
+        "200":
+          description: Dissertation plans
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/DissertationPlan" } }
+    post:
+      operationId: createDissertationPlan
+      tags: [academic-plans]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DissertationPlanInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DissertationPlan" }
+
+  /dissertation-plans/{id}:
+    patch:
+      operationId: updateDissertationPlan
+      tags: [academic-plans]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DissertationPlanInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DissertationPlan" }
+
+  /book-plans:
+    get:
+      operationId: listBookPlans
+      tags: [academic-plans]
+      responses:
+        "200":
+          description: Book plans
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/BookPlan" } }
+    post:
+      operationId: createBookPlan
+      tags: [academic-plans]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BookPlanInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BookPlan" }
+
+  /book-plans/{id}:
+    patch:
+      operationId: updateBookPlan
+      tags: [academic-plans]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BookPlanInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BookPlan" }
+
+  /users:
+    get:
+      operationId: listUsers
+      tags: [roles]
+      summary: List users and roles (founder/admin only server-side)
+      responses:
+        "200":
+          description: Users
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/User" } }
+
+  /users/{id}/role:
+    patch:
+      operationId: updateUserRole
+      tags: [roles]
+      summary: Change a user's role (founder-only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateUserRoleInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+
+  /drive-permissions:
+    get:
+      operationId: getDrivePermissions
+      tags: [drive-permissions]
+      summary: Current scope, a dry-run sync preview, and readiness for a future broader-scope connection
+      responses:
+        "200":
+          description: Drive permission readiness snapshot
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DrivePermissionsSnapshot" }
+    put:
+      operationId: updateDrivePermissionPreferences
+      tags: [drive-permissions]
+      summary: Save sync exclusions / consent preferences (does not activate any new OAuth scope)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DrivePermissionPreferencesInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DrivePermissionsSnapshot" }
+
+  /exports/docx:
+    post:
+      operationId: generateDocxExport
+      tags: [exports]
+      summary: Generate a real DOCX report (invention disclosure, forensic report, contribution report, evidence report, timeline report, conflict report, publication plan, dissertation plan)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DocxExportInput" }
+      responses:
+        "201":
+          description: Export queued/completed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Export" }
 
   /storage/uploads/request-url:
     post:
@@ -798,7 +1429,7 @@ components:
 
     EntityLink:
       type: object
-      required: [id, sourceType, sourceId, targetType, targetId, relation, createdAt]
+      required: [id, sourceType, sourceId, targetType, targetId, relation, reviewStatus, version, active, createdAt, updatedAt]
       properties:
         id: { type: string }
         sourceType: { type: string }
@@ -806,26 +1437,47 @@ components:
         targetType: { type: string }
         targetId: { type: string }
         relation: { type: string }
+        description: { type: ["string", "null"] }
+        evidenceStrength: { type: ["string", "null"] }
+        confidence: { type: ["string", "null"] }
+        supportingEvidenceIds: { type: ["array", "null"], items: { type: string } }
+        citationIds: { type: ["array", "null"], items: { type: string } }
         notes: { type: ["string", "null"] }
         createdBy: { type: ["string", "null"] }
+        reviewedBy: { type: ["string", "null"] }
+        reviewStatus: { type: string, enum: [unreviewed, reviewed, rejected] }
+        version: { type: integer }
+        active: { type: boolean }
         createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
 
     EntityLinkInput:
       type: object
       required: [sourceType, sourceId, targetType, targetId, relation]
       properties:
-        sourceType:
-          type: string
-          enum: [project, repository, file, class, function, mechanism, invention, candidate, research_contribution, book, patent_family, publication, dissertation_chapter, commercial_product, source]
+        sourceType: { type: string, minLength: 1 }
         sourceId: { type: string, minLength: 1 }
-        targetType:
-          type: string
-          enum: [project, repository, file, class, function, mechanism, invention, candidate, research_contribution, book, patent_family, publication, dissertation_chapter, commercial_product, source]
+        targetType: { type: string, minLength: 1 }
         targetId: { type: string, minLength: 1 }
-        relation:
-          type: string
-          enum: [contains, implements, derived_from, evidences, cites, part_of, supersedes, duplicates, related_to]
+        relation: { type: string, minLength: 1 }
+        description: { type: string }
+        evidenceStrength: { type: string }
+        confidence: { type: string, enum: [low, medium, high] }
+        supportingEvidenceIds: { type: array, items: { type: string } }
+        citationIds: { type: array, items: { type: string } }
         notes: { type: string }
+
+    EntityLinkUpdateInput:
+      type: object
+      properties:
+        description: { type: string }
+        evidenceStrength: { type: string }
+        confidence: { type: string, enum: [low, medium, high] }
+        supportingEvidenceIds: { type: array, items: { type: string } }
+        citationIds: { type: array, items: { type: string } }
+        notes: { type: string }
+        reviewStatus: { type: string, enum: [unreviewed, reviewed, rejected] }
+        active: { type: boolean }
 
     DriveFile:
       type: object
@@ -845,3 +1497,445 @@ components:
       required: [fileId]
       properties:
         fileId: { type: string, minLength: 1 }
+
+    TimelineEvent:
+      type: object
+      required: [id, eventType, date, dateCertainty, createdAt]
+      properties:
+        id: { type: string }
+        eventType: { type: string }
+        date: { type: string, format: date-time }
+        dateCertainty: { type: string, enum: [EXACT, DOCUMENTED, INFERRED, APPROXIMATE, UNKNOWN] }
+        relatedEntityType: { type: ["string", "null"] }
+        relatedEntityId: { type: ["string", "null"] }
+        evidenceIds: { type: ["array", "null"], items: { type: string } }
+        sourceCitationId: { type: ["string", "null"] }
+        confidence: { type: ["string", "null"] }
+        notes: { type: ["string", "null"] }
+        auditEventId: { type: ["string", "null"] }
+        metadata: {}
+        createdBy: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+
+    TimelineEventInput:
+      type: object
+      required: [eventType, date, dateCertainty]
+      properties:
+        eventType: { type: string }
+        date: { type: string, format: date-time }
+        dateCertainty: { type: string, enum: [EXACT, DOCUMENTED, INFERRED, APPROXIMATE, UNKNOWN] }
+        relatedEntityType: { type: string }
+        relatedEntityId: { type: string }
+        evidenceIds: { type: array, items: { type: string } }
+        sourceCitationId: { type: string }
+        confidence: { type: string }
+        notes: { type: string }
+
+    ResearchDomain:
+      type: object
+      required: [id, name, createdAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: ["string", "null"] }
+        createdBy: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+
+    ResearchDomainInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1 }
+        description: { type: string }
+
+    ResearchContribution:
+      type: object
+      required: [id, title, reviewStatus, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        domainId: { type: ["string", "null"] }
+        themeId: { type: ["string", "null"] }
+        problemId: { type: ["string", "null"] }
+        questionId: { type: ["string", "null"] }
+        mechanismSummary: { type: ["string", "null"] }
+        noveltyStatement: { type: ["string", "null"] }
+        differentiationFromConventional: { type: ["string", "null"] }
+        limitations: { type: ["string", "null"] }
+        evidenceIds: { type: ["array", "null"], items: { type: string } }
+        maturityScore: { type: ["integer", "null"] }
+        publicationReadiness: { type: ["string", "null"] }
+        recommendedNextActions: {}
+        autoSuggested: { type: string, enum: [yes, no] }
+        suggestionRationale: { type: ["string", "null"] }
+        confidence: { type: ["string", "null"] }
+        reviewStatus: { type: string, enum: [pending_review, canonical, rejected] }
+        reviewedBy: { type: ["string", "null"] }
+        reviewedAt: { type: ["string", "null"], format: date-time }
+        createdBy: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    ResearchContributionDetail:
+      allOf:
+        - $ref: "#/components/schemas/ResearchContribution"
+        - type: object
+          required: [linkedInventionIds]
+          properties:
+            linkedInventionIds:
+              type: array
+              items: { type: string }
+
+    ResearchContributionInput:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1 }
+        domainId: { type: string }
+        themeId: { type: string }
+        problemId: { type: string }
+        questionId: { type: string }
+        mechanismSummary: { type: string }
+        noveltyStatement: { type: string }
+        differentiationFromConventional: { type: string }
+        limitations: { type: string }
+        evidenceIds: { type: array, items: { type: string } }
+        inventionIds: { type: array, items: { type: string } }
+        autoSuggested: { type: string, enum: [yes, no] }
+        suggestionRationale: { type: string }
+        confidence: { type: string, enum: [low, medium, high] }
+
+    ResearchContributionReviewInput:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [approve, reject, edit] }
+        title: { type: string }
+        mechanismSummary: { type: string }
+        noveltyStatement: { type: string }
+        maturityScore: { type: integer }
+        publicationReadiness: { type: string }
+        notes: { type: string }
+
+    EvidenceAssessment:
+      type: object
+      required: [id, entityType, entityId, status, dimensionScores, overallScore, explanation, createdAt]
+      properties:
+        id: { type: string }
+        entityType: { type: string }
+        entityId: { type: string }
+        status: { type: string, enum: [VERIFIED, STRONG, MODERATE, PARTIAL, WEAK, CONFLICTING, MISSING, UNVERIFIED] }
+        dimensionScores: {}
+        overallScore: { type: integer }
+        confidence: { type: string }
+        supportingEvidenceIds: { type: ["array", "null"], items: { type: string } }
+        opposingEvidenceIds: { type: ["array", "null"], items: { type: string } }
+        missingEvidenceNotes: { type: ["string", "null"] }
+        explanation: { type: string }
+        reviewStatus: { type: string }
+        reviewedBy: { type: ["string", "null"] }
+        createdBy: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+
+    EvidenceAssessmentInput:
+      type: object
+      required: [entityType, entityId]
+      properties:
+        entityType: { type: string, minLength: 1 }
+        entityId: { type: string, minLength: 1 }
+
+    SourceConflict:
+      type: object
+      required: [id, conflictType, sourceAId, sourceAExcerpt, sourceBId, sourceBExcerpt, description, severity, status, createdAt]
+      properties:
+        id: { type: string }
+        conflictType: { type: string }
+        relatedEntityType: { type: ["string", "null"] }
+        relatedEntityId: { type: ["string", "null"] }
+        sourceAId: { type: string }
+        sourceAExcerpt: { type: string }
+        sourceBId: { type: string }
+        sourceBExcerpt: { type: string }
+        description: { type: string }
+        severity: { type: string, enum: [low, medium, high, critical] }
+        status: { type: string, enum: [OPEN, UNDER_REVIEW, RESOLVED, ACCEPTED_VARIATION, SOURCE_ERROR, CANONICAL_OVERRIDE] }
+        recommendedResolution: { type: ["string", "null"] }
+        resolvedBy: { type: ["string", "null"] }
+        resolvedAt: { type: ["string", "null"], format: date-time }
+        resolutionNotes: { type: ["string", "null"] }
+        createdBy: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+
+    SourceConflictInput:
+      type: object
+      required: [conflictType, sourceAId, sourceAExcerpt, sourceBId, sourceBExcerpt, description]
+      properties:
+        conflictType: { type: string }
+        relatedEntityType: { type: string }
+        relatedEntityId: { type: string }
+        sourceAId: { type: string }
+        sourceAExcerpt: { type: string }
+        sourceBId: { type: string }
+        sourceBExcerpt: { type: string }
+        description: { type: string }
+        severity: { type: string, enum: [low, medium, high, critical] }
+        recommendedResolution: { type: string }
+
+    SourceConflictResolveInput:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [UNDER_REVIEW, RESOLVED, ACCEPTED_VARIATION, SOURCE_ERROR, CANONICAL_OVERRIDE] }
+        resolutionNotes: { type: string }
+
+    ConflictScanResult:
+      type: object
+      required: [createdCount, conflicts]
+      properties:
+        createdCount: { type: integer }
+        conflicts:
+          type: array
+          items: { $ref: "#/components/schemas/SourceConflict" }
+
+    InventionComparison:
+      type: object
+      required: [id, inventionAId, inventionBId, classification, similarities, differences, recommendedAction, createdAt]
+      properties:
+        id: { type: string }
+        inventionAId: { type: string }
+        inventionBId: { type: string }
+        classification: { type: string, enum: [EXACT_DUPLICATE, NEAR_DUPLICATE, VARIATION, IMPROVEMENT, SUBCOMPONENT, PARENT_CHILD, DISTINCT, INSUFFICIENT_EVIDENCE] }
+        similarities: { type: array, items: { type: string } }
+        differences: { type: array, items: { type: string } }
+        evidenceIds: { type: ["array", "null"], items: { type: string } }
+        confidence: { type: string }
+        recommendedAction: { type: string }
+        createdBy: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+
+    CompareInventionsInput:
+      type: object
+      required: [inventionAId, inventionBId]
+      properties:
+        inventionAId: { type: string }
+        inventionBId: { type: string }
+
+    ResearchGap:
+      type: object
+      required: [id, gapCategory, gapType, severity, explanation, status, createdAt]
+      properties:
+        id: { type: string }
+        gapCategory: { type: string, enum: [INTERNAL_CORPUS_GAP, EXTERNAL_LITERATURE_GAP, IMPLEMENTATION_GAP, EVIDENCE_GAP, VALIDATION_GAP] }
+        gapType: { type: string }
+        relatedEntityType: { type: ["string", "null"] }
+        relatedEntityId: { type: ["string", "null"] }
+        severity: { type: string, enum: [low, medium, high] }
+        explanation: { type: string }
+        evidenceIds: { type: ["array", "null"], items: { type: string } }
+        recommendedAction: { type: ["string", "null"] }
+        assignee: { type: ["string", "null"] }
+        status: { type: string, enum: [open, in_progress, resolved, wont_fix] }
+        dueDate: { type: ["string", "null"], format: date-time }
+        founderReviewState: { type: string, enum: [pending, reviewed] }
+        createdBy: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+
+    ResearchGapInput:
+      type: object
+      required: [gapCategory, gapType, severity, explanation]
+      properties:
+        gapCategory: { type: string, enum: [INTERNAL_CORPUS_GAP, EXTERNAL_LITERATURE_GAP, IMPLEMENTATION_GAP, EVIDENCE_GAP, VALIDATION_GAP] }
+        gapType: { type: string }
+        relatedEntityType: { type: string }
+        relatedEntityId: { type: string }
+        severity: { type: string, enum: [low, medium, high] }
+        explanation: { type: string, minLength: 1 }
+        recommendedAction: { type: string }
+        assignee: { type: string }
+        dueDate: { type: string, format: date-time }
+
+    ResearchGapUpdateInput:
+      type: object
+      properties:
+        status: { type: string, enum: [open, in_progress, resolved, wont_fix] }
+        founderReviewState: { type: string, enum: [pending, reviewed] }
+        assignee: { type: string }
+        recommendedAction: { type: string }
+
+    GapScanResult:
+      type: object
+      required: [createdCount, gaps]
+      properties:
+        createdCount: { type: integer }
+        gaps:
+          type: array
+          items: { $ref: "#/components/schemas/ResearchGap" }
+
+    ResearchDecision:
+      type: object
+      required: [id, entityType, entityId, rationale, finalDecisionMaker, createdAt]
+      properties:
+        id: { type: string }
+        entityType: { type: string }
+        entityId: { type: string }
+        previousState: {}
+        newState: {}
+        rationale: { type: string }
+        evidenceIds: { type: ["array", "null"], items: { type: string } }
+        founderInstruction: { type: ["string", "null"] }
+        aiRecommendation: { type: ["string", "null"] }
+        finalDecisionMaker: { type: string }
+        downstreamEffects: {}
+        relatedRegeneratedArtifacts: { type: ["array", "null"], items: { type: string } }
+        reversible: { type: string, enum: [yes, no, unknown] }
+        auditEventId: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+
+    Citation:
+      type: object
+      required: [id, label, locatorType, locator, validationStatus, createdAt]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        locatorType: { type: string, enum: [pdf_page, docx_paragraph, markdown_heading, csv_row, spreadsheet_cell, json_path, code_file, api_route, db_schema, screenshot, image, test, deployment, audit_report, book_chapter, web_source] }
+        locator: {}
+        sourceId: { type: ["string", "null"] }
+        sourceVersion: { type: ["string", "null"] }
+        sourceSha256: { type: ["string", "null"] }
+        excerpt: { type: ["string", "null"] }
+        linkUrl: { type: ["string", "null"] }
+        extractionDate: { type: ["string", "null"], format: date-time }
+        validationStatus: { type: string, enum: [unverified, verified, broken] }
+        createdBy: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+
+    CitationInput:
+      type: object
+      required: [label, locatorType, locator]
+      properties:
+        label: { type: string, minLength: 1 }
+        locatorType: { type: string, enum: [pdf_page, docx_paragraph, markdown_heading, csv_row, spreadsheet_cell, json_path, code_file, api_route, db_schema, screenshot, image, test, deployment, audit_report, book_chapter, web_source] }
+        locator: {}
+        sourceId: { type: string }
+        sourceVersion: { type: string }
+        excerpt: { type: string }
+        linkUrl: { type: string }
+
+    PublicationCandidate:
+      type: object
+      required: [id, workingTitle, contributionId, publicationType, approvalStatus, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        workingTitle: { type: string }
+        contributionId: { type: string }
+        abstractDraft: { type: ["string", "null"] }
+        researchQuestionId: { type: ["string", "null"] }
+        supportingInventionIds: { type: ["array", "null"], items: { type: string } }
+        evidenceIds: { type: ["array", "null"], items: { type: string } }
+        methodologyRequirements: { type: ["string", "null"] }
+        validationRequirements: { type: ["string", "null"] }
+        publicationType: { type: string, enum: [journal_article, conference_paper, technical_report, white_paper, book_chapter, monograph, case_study, workshop_paper, dissertation_chapter] }
+        missingWork: { type: ["string", "null"] }
+        readinessScore: { type: ["integer", "null"] }
+        conflictWarnings: {}
+        aiAssistanceDisclosure: { type: ["string", "null"] }
+        approvalStatus: { type: string, enum: [draft, founder_approved, rejected] }
+        createdBy: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    PublicationCandidateInput:
+      type: object
+      required: [workingTitle, contributionId, publicationType]
+      properties:
+        workingTitle: { type: string, minLength: 1 }
+        contributionId: { type: string }
+        publicationType: { type: string, enum: [journal_article, conference_paper, technical_report, white_paper, book_chapter, monograph, case_study, workshop_paper, dissertation_chapter] }
+
+    PublicationCandidateUpdateInput:
+      type: object
+      properties:
+        approvalStatus: { type: string, enum: [draft, founder_approved, rejected] }
+        abstractDraft: { type: string }
+        missingWork: { type: string }
+
+    DissertationPlan:
+      type: object
+      required: [id, title, chapters, overallReadiness, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        chapters: {}
+        overallReadiness: { type: string, enum: [not_ready, drafting, ready] }
+        createdBy: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    DissertationPlanInput:
+      type: object
+      required: [title, chapters]
+      properties:
+        title: { type: string, minLength: 1 }
+        chapters: {}
+        overallReadiness: { type: string, enum: [not_ready, drafting, ready] }
+
+    BookPlan:
+      type: object
+      required: [id, title, thesis, chapters, version, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        thesis: { type: string }
+        audience: { type: ["string", "null"] }
+        chapters: {}
+        version: { type: integer }
+        createdBy: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    BookPlanInput:
+      type: object
+      required: [title, thesis, chapters]
+      properties:
+        title: { type: string, minLength: 1 }
+        thesis: { type: string, minLength: 1 }
+        audience: { type: string }
+        chapters: {}
+
+    UpdateUserRoleInput:
+      type: object
+      required: [role]
+      properties:
+        role: { type: string, enum: [FOUNDER, ADMIN, RESEARCH_REVIEWER, PATENT_REVIEWER, ACADEMIC_REVIEWER, CONTRIBUTOR, VIEWER] }
+
+    DrivePermissionsSnapshot:
+      type: object
+      required: [currentScope, consentGiven]
+      properties:
+        currentScope: { type: array, items: { type: string } }
+        requestedScope: { type: ["array", "null"], items: { type: string } }
+        folderSelection: {}
+        syncExclusions: { type: ["array", "null"], items: { type: string } }
+        consentGiven: { type: string, enum: [yes, no] }
+        consentAt: { type: ["string", "null"], format: date-time }
+        dryRunPreview:
+          type: object
+          properties:
+            filesVisibleUnderCurrentScope: { type: integer }
+            explanation: { type: string }
+
+    DrivePermissionPreferencesInput:
+      type: object
+      properties:
+        requestedScope: { type: array, items: { type: string } }
+        syncExclusions: { type: array, items: { type: string } }
+        consentGiven: { type: string, enum: [yes, no] }
+
+    DocxExportInput:
+      type: object
+      required: [reportType]
+      properties:
+        reportType:
+          type: string
+          enum: [invention_disclosure, forensic_report, contribution_report, evidence_report, timeline_report, conflict_report, publication_plan, dissertation_plan]
+        scopeId: { type: string }

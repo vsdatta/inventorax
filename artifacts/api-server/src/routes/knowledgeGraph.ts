@@ -4,6 +4,8 @@ import { db, entityLinksTable } from "@workspace/db";
 import {
   CreateEntityLinkBody,
   DeleteEntityLinkParams,
+  UpdateEntityLinkParams,
+  UpdateEntityLinkBody,
 } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
 import { newId } from "../lib/ids";
@@ -68,6 +70,50 @@ router.post(
     });
 
     res.status(201).json(link);
+  },
+);
+
+router.patch(
+  "/entity-links/:id",
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    const params = UpdateEntityLinkParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const body = UpdateEntityLinkBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: body.error.message });
+      return;
+    }
+    const [existing] = await db
+      .select()
+      .from(entityLinksTable)
+      .where(eq(entityLinksTable.id, params.data.id));
+    if (!existing) {
+      res.status(404).json({ error: "Entity link not found" });
+      return;
+    }
+    const [updated] = await db
+      .update(entityLinksTable)
+      .set({
+        ...body.data,
+        reviewedBy: body.data.reviewStatus ? (req.userId as string) : existing.reviewedBy,
+        version: existing.version + 1,
+      })
+      .where(eq(entityLinksTable.id, existing.id))
+      .returning();
+
+    await recordAuditEvent({
+      actorUserId: req.userId,
+      action: "entity_link.updated",
+      entityType: "entity_link",
+      entityId: updated.id,
+      metadata: body.data,
+    });
+
+    res.json(updated);
   },
 );
 

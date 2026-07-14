@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useListExports, useCreateExport } from '@workspace/api-client-react';
-import type { ExportInputExportType, ExportInputScope } from '@workspace/api-client-react';
+import { useListExports, useCreateExport, useGenerateDocxExport } from '@workspace/api-client-react';
+import type { ExportInputExportType, ExportInputScope, DocxExportInputReportType } from '@workspace/api-client-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -16,12 +16,25 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { formatDate, statusTone } from '@/lib/format';
 
+const DOCX_REPORT_TYPES: { value: DocxExportInputReportType; label: string }[] = [
+  { value: 'invention_disclosure', label: 'Invention disclosure' },
+  { value: 'forensic_report', label: 'Project forensic report' },
+  { value: 'contribution_report', label: 'Research contribution report' },
+  { value: 'evidence_report', label: 'Evidence report' },
+  { value: 'timeline_report', label: 'Research timeline report' },
+  { value: 'conflict_report', label: 'Source conflict report' },
+  { value: 'publication_plan', label: 'Publication plan' },
+  { value: 'dissertation_plan', label: 'Dissertation plan' },
+];
+
 export function ExportsPage() {
   const exportsList = useListExports();
   const createExport = useCreateExport();
+  const generateDocx = useGenerateDocxExport();
   const { toast } = useToast();
   const [exportType, setExportType] = useState<ExportInputExportType>('csv');
   const [scope, setScope] = useState<ExportInputScope>('invention_registry');
+  const [docxReportType, setDocxReportType] = useState<DocxExportInputReportType>('invention_disclosure');
 
   async function generate() {
     try {
@@ -37,12 +50,27 @@ export function ExportsPage() {
     }
   }
 
+  async function generateDocxReport() {
+    try {
+      const result = await generateDocx.mutateAsync({ data: { reportType: docxReportType } });
+      if (result.status === 'failed') {
+        toast({ title: 'DOCX export failed', description: result.error ?? undefined, variant: 'destructive' });
+      } else {
+        toast({ title: 'DOCX report ready' });
+      }
+      exportsList.refetch();
+    } catch (error) {
+      toast({ title: 'DOCX export failed', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-gray-900">Exports</h1>
         <p className="mt-1 text-sm text-gray-500">
-          Generate real CSV, JSON, or Markdown exports of the registry and project audits. DOCX is not yet available.
+          Generate real CSV, JSON, Markdown, or DOCX exports of the registry, project audits, and the
+          8 research intelligence report types below.
         </p>
       </div>
 
@@ -72,6 +100,26 @@ export function ExportsPage() {
             </Select>
           </div>
           <Button onClick={generate} disabled={createExport.isPending}>Generate export</Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="pt-6 flex flex-wrap items-end gap-3">
+          <div>
+            <label className="text-sm font-medium text-gray-700">DOCX report</label>
+            <Select value={docxReportType} onValueChange={(v) => setDocxReportType(v as DocxExportInputReportType)}>
+              <SelectTrigger className="mt-1 w-72"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {DOCX_REPORT_TYPES.map((t) => (
+                  <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <Button onClick={generateDocxReport} disabled={generateDocx.isPending}>Generate DOCX</Button>
+          <p className="w-full text-xs text-gray-500">
+            Each DOCX report is generated live from current data — nothing here is a static template.
+          </p>
         </CardContent>
       </Card>
 

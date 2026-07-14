@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useListEntityLinks, useCreateEntityLink, useDeleteEntityLink } from '@workspace/api-client-react';
-import type { EntityLinkInputSourceType, EntityLinkInputRelation } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -10,13 +9,24 @@ import { useToast } from '@/hooks/use-toast';
 import { formatDate } from '@/lib/format';
 import { Trash2, Share2 } from 'lucide-react';
 
-const ENTITY_TYPES: EntityLinkInputSourceType[] = [
+const ENTITY_TYPES: string[] = [
+  'PROJECT', 'REPOSITORY', 'FILE', 'CLASS', 'FUNCTION', 'MECHANISM',
+  'INVENTION', 'CANDIDATE', 'RESEARCH_DOMAIN', 'RESEARCH_THEME', 'RESEARCH_PROBLEM',
+  'RESEARCH_QUESTION', 'RESEARCH_CONTRIBUTION', 'BOOK_PLAN', 'DISSERTATION_PLAN',
+  'PATENT_FAMILY', 'PUBLICATION_CANDIDATE', 'COMMERCIAL_PRODUCT', 'SOURCE', 'EVIDENCE_ITEM',
+  'CITATION', 'TIMELINE_EVENT',
+  // legacy Phase 2 lowercase types kept for backward compatibility with older rows
   'project', 'repository', 'file', 'class', 'function', 'mechanism',
   'invention', 'candidate', 'research_contribution', 'book',
   'patent_family', 'publication', 'dissertation_chapter', 'commercial_product', 'source',
 ];
 
-const RELATIONS: EntityLinkInputRelation[] = [
+const RELATIONS: string[] = [
+  'IMPLEMENTS', 'DERIVED_FROM', 'EVIDENCES', 'CITES', 'BUILDS_ON', 'CONTRADICTS',
+  'REFINES', 'GENERALIZES', 'PARALLELS', 'PART_OF', 'SUPERSEDES', 'DUPLICATES',
+  'CONTRIBUTES_TO', 'VALIDATES', 'INVALIDATES', 'ADDRESSES_GAP', 'PUBLISHED_IN',
+  'CHAPTER_OF', 'RELATED_TO',
+  // legacy Phase 2 lowercase relations kept for backward compatibility
   'contains', 'implements', 'derived_from', 'evidences', 'cites',
   'part_of', 'supersedes', 'duplicates', 'related_to',
 ];
@@ -27,10 +37,10 @@ export function KnowledgeGraphPage() {
   const deleteLink = useDeleteEntityLink();
   const { toast } = useToast();
 
-  const [sourceType, setSourceType] = useState<EntityLinkInputSourceType>('invention');
+  const [sourceType, setSourceType] = useState<string>('INVENTION');
   const [sourceId, setSourceId] = useState('');
-  const [relation, setRelation] = useState<EntityLinkInputRelation>('related_to');
-  const [targetType, setTargetType] = useState<EntityLinkInputSourceType>('source');
+  const [relation, setRelation] = useState<string>('RELATED_TO');
+  const [targetType, setTargetType] = useState<string>('SOURCE');
   const [targetId, setTargetId] = useState('');
 
   async function addLink() {
@@ -76,7 +86,7 @@ export function KnowledgeGraphPage() {
         <CardContent className="flex flex-wrap items-end gap-2">
           <div className="space-y-1">
             <label className="text-xs text-gray-500">Source type</label>
-            <Select value={sourceType} onValueChange={(v) => setSourceType(v as EntityLinkInputSourceType)}>
+            <Select value={sourceType} onValueChange={(v) => setSourceType(v)}>
               <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
               <SelectContent>{ENTITY_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
             </Select>
@@ -87,14 +97,14 @@ export function KnowledgeGraphPage() {
           </div>
           <div className="space-y-1">
             <label className="text-xs text-gray-500">Relation</label>
-            <Select value={relation} onValueChange={(v) => setRelation(v as EntityLinkInputRelation)}>
+            <Select value={relation} onValueChange={(v) => setRelation(v)}>
               <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
               <SelectContent>{RELATIONS.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div className="space-y-1">
             <label className="text-xs text-gray-500">Target type</label>
-            <Select value={targetType} onValueChange={(v) => setTargetType(v as EntityLinkInputSourceType)}>
+            <Select value={targetType} onValueChange={(v) => setTargetType(v)}>
               <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
               <SelectContent>{ENTITY_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
             </Select>

@@ -1,0 +1,901 @@
+INVENTORAX OS — PHASE 3 MASTER BUILD PROMPT
+RESEARCH INTELLIGENCE ENGINE
+
+Proceed automatically with the best recommended engineering decisions.
+
+Do not ask routine clarification questions.
+
+Only stop if an action:
+- requires a new external credential,
+- changes permissions materially,
+- incurs cost,
+- publishes private data,
+- deletes or irreversibly changes user data,
+- or cannot be completed safely without founder input.
+
+MANDATORY EXECUTION METHOD
+
+Run the complete cycle in one continuous session:
+
+AUDIT
+→ PLAN
+→ BUILD
+→ VERIFY
+→ FIX
+→ RETEST
+→ REPORT
+
+Before modifying anything:
+
+1. Audit the entire current InventoraX workspace.
+2. Read every existing relevant file.
+3. Verify the current database schema, API routes, frontend pages, authentication, source ingestion, invention registry, review workflow, exports, Google Drive integration, entity_links graph, patent labels, and audit logging.
+4. Preserve all working features.
+5. Do not rebuild completed capabilities unnecessarily.
+6. Identify incomplete, mocked, duplicated, insecure, broken, or disconnected components.
+7. Create an internal completion matrix.
+8. Then build all requirements below.
+9. Verify every requirement against real implementation.
+10. Fix and retest until complete.
+
+PROJECT IDENTITY
+
+Official name:
+InventoraX OS
+
+Positioning:
+The Evidence-Based Research, Invention, Patent, Academic Publishing, Project Intelligence, Knowledge Graph, and Commercialization Operating System.
+
+Parent company:
+VND TECH LLC
+
+PRIMARY PHASE 3 OBJECTIVE
+
+Transform the existing entity graph and invention registry into a true Research Intelligence Engine capable of:
+
+- connecting all research objects through typed relationships,
+- preserving evidence and chronology,
+- identifying research contributions,
+- detecting evidence gaps and conflicts,
+- comparing inventions by mechanism rather than title alone,
+- generating grounded research plans,
+- and preparing the architecture for books, papers, dissertations, patent-support outputs, and doctoral volumes.
+
+NON-NEGOTIABLE EVIDENCE RULE
+
+Every substantive AI conclusion must cite imported evidence.
+
+When evidence is missing or insufficient, state:
+
+“Insufficient evidence.”
+
+Never fabricate:
+- inventions,
+- implementation status,
+- citations,
+- source locations,
+- patent conclusions,
+- research validation,
+- dates,
+- or authorship.
+
+Do not declare any invention legally patentable.
+
+Use labels such as:
+- potential invention candidate,
+- potentially novel technical mechanism,
+- requires prior-art review,
+- requires patent-counsel review,
+- requires founder review.
+
+PHASE 3 REQUIRED ENGINES
+
+==================================================
+1. TYPED RESEARCH KNOWLEDGE GRAPH
+==================================================
+
+Upgrade the existing generic entity_links system into a typed, queryable research knowledge graph.
+
+Each relationship must include:
+
+- immutable relationship ID
+- source entity type
+- source entity ID
+- relationship type
+- target entity type
+- target entity ID
+- relationship description
+- evidence strength
+- confidence
+- supporting evidence IDs
+- source citations
+- created by
+- created date
+- reviewed by
+- review status
+- version
+- active/inactive state
+- audit history
+
+Support at minimum these relationship types:
+
+- IMPLEMENTS
+- USES
+- DEPENDS_ON
+- DERIVED_FROM
+- IMPROVES
+- VARIATION_OF
+- DUPLICATE_OF
+- PARENT_OF
+- CHILD_OF
+- RELATED_TO
+- DESCRIBED_IN
+- SUPPORTED_BY
+- VALIDATED_BY
+- TESTED_BY
+- CONTRADICTED_BY
+- IMPLEMENTED_IN
+- DOCUMENTED_IN
+- CITED_IN
+- PATENT_LINKED_TO
+- COMMERCIALIZED_BY
+- CONTRIBUTES_TO
+- PART_OF
+- PRECEDES
+- SUCCEEDS
+- INSPIRED_BY
+- GENERATED_FROM
+- REQUIRES_EVIDENCE
+- REQUIRES_REVIEW
+
+Provide:
+- graph API,
+- graph query endpoint,
+- relationship filtering,
+- relationship review,
+- provenance display,
+- graph visualization,
+- graph export to JSON and CSV.
+
+The graph must support these entity categories:
+
+- project
+- repository
+- source file
+- source version
+- source chunk
+- code file
+- code symbol
+- mechanism
+- invention
+- invention candidate
+- invention family
+- patent record
+- evidence item
+- research domain
+- research theme
+- research contribution
+- research question
+- methodology
+- experiment
+- validation result
+- book
+- chapter
+- publication
+- dissertation chapter
+- doctoral volume
+- product
+- organization
+- person
+- deployment
+- test
+- decision
+- timeline event
+
+Do not rely on a separate database table for every graph node unless a first-class entity already requires one.
+
+==================================================
+2. RESEARCH TIMELINE ENGINE
+==================================================
+
+Create a chronological research timeline.
+
+Automatically generate timeline events from:
+
+- source creation
+- source modification
+- source import
+- invention conception
+- invention documentation
+- first implementation
+- test verification
+- deployment
+- patent filing
+- book chapter creation
+- publication draft
+- founder review decision
+- merge
+- duplicate classification
+- invention status change
+- project audit
+- export
+- evidence conflict
+- research contribution creation
+
+Each event must include:
+
+- date
+- date certainty
+- event type
+- related entities
+- evidence
+- source citation
+- confidence
+- notes
+- audit reference
+
+Date certainty values:
+
+- EXACT
+- DOCUMENTED
+- INFERRED
+- APPROXIMATE
+- UNKNOWN
+
+Never present inferred dates as exact.
+
+Build:
+- timeline UI,
+- project filters,
+- invention filters,
+- research-domain filters,
+- date-range filters,
+- exportable timeline report,
+- chronological evidence view.
+
+==================================================
+3. RESEARCH DNA ENGINE
+==================================================
+
+Every invention and research contribution must be represented through a structured research DNA model:
+
+Research Domain
+→ Research Theme
+→ Research Problem
+→ Research Question
+→ Contribution
+→ Mechanism
+→ Architecture
+→ Implementation
+→ Evidence
+→ Validation
+→ Limitations
+→ Patent Linkage
+→ Commercialization Path
+→ Publication Opportunity
+
+Implement database entities and APIs for:
+
+- researchDomains
+- researchThemes
+- researchProblems
+- researchQuestions
+- researchContributions
+- technicalMechanisms
+- validationRecords
+- limitationRecords
+- commercializationPaths
+- publicationOpportunities
+
+Allow one invention to support multiple contributions and one contribution to be supported by multiple inventions.
+
+Create:
+- automatic suggested classifications,
+- founder review controls,
+- manual override,
+- confidence levels,
+- evidence links,
+- explanation of why the classification was proposed.
+
+==================================================
+4. EVIDENCE CONFIDENCE AND QUALITY ENGINE
+==================================================
+
+Add evidence quality scoring.
+
+Controlled evidence statuses:
+
+- VERIFIED
+- STRONG
+- MODERATE
+- PARTIAL
+- WEAK
+- CONFLICTING
+- MISSING
+- UNVERIFIED
+
+Evidence dimensions:
+
+- source authenticity
+- source specificity
+- implementation proof
+- runtime proof
+- date certainty
+- independent corroboration
+- consistency
+- completeness
+- traceability
+
+Create a transparent score explanation.
+
+Never hide the factors behind the score.
+
+Each conclusion must display:
+
+- supporting evidence
+- opposing evidence
+- missing evidence
+- score
+- confidence
+- human review status
+
+==================================================
+5. SOURCE CONFLICT DETECTION
+==================================================
+
+Detect conflicting claims across sources.
+
+Examples:
+
+- different invention counts
+- different invention titles
+- conflicting implementation statuses
+- conflicting dates
+- duplicate invention IDs
+- patent status mismatches
+- project-name mismatches
+- book statements that differ from registry data
+
+For every conflict:
+
+- identify both sources,
+- quote the exact relevant passages,
+- explain the conflict,
+- classify severity,
+- recommend resolution,
+- require founder review for canonicalization.
+
+Conflict statuses:
+
+- OPEN
+- UNDER_REVIEW
+- RESOLVED
+- ACCEPTED_VARIATION
+- SOURCE_ERROR
+- CANONICAL_OVERRIDE
+
+Never silently choose one source.
+
+==================================================
+6. DUPLICATE AND SIMILARITY INTELLIGENCE
+==================================================
+
+Upgrade duplicate detection beyond title similarity.
+
+Compare:
+
+- problem addressed
+- mechanism
+- architecture
+- workflow
+- data flow
+- control logic
+- implementation
+- technical effect
+- evidence
+- research contribution
+- patent linkage
+
+Classify results as:
+
+- EXACT_DUPLICATE
+- NEAR_DUPLICATE
+- VARIATION
+- IMPROVEMENT
+- SUBCOMPONENT
+- PARENT_CHILD
+- DISTINCT
+- INSUFFICIENT_EVIDENCE
+
+Every comparison must produce:
+
+- similarities
+- differences
+- source citations
+- confidence
+- recommended founder action
+
+Do not merge automatically.
+
+==================================================
+7. RESEARCH CONTRIBUTION ENGINE
+==================================================
+
+Create a system that groups inventions into doctoral-level research contributions.
+
+It must answer:
+
+- What knowledge contribution does this invention make?
+- What technical problem does it solve?
+- What is the mechanism?
+- How does it differ from conventional approaches?
+- What evidence supports it?
+- What limitations remain?
+- Which other inventions support the same contribution?
+- Which publications could emerge from it?
+
+Generate contribution candidates automatically but require founder review before canonical adoption.
+
+Build:
+- contribution dashboard,
+- contribution-to-invention mapping,
+- contribution maturity score,
+- evidence coverage,
+- publication readiness,
+- validation gaps,
+- recommended next research actions.
+
+==================================================
+8. RESEARCH GAP ENGINE
+==================================================
+
+Identify gaps within the imported corpus.
+
+Types of gaps:
+
+- missing evidence
+- missing implementation
+- missing validation
+- missing chronology
+- missing research question
+- missing methodology
+- missing comparison
+- missing limitation analysis
+- missing publication
+- missing patent mapping
+- inconsistent naming
+- incomplete invention record
+- unresolved duplicate
+- unsupported claim
+
+Each gap must include:
+
+- related entity
+- gap type
+- severity
+- explanation
+- evidence
+- recommended corrective action
+- assignee
+- status
+- due date optional
+- founder review state
+
+Do not claim external literature gaps unless external literature has actually been imported or searched through an approved research connector.
+
+Clearly distinguish:
+
+- INTERNAL CORPUS GAP
+- EXTERNAL LITERATURE GAP
+- IMPLEMENTATION GAP
+- EVIDENCE GAP
+- VALIDATION GAP
+
+==================================================
+9. AI RESEARCH MEMORY
+==================================================
+
+Create a durable research decision-memory system.
+
+Every important decision must store:
+
+- decision ID
+- entity affected
+- previous state
+- new state
+- rationale
+- evidence used
+- founder instruction
+- AI recommendation
+- final decision maker
+- timestamp
+- downstream effects
+- related regenerated artifacts
+- reversibility
+- audit event
+
+Examples:
+
+- invention renamed
+- records merged
+- patent label changed
+- contribution classification changed
+- source declared canonical
+- evidence downgraded
+- timeline date corrected
+- publication scope changed
+
+Build a Research Memory page with:
+
+- chronological decisions
+- filters
+- entity history
+- rationale search
+- rollback where safe
+- immutable audit trail
+
+==================================================
+10. CITATION ENGINE
+==================================================
+
+Create a canonical citation system for all imported materials.
+
+Citations must support:
+
+- PDF page
+- DOCX paragraph
+- Markdown heading and line
+- CSV row
+- spreadsheet sheet and row
+- JSON path
+- source code file and line range
+- API route
+- database schema
+- screenshot
+- image
+- test
+- deployment
+- audit report
+- book chapter
+- web source when explicitly imported
+
+Each citation must have:
+
+- citation ID
+- human-readable label
+- machine-resolvable locator
+- source version
+- hash
+- quote or excerpt
+- link to original source
+- extraction date
+- validation status
+
+Generated documents must use citation IDs rather than free-text references.
+
+==================================================
+11. PUBLICATION PLANNER
+==================================================
+
+Build a grounded publication-planning system.
+
+Create publication candidates from approved research contributions.
+
+Each publication candidate must include:
+
+- working title
+- abstract draft
+- research question
+- contribution
+- supporting inventions
+- evidence
+- methodology requirements
+- validation requirements
+- target publication type
+- missing work
+- readiness score
+- conflict-of-claim warnings
+- AI assistance disclosure
+- founder approval status
+
+Publication types:
+
+- journal article
+- conference paper
+- technical report
+- white paper
+- book chapter
+- monograph
+- case study
+- workshop paper
+- dissertation chapter
+
+Do not fabricate peer review or publication acceptance.
+
+==================================================
+12. DISSERTATION AND BOOK PLANNERS
+==================================================
+
+Build planning only in this phase, not full uncontrolled generation.
+
+The system must create:
+
+- proposed dissertation structure
+- chapter map
+- chapter-to-contribution mapping
+- chapter-to-invention mapping
+- chapter evidence coverage
+- missing methodology
+- missing validation
+- required literature work
+- readiness status
+
+Also create a book planner:
+
+- book title
+- thesis
+- audience
+- chapter structure
+- source coverage
+- evidence gaps
+- duplicate chapter detection
+- source citations
+- versioning
+
+==================================================
+13. GOOGLE DRIVE PERMISSION UPGRADE READINESS
+==================================================
+
+Do not request broader permissions automatically.
+
+Build:
+
+- permissions explanation page
+- current scope display
+- requested scope display
+- risk explanation
+- folder-selection model
+- consent checkpoint
+- revoke access control
+- sync exclusions
+- dry-run sync preview
+- file-count estimate
+- storage estimate
+- privacy warning
+
+The current limited Drive import must continue working.
+
+Prepare the application for broader recursive folder synchronization, but do not activate new permissions without explicit founder approval.
+
+==================================================
+14. FOUNDER AND REVIEWER ROLES
+==================================================
+
+Add explicit roles:
+
+- FOUNDER
+- ADMIN
+- RESEARCH_REVIEWER
+- PATENT_REVIEWER
+- ACADEMIC_REVIEWER
+- CONTRIBUTOR
+- VIEWER
+
+FOUNDER must retain final authority for:
+
+- invention approval
+- invention merge
+- canonical source selection
+- evidence override
+- conflict resolution
+- locked record changes
+- patent label changes
+- publication approval
+- dissertation approval
+- corpus count declaration
+
+Implement least privilege and test authorization.
+
+==================================================
+15. DOCX EXPORT
+==================================================
+
+Implement real DOCX generation.
+
+At minimum support:
+
+- invention disclosure
+- project forensic report
+- research contribution report
+- evidence report
+- timeline report
+- conflict report
+- publication plan
+- dissertation plan
+
+Requirements:
+
+- professional formatting
+- table of contents where applicable
+- page numbers
+- title page
+- version
+- generated date
+- author
+- AI-assistance disclosure
+- source scope
+- citations
+- limitations
+- evidence status
+
+Also preserve existing CSV, JSON, and Markdown exports.
+
+==================================================
+16. AUTOMATED TESTING
+==================================================
+
+Add a real test suite.
+
+Required:
+
+- unit tests
+- API integration tests
+- database tests
+- authentication tests
+- authorization tests
+- graph tests
+- timeline tests
+- citation tests
+- conflict tests
+- duplicate comparison tests
+- DOCX export tests
+- founder review tests
+- evidence-confidence tests
+- Playwright end-to-end test
+
+Required E2E workflow:
+
+1. Sign in.
+2. Import source.
+3. Process source.
+4. Create or extract invention candidate.
+5. Link evidence.
+6. create graph relationships.
+7. classify research DNA.
+8. detect a conflict.
+9. review a contribution.
+10. create timeline events.
+11. generate a publication plan.
+12. generate a dissertation plan.
+13. export DOCX.
+14. verify audit events.
+15. verify unauthorized access is denied.
+
+==================================================
+17. USER EXPERIENCE
+==================================================
+
+Add or upgrade these pages:
+
+- Research Intelligence Dashboard
+- Knowledge Graph Explorer
+- Timeline
+- Research DNA
+- Contributions
+- Evidence Quality
+- Source Conflicts
+- Duplicate Intelligence
+- Research Gaps
+- Research Memory
+- Citation Library
+- Publication Planner
+- Dissertation Planner
+- Book Planner
+- Role Management
+- DOCX Export Center
+- Google Drive Permissions
+
+The interface must remain usable by a nontechnical founder.
+
+Every advanced concept must include a plain-English explanation.
+
+==================================================
+18. DASHBOARD METRICS
+==================================================
+
+Display:
+
+- declared invention count
+- indexed invention count
+- verified invention count
+- duplicate count
+- variation count
+- improvement count
+- invention candidates
+- research domains
+- research themes
+- approved contributions
+- unresolved conflicts
+- evidence gaps
+- missing citations
+- timeline events
+- publication candidates
+- dissertation readiness
+- patent-review-required count
+- runtime-proven count
+- source-processing failures
+- graph relationships
+- founder review queue
+
+==================================================
+19. DATA MIGRATION AND BACKWARD COMPATIBILITY
+==================================================
+
+Preserve all existing records.
+
+Do not reset the production database.
+
+Create safe migrations.
+
+Backfill existing inventions, sources, evidence, entity links, review decisions, audit events, and projects into the new structures where possible.
+
+Mark uncertain backfills as requiring review.
+
+Never fabricate missing values during migration.
+
+==================================================
+20. FINAL ACCEPTANCE CRITERIA
+==================================================
+
+Phase 3 is complete only when:
+
+- all current features still work,
+- typecheck passes,
+- migrations apply cleanly,
+- tests pass,
+- graph relationships are typed and evidence-linked,
+- timeline works,
+- research DNA works,
+- evidence scoring works,
+- conflict detection works,
+- duplicate intelligence works,
+- research contributions work,
+- research gaps work,
+- research memory works,
+- citation engine works,
+- publication planning works,
+- dissertation planning works,
+- DOCX export works,
+- role authorization works,
+- audit logs remain immutable,
+- unauthorized access is denied,
+- no core page is a mock,
+- no core action is nonfunctional,
+- no unsupported claim is silently generated.
+
+FINAL REPORT
+
+At completion, provide:
+
+1. audit findings
+2. architecture changes
+3. database schema changes
+4. API changes
+5. frontend changes
+6. migration results
+7. test results
+8. security review
+9. authorization matrix
+10. evidence-grounding review
+11. unresolved limitations
+12. Google Drive permission readiness
+13. environment variables required, names only
+14. deployment status
+15. exact next recommended phase
+16. checkpoint summary
+
+Proceed automatically now.
+
+Do not stop after planning.
+
+Build, verify, fix, retest, and report.

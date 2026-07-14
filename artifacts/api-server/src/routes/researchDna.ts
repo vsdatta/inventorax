@@ -1,0 +1,206 @@
+import { Router, type IRouter, type Request, type Response } from "express";
+import { desc, eq } from "drizzle-orm";
+import {
+  db,
+  researchDomainsTable,
+  researchContributionsTable,
+  contributionInventionLinksTable,
+} from "@workspace/db";
+import {
+  CreateResearchDomainBody,
+  CreateResearchContributionBody,
+  GetResearchContributionParams,
+  ReviewResearchContributionParams,
+  ReviewResearchContributionBody,
+} from "@workspace/api-zod";
+import { requireAuth } from "../middlewares/requireAuth";
+import { requireRole } from "../middlewares/requireRole";
+import { newId } from "../lib/ids";
+import { recordAuditEvent } from "../lib/audit";
+import { recordTimelineEvent } from "../lib/timeline";
+import { db as _db } from "@workspace/db";
+import { researchDecisionsTable } from "@workspace/db";
+
+const router: IRouter = Router();
+
+router.get(
+  "/research-domains",
+  requireAuth,
+  async (_req: Request, res: Response): Promise<void> => {
+    const rows = await db.select().from(researchDomainsTable);
+    res.json(rows);
+  },
+);
+
+router.post(
+  "/research-domains",
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    const parsed = CreateResearchDomainBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+    const [row] = await db
+      .insert(researchDomainsTable)
+      .values({ id: newId("dom"), createdBy: req.userId as string, ...parsed.data })
+      .returning();
+    res.status(201).json(row);
+  },
+);
+
+router.get(
+  "/research-contributions",
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    const { reviewStatus } = req.query;
+    let rows = await db
+      .select()
+      .from(researchContributionsTable)
+      .orderBy(desc(researchContributionsTable.createdAt));
+    if (typeof reviewStatus === "string") {
+      rows = rows.filter((r) => r.reviewStatus === reviewStatus);
+    }
+    res.json(rows);
+  },
+);
+
+router.post(
+  "/research-contributions",
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    const parsed = CreateResearchContributionBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+    const { inventionIds, ...rest } = parsed.data;
+    const [row] = await db
+      .insert(researchContributionsTable)
+      .values({ id: newId("contrib"), createdBy: req.userId as string, ...rest })
+      .returning();
+
+    for (const inventionId of inventionIds ?? []) {
+      await db.insert(contributionInventionLinksTable).values({
+        id: newId("cil"),
+        contributionId: row.id,
+        inventionId,
+        role: "supporting",
+      });
+    }
+
+    await recordAuditEvent({
+      actorUserId: req.userId,
+      action: "research_contribution.created",
+      entityType: "research_contribution",
+      entityId: row.id,
+      metadata: { autoSuggested: rest.autoSuggested ?? "no" },
+    });
+    await recordTimelineEvent({
+      eventType: "research_contribution_created",
+      relatedEntityType: "research_contribution",
+      relatedEntityId: row.id,
+      createdBy: req.userId as string,
+    });
+
+    res.status(201).json(row);
+  },
+);
+
+router.get(
+  "/research-contributions/:id",
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    const params = GetResearchContributionParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const [row] = await db
+      .select()
+      .from(researchContributionsTable)
+      .where(eq(researchContributionsTable.id, params.data.id));
+    if (!row) {
+      res.status(404).json({ error: "Contribution not found" });
+      return;
+    }
+    const links = await db
+      .select()
+      .from(contributionInventionLinksTable)
+      .where(eq(contributionInventionLinksTable.contributionId, row.id));
+    res.json({ ...row, linkedInventionIds: links.map((l) => l.inventionId) });
+  },
+);
+
+// Founder-gated review — canonical/rejected status is a founder-only
+// decision per the InventoraX founder-gated review pattern.
+router.patch(
+  "/research-contributions/:id",
+  requireAuth,
+  requireRole(["RESEARCH_REVIEWER"]),
+  async (req: Request, res: Response): Promise<void> => {
+    const params = ReviewResearchContributionParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const body = ReviewResearchContributionBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: body.error.message });
+      return;
+    }
+    const [existing] = await db
+      .select()
+      .from(researchContributionsTable)
+      .where(eq(researchContributionsTable.id, params.data.id));
+    if (!existing) {
+      res.status(404).json({ error: "Contribution not found" });
+      return;
+    }
+
+    const { action, notes, ...fieldEdits } = body.data;
+    if ((action === "approve" || action === "reject") && req.userRole !== "FOUNDER") {
+      res.status(403).json({
+        error: "Only FOUNDER may approve or reject a research contribution",
+      });
+      return;
+    }
+
+    const reviewStatus =
+      action === "approve" ? "canonical" : action === "reject" ? "rejected" : existing.reviewStatus;
+
+    const [updated] = await db
+      .update(researchContributionsTable)
+      .set({
+        ...fieldEdits,
+        reviewStatus,
+        reviewedBy: action !== "edit" ? (req.userId as string) : existing.reviewedBy,
+        reviewedAt: action !== "edit" ? new Date() : existing.reviewedAt,
+      })
+      .where(eq(researchContributionsTable.id, existing.id))
+      .returning();
+
+    await _db.insert(researchDecisionsTable).values({
+      id: newId("rd"),
+      entityType: "research_contribution",
+      entityId: existing.id,
+      previousState: existing,
+      newState: updated,
+      rationale: notes ?? `Contribution ${action} by reviewer`,
+      finalDecisionMaker: req.userId as string,
+      reversible: action === "edit" ? "yes" : "unknown",
+    });
+
+    await recordAuditEvent({
+      actorUserId: req.userId,
+      action: `research_contribution.${action}`,
+      entityType: "research_contribution",
+      entityId: existing.id,
+      metadata: { notes },
+    });
+
+    res.json(updated);
+  },
+);
+
+export default router;
