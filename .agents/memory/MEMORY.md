@@ -16,3 +16,4 @@
 - [Readiness score staleness detection](readiness-score-staleness.md) — computed live from evidence/validation/comparison timestamps, not a stored flag; invention.updatedAt alone misses evidence changes.
 - [Re-Evaluate backfills code intelligence](re-evaluate-backfills-code-intel.md) — existing Re-Evaluate endpoint already runs Phase-4 extraction for old projects; no new backend pathway needed to backfill.
 - [Bounded bulk endpoints](bounded-bulk-endpoints.md) — pattern for turning an unbounded per-row sweep into limit/offset batches + a client warning dialog, instead of a new job queue.
+- [Ingestion exclude-list vs content-skip in tests](ingestion-exclude-list-test-fixtures.md) — node_modules-style fixtures no longer count as "cheap"; use size-based content-skip override instead, watch the envInt() positive-only gotcha.

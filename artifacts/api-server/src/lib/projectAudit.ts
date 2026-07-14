@@ -26,6 +26,8 @@ import {
 import {
   ingestionConfig,
   classifyEntryPath,
+  matchDefaultExcludeCategory,
+  DEFAULT_EXCLUDE_CATEGORIES,
   EXECUTABLE_EXTENSIONS,
   TEXT_EXTENSIONS,
 } from "./ingestionConfig";
@@ -187,6 +189,7 @@ export async function runProjectAudit(projectId: string): Promise<void> {
     const securityFindings: RetainedIntelligence["securityFindings"] = [];
     let totalUncompressed = 0;
     let unchangedCount = 0;
+    const excludedCountById = new Map<string, number>();
 
     for (const entry of entries) {
       if (entry.isDirectory) continue;
@@ -205,6 +208,20 @@ export async function runProjectAudit(projectId: string): Promise<void> {
         throw new AuditRejectionError(
           `Archive exceeds the ${ingestionConfig.maxExpandedBytes} byte total-expanded-size safety limit (possible decompression bomb)`,
         );
+      }
+
+      // Default exclude-list: node_modules, vendor, build output, coverage,
+      // caches, .git, lockfiles. Dropped before inventory/analysis entirely
+      // (never counted toward fileCount) unless this run explicitly opted
+      // out via includeExcludedPaths. Bomb-protection accounting above still
+      // applies to excluded entries so the exclude-list can't be used to
+      // bypass the expanded-size safety limit.
+      if (!project.includeExcludedPaths) {
+        const excludeCategory = matchDefaultExcludeCategory(normalized);
+        if (excludeCategory) {
+          excludedCountById.set(excludeCategory.id, (excludedCountById.get(excludeCategory.id) ?? 0) + 1);
+          continue;
+        }
       }
 
       const ext = path.posix.extname(normalized).toLowerCase();
@@ -258,6 +275,12 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       });
     }
 
+    const excludedFileSummary = DEFAULT_EXCLUDE_CATEGORIES.map((c) => ({
+      id: c.id,
+      label: c.label,
+      count: excludedCountById.get(c.id) ?? 0,
+    })).filter((c) => c.count > 0);
+
     await db
       .update(projectsTable)
       .set({
@@ -265,6 +288,7 @@ export async function runProjectAudit(projectId: string): Promise<void> {
         fileCount: inventory.length,
         totalSizeBytes: totalUncompressed,
         securityFindings,
+        excludedFileSummary,
         sourceHashAtAnalysis: source.sha256,
         retentionMode: source.retentionMode,
       })

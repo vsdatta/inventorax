@@ -10,4 +10,6 @@ export interface ProjectInput {
   sourceId: string;
   /** @minLength 1 */
   name: string;
+  /** Opt this audit run out of the default ingestion exclude-list (node_modules, vendor, build output, coverage, caches, .git, lockfiles). Defaults to false. */
+  includeExcludedPaths?: boolean;
 }

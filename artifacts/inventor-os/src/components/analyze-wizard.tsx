@@ -34,6 +34,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { formatBytes, formatDate, sha256Hex, sourceTypeFromFilename, statusTone } from '@/lib/format';
@@ -62,6 +63,7 @@ interface WizardState {
   mode: AnalysisMode;
   runningProjectId: string | null; // the project created/updated by this run
   nonZipDone: boolean; // ingestion-only run finished (no project audit applies)
+  includeExcludedPaths: boolean; // opt out of the default node_modules/vendor/build/etc. exclude-list
 }
 
 const INITIAL_STATE: WizardState = {
@@ -73,6 +75,7 @@ const INITIAL_STATE: WizardState = {
   mode: 'new_audit',
   runningProjectId: null,
   nonZipDone: false,
+  includeExcludedPaths: false,
 };
 
 function intentTitle(intent: WizardIntent): string {
@@ -223,9 +226,15 @@ export function AnalyzeWizard({
         if (state.mode === 're_evaluate') {
           updated = await reevaluate.mutateAsync({ id: state.projectId });
         } else if (state.mode === 'changes_only') {
-          updated = await analyzeChanges.mutateAsync({ id: state.projectId });
+          updated = await analyzeChanges.mutateAsync({
+            id: state.projectId,
+            data: { includeExcludedPaths: state.includeExcludedPaths },
+          });
         } else {
-          updated = await reaudit.mutateAsync({ id: state.projectId });
+          updated = await reaudit.mutateAsync({
+            id: state.projectId,
+            data: { includeExcludedPaths: state.includeExcludedPaths },
+          });
         }
         setState((s) => ({ ...s, runningProjectId: updated.id }));
         goNext();
@@ -248,6 +257,7 @@ export function AnalyzeWizard({
         data: {
           sourceId,
           name: (filenameForName ?? 'Untitled project').replace(/\.zip$/i, ''),
+          includeExcludedPaths: state.includeExcludedPaths,
         },
       });
       setState((s) => ({ ...s, runningProjectId: project.id }));
@@ -442,42 +452,66 @@ export function AnalyzeWizard({
     return <p className="text-sm text-gray-400">Nothing to preview yet.</p>;
   }
 
+  function renderExcludeToggle() {
+    return (
+      <div className="flex items-start gap-2 rounded-md border border-gray-200 bg-gray-50 p-3 mt-3">
+        <Checkbox
+          id="include-excluded-paths"
+          checked={state.includeExcludedPaths}
+          onCheckedChange={(v) => setState((s) => ({ ...s, includeExcludedPaths: v === true }))}
+          className="mt-0.5"
+        />
+        <Label htmlFor="include-excluded-paths" className="font-normal">
+          <span className="font-medium text-gray-900">Include excluded paths</span> — by default, common
+          non-source noise (node_modules, vendor, build/dist output, coverage, caches, .git, lockfiles) is
+          dropped before analysis. Check this to analyze them anyway for this run.
+        </Label>
+      </div>
+    );
+  }
+
   function renderModeStep() {
     if (intent !== 'reaudit') {
       return (
-        <p className="text-sm text-gray-600">
-          This will run a full forensic audit (architecture, security, and candidate-invention analysis) as
-          version 1 of this project. Nothing in the archive is ever executed.
-        </p>
+        <div>
+          <p className="text-sm text-gray-600">
+            This will run a full forensic audit (architecture, security, and candidate-invention analysis) as
+            version 1 of this project. Nothing in the archive is ever executed.
+          </p>
+          {renderExcludeToggle()}
+        </div>
       );
     }
     const hasRetained = Boolean((selectedProject as (Project & { retainedIntelligence?: unknown }) | null)?.retainedIntelligence);
     const rawGone = Boolean(projectSource?.rawDeletedAt);
     return (
-      <RadioGroup value={state.mode} onValueChange={(v) => setState((s) => ({ ...s, mode: v as AnalysisMode }))} className="space-y-3">
-        <div className="flex items-start gap-2">
-          <RadioGroupItem value="full_rebuild" id="mode-full" disabled={rawGone} className="mt-0.5" />
-          <Label htmlFor="mode-full" className="font-normal">
-            <span className="font-medium text-gray-900">Re-Audit</span> — full re-analysis from the raw archive.
-            {rawGone && <span className="block text-xs text-amber-700 mt-0.5">Unavailable: the raw archive was deleted (ephemeral retention).</span>}
-          </Label>
-        </div>
-        <div className="flex items-start gap-2">
-          <RadioGroupItem value="re_evaluate" id="mode-reeval" disabled={!hasRetained} className="mt-0.5" />
-          <Label htmlFor="mode-reeval" className="font-normal">
-            <span className="font-medium text-gray-900">Re-Evaluate</span> — rerun analysis using previously
-            retained intelligence, without needing the raw archive.
-            {!hasRetained && <span className="block text-xs text-gray-500 mt-0.5">Unavailable: no retained intelligence from a prior run yet.</span>}
-          </Label>
-        </div>
-        <div className="flex items-start gap-2">
-          <RadioGroupItem value="changes_only" id="mode-changes" disabled={rawGone} className="mt-0.5" />
-          <Label htmlFor="mode-changes" className="font-normal">
-            <span className="font-medium text-gray-900">Analyze Changes Only</span> — skip re-running if the
-            source hasn't changed since the last analysis.
-          </Label>
-        </div>
-      </RadioGroup>
+      <div>
+        <RadioGroup value={state.mode} onValueChange={(v) => setState((s) => ({ ...s, mode: v as AnalysisMode }))} className="space-y-3">
+          <div className="flex items-start gap-2">
+            <RadioGroupItem value="full_rebuild" id="mode-full" disabled={rawGone} className="mt-0.5" />
+            <Label htmlFor="mode-full" className="font-normal">
+              <span className="font-medium text-gray-900">Re-Audit</span> — full re-analysis from the raw archive.
+              {rawGone && <span className="block text-xs text-amber-700 mt-0.5">Unavailable: the raw archive was deleted (ephemeral retention).</span>}
+            </Label>
+          </div>
+          <div className="flex items-start gap-2">
+            <RadioGroupItem value="re_evaluate" id="mode-reeval" disabled={!hasRetained} className="mt-0.5" />
+            <Label htmlFor="mode-reeval" className="font-normal">
+              <span className="font-medium text-gray-900">Re-Evaluate</span> — rerun analysis using previously
+              retained intelligence, without needing the raw archive.
+              {!hasRetained && <span className="block text-xs text-gray-500 mt-0.5">Unavailable: no retained intelligence from a prior run yet.</span>}
+            </Label>
+          </div>
+          <div className="flex items-start gap-2">
+            <RadioGroupItem value="changes_only" id="mode-changes" disabled={rawGone} className="mt-0.5" />
+            <Label htmlFor="mode-changes" className="font-normal">
+              <span className="font-medium text-gray-900">Analyze Changes Only</span> — skip re-running if the
+              source hasn't changed since the last analysis.
+            </Label>
+          </div>
+        </RadioGroup>
+        {state.mode !== 're_evaluate' && renderExcludeToggle()}
+      </div>
     );
   }
 

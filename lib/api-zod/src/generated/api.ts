@@ -239,6 +239,8 @@ export const ListProjectsResponseItem = zod.object({
   "rawDeletedAt": zod.coerce.date().nullish(),
   "rawDeletionReceipt": zod.unknown().optional(),
   "retainedIntelligence": zod.unknown().optional(),
+  "includeExcludedPaths": zod.boolean().optional(),
+  "excludedFileSummary": zod.unknown().optional(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -253,7 +255,8 @@ export const ListProjectsResponse = zod.array(ListProjectsResponseItem)
 
 export const CreateProjectBody = zod.object({
   "sourceId": zod.string(),
-  "name": zod.string().min(1)
+  "name": zod.string().min(1),
+  "includeExcludedPaths": zod.boolean().optional().describe('Opt this audit run out of the default ingestion exclude-list (node_modules, vendor, build output, coverage, caches, .git, lockfiles). Defaults to false.')
 })
 
 export const CreateProjectResponse = zod.object({
@@ -288,6 +291,8 @@ export const CreateProjectResponse = zod.object({
   "rawDeletedAt": zod.coerce.date().nullish(),
   "rawDeletionReceipt": zod.unknown().optional(),
   "retainedIntelligence": zod.unknown().optional(),
+  "includeExcludedPaths": zod.boolean().optional(),
+  "excludedFileSummary": zod.unknown().optional(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -332,6 +337,8 @@ export const GetProjectResponse = zod.object({
   "rawDeletedAt": zod.coerce.date().nullish(),
   "rawDeletionReceipt": zod.unknown().optional(),
   "retainedIntelligence": zod.unknown().optional(),
+  "includeExcludedPaths": zod.boolean().optional(),
+  "excludedFileSummary": zod.unknown().optional(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -419,6 +426,10 @@ export const ReauditProjectParams = zod.object({
   "id": zod.coerce.string()
 })
 
+export const ReauditProjectBody = zod.object({
+  "includeExcludedPaths": zod.boolean().optional().describe('Opt this audit run out of the default ingestion exclude-list (node_modules, vendor, build output, coverage, caches, .git, lockfiles). Defaults to false.')
+})
+
 export const ReauditProjectResponse = zod.object({
   "id": zod.string(),
   "sourceId": zod.string(),
@@ -451,6 +462,8 @@ export const ReauditProjectResponse = zod.object({
   "rawDeletedAt": zod.coerce.date().nullish(),
   "rawDeletionReceipt": zod.unknown().optional(),
   "retainedIntelligence": zod.unknown().optional(),
+  "includeExcludedPaths": zod.boolean().optional(),
+  "excludedFileSummary": zod.unknown().optional(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -461,6 +474,10 @@ export const ReauditProjectResponse = zod.object({
  */
 export const ReevaluateProjectParams = zod.object({
   "id": zod.coerce.string()
+})
+
+export const ReevaluateProjectBody = zod.object({
+  "includeExcludedPaths": zod.boolean().optional().describe('Opt this audit run out of the default ingestion exclude-list (node_modules, vendor, build output, coverage, caches, .git, lockfiles). Defaults to false.')
 })
 
 export const ReevaluateProjectResponse = zod.object({
@@ -495,6 +512,8 @@ export const ReevaluateProjectResponse = zod.object({
   "rawDeletedAt": zod.coerce.date().nullish(),
   "rawDeletionReceipt": zod.unknown().optional(),
   "retainedIntelligence": zod.unknown().optional(),
+  "includeExcludedPaths": zod.boolean().optional(),
+  "excludedFileSummary": zod.unknown().optional(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -505,6 +524,10 @@ export const ReevaluateProjectResponse = zod.object({
  */
 export const AnalyzeProjectChangesParams = zod.object({
   "id": zod.coerce.string()
+})
+
+export const AnalyzeProjectChangesBody = zod.object({
+  "includeExcludedPaths": zod.boolean().optional().describe('Opt this audit run out of the default ingestion exclude-list (node_modules, vendor, build output, coverage, caches, .git, lockfiles). Defaults to false.')
 })
 
 export const AnalyzeProjectChangesResponse = zod.object({
@@ -539,6 +562,8 @@ export const AnalyzeProjectChangesResponse = zod.object({
   "rawDeletedAt": zod.coerce.date().nullish(),
   "rawDeletionReceipt": zod.unknown().optional(),
   "retainedIntelligence": zod.unknown().optional(),
+  "includeExcludedPaths": zod.boolean().optional(),
+  "excludedFileSummary": zod.unknown().optional(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })

@@ -63,21 +63,35 @@ export const TEXT_EXTENSIONS = new Set([
   ".toml",
 ]);
 
-// Directories that are never worth downloading/sampling — build artifacts,
-// dependency trees, VCS internals. Entries here are still counted in the
-// inventory (from central-directory metadata alone) but their content is
-// never fetched.
-const SKIP_DIR_PATTERNS = [
-  /(^|\/)node_modules\//,
-  /(^|\/)vendor\//,
-  /(^|\/)dist\//,
-  /(^|\/)build\//,
-  /(^|\/)coverage\//,
-  /(^|\/)\.cache\//,
-  /(^|\/)\.git\//,
-  /(^|\/)\.next\//,
-  /(^|\/)__pycache__\//,
+export interface ExcludeCategory {
+  id: string;
+  /** Human-readable label shown in the excluded-file summary. */
+  label: string;
+  pattern: RegExp;
+}
+
+// Non-source noise that is excluded from the inventory entirely by default
+// — never counted toward fileCount, never analyzed. A founder can opt a
+// specific audit run out of this default via Project.includeExcludedPaths
+// (e.g. to deliberately audit a vendored dependency).
+export const DEFAULT_EXCLUDE_CATEGORIES: ExcludeCategory[] = [
+  { id: "node_modules", label: "Dependencies (node_modules)", pattern: /(^|\/)node_modules\// },
+  { id: "vendor", label: "Vendored dependencies (vendor)", pattern: /(^|\/)vendor\// },
+  { id: "build_output", label: "Build output (dist/build)", pattern: /(^|\/)(dist|build)\// },
+  { id: "coverage", label: "Coverage reports", pattern: /(^|\/)coverage\// },
+  { id: "cache", label: "Cache directories", pattern: /(^|\/)(\.cache|\.next|__pycache__)\// },
+  { id: "vcs", label: "Version-control internals (.git)", pattern: /(^|\/)\.git\// },
+  {
+    id: "lockfiles",
+    label: "Lockfiles",
+    pattern: /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Gemfile\.lock|poetry\.lock|composer\.lock)$/,
+  },
 ];
+
+/** Returns the default-exclude category a path matches, if any. */
+export function matchDefaultExcludeCategory(entryPath: string): ExcludeCategory | undefined {
+  return DEFAULT_EXCLUDE_CATEGORIES.find((c) => c.pattern.test(entryPath));
+}
 
 const HIGH_PRIORITY_NAME_PATTERNS = [
   /readme/i,
@@ -100,7 +114,6 @@ export type EntryClassification = "skip" | "high" | "normal" | "low";
 
 /** Classifies an archive entry from its path alone (no content needed). */
 export function classifyEntryPath(entryPath: string): EntryClassification {
-  if (SKIP_DIR_PATTERNS.some((p) => p.test(entryPath))) return "skip";
   const lower = entryPath.toLowerCase();
   const dotIndex = lower.lastIndexOf(".");
   const ext = dotIndex === -1 ? "" : lower.slice(dotIndex);

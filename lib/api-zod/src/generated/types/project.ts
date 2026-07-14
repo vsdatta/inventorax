@@ -51,6 +51,8 @@ export interface Project {
   rawDeletedAt?: Date | null;
   rawDeletionReceipt?: unknown;
   retainedIntelligence?: unknown;
+  includeExcludedPaths?: boolean;
+  excludedFileSummary?: unknown;
   createdAt: Date;
   updatedAt: Date;
 }

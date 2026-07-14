@@ -90,6 +90,7 @@ import type {
   ReconciliationMetrics,
   RequestUploadUrlInput,
   RequestUploadUrlResult,
+  RerunOptions,
   ResearchContribution,
   ResearchContributionDetail,
   ResearchContributionInput,
@@ -1212,14 +1213,15 @@ export const getReauditProjectUrl = (id: string,) => {
 /**
  * @summary Start a full re-audit of a project as a new immutable version, re-reading the raw archive
  */
-export const reauditProject = async (id: string, options?: RequestInit): Promise<Project> => {
+export const reauditProject = async (id: string,
+    rerunOptions?: RerunOptions, options?: RequestInit): Promise<Project> => {
 
   return customFetch<Project>(getReauditProjectUrl(id),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(rerunOptions)
   }
 );}
 
@@ -1228,8 +1230,8 @@ export const reauditProject = async (id: string, options?: RequestInit): Promise
 
 
 export const getReauditProjectMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reauditProject>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof reauditProject>>, TError,{id: string}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reauditProject>>, TError,{id: string;data?: BodyType<RerunOptions>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reauditProject>>, TError,{id: string;data?: BodyType<RerunOptions>}, TContext> => {
 
 const mutationKey = ['reauditProject'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -1241,10 +1243,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reauditProject>>, {id: string}> = (props) => {
-          const {id} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reauditProject>>, {id: string;data?: BodyType<RerunOptions>}> = (props) => {
+          const {id,data} = props ?? {};
 
-          return  reauditProject(id,requestOptions)
+          return  reauditProject(id,data,requestOptions)
         }
 
 
@@ -1255,18 +1257,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type ReauditProjectMutationResult = NonNullable<Awaited<ReturnType<typeof reauditProject>>>
-
+    export type ReauditProjectMutationBody = BodyType<RerunOptions> | undefined
     export type ReauditProjectMutationError = ErrorType<void>
 
     /**
  * @summary Start a full re-audit of a project as a new immutable version, re-reading the raw archive
  */
 export const useReauditProject = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reauditProject>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reauditProject>>, TError,{id: string;data?: BodyType<RerunOptions>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof reauditProject>>,
         TError,
-        {id: string},
+        {id: string;data?: BodyType<RerunOptions>},
         TContext
       > => {
       return useMutation(getReauditProjectMutationOptions(options));
@@ -1283,14 +1285,15 @@ export const getReevaluateProjectUrl = (id: string,) => {
 /**
  * @summary Rerun analysis on a new version using only the previously retained intelligence, without the raw archive
  */
-export const reevaluateProject = async (id: string, options?: RequestInit): Promise<Project> => {
+export const reevaluateProject = async (id: string,
+    rerunOptions?: RerunOptions, options?: RequestInit): Promise<Project> => {
 
   return customFetch<Project>(getReevaluateProjectUrl(id),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(rerunOptions)
   }
 );}
 
@@ -1299,8 +1302,8 @@ export const reevaluateProject = async (id: string, options?: RequestInit): Prom
 
 
 export const getReevaluateProjectMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reevaluateProject>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof reevaluateProject>>, TError,{id: string}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reevaluateProject>>, TError,{id: string;data?: BodyType<RerunOptions>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reevaluateProject>>, TError,{id: string;data?: BodyType<RerunOptions>}, TContext> => {
 
 const mutationKey = ['reevaluateProject'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -1312,10 +1315,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reevaluateProject>>, {id: string}> = (props) => {
-          const {id} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reevaluateProject>>, {id: string;data?: BodyType<RerunOptions>}> = (props) => {
+          const {id,data} = props ?? {};
 
-          return  reevaluateProject(id,requestOptions)
+          return  reevaluateProject(id,data,requestOptions)
         }
 
 
@@ -1326,18 +1329,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type ReevaluateProjectMutationResult = NonNullable<Awaited<ReturnType<typeof reevaluateProject>>>
-
+    export type ReevaluateProjectMutationBody = BodyType<RerunOptions> | undefined
     export type ReevaluateProjectMutationError = ErrorType<void>
 
     /**
  * @summary Rerun analysis on a new version using only the previously retained intelligence, without the raw archive
  */
 export const useReevaluateProject = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reevaluateProject>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reevaluateProject>>, TError,{id: string;data?: BodyType<RerunOptions>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof reevaluateProject>>,
         TError,
-        {id: string},
+        {id: string;data?: BodyType<RerunOptions>},
         TContext
       > => {
       return useMutation(getReevaluateProjectMutationOptions(options));
@@ -1354,14 +1357,15 @@ export const getAnalyzeProjectChangesUrl = (id: string,) => {
 /**
  * @summary Re-run analysis only if the source has changed since the last analysis; otherwise short-circuit
  */
-export const analyzeProjectChanges = async (id: string, options?: RequestInit): Promise<Project> => {
+export const analyzeProjectChanges = async (id: string,
+    rerunOptions?: RerunOptions, options?: RequestInit): Promise<Project> => {
 
   return customFetch<Project>(getAnalyzeProjectChangesUrl(id),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(rerunOptions)
   }
 );}
 
@@ -1370,8 +1374,8 @@ export const analyzeProjectChanges = async (id: string, options?: RequestInit): 
 
 
 export const getAnalyzeProjectChangesMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof analyzeProjectChanges>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof analyzeProjectChanges>>, TError,{id: string}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof analyzeProjectChanges>>, TError,{id: string;data?: BodyType<RerunOptions>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof analyzeProjectChanges>>, TError,{id: string;data?: BodyType<RerunOptions>}, TContext> => {
 
 const mutationKey = ['analyzeProjectChanges'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -1383,10 +1387,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof analyzeProjectChanges>>, {id: string}> = (props) => {
-          const {id} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof analyzeProjectChanges>>, {id: string;data?: BodyType<RerunOptions>}> = (props) => {
+          const {id,data} = props ?? {};
 
-          return  analyzeProjectChanges(id,requestOptions)
+          return  analyzeProjectChanges(id,data,requestOptions)
         }
 
 
@@ -1397,18 +1401,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type AnalyzeProjectChangesMutationResult = NonNullable<Awaited<ReturnType<typeof analyzeProjectChanges>>>
-
+    export type AnalyzeProjectChangesMutationBody = BodyType<RerunOptions> | undefined
     export type AnalyzeProjectChangesMutationError = ErrorType<void>
 
     /**
  * @summary Re-run analysis only if the source has changed since the last analysis; otherwise short-circuit
  */
 export const useAnalyzeProjectChanges = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof analyzeProjectChanges>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof analyzeProjectChanges>>, TError,{id: string;data?: BodyType<RerunOptions>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof analyzeProjectChanges>>,
         TError,
-        {id: string},
+        {id: string;data?: BodyType<RerunOptions>},
         TContext
       > => {
       return useMutation(getAnalyzeProjectChangesMutationOptions(options));

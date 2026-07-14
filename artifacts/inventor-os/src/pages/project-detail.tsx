@@ -1,4 +1,5 @@
 import { useParams, Link } from 'wouter';
+import { useState } from 'react';
 import {
   useGetProject,
   useListCandidates,
@@ -13,6 +14,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { formatBytes, formatDate, statusTone, humanizeLifecycleStatus } from '@/lib/format';
 import { ArrowLeft, RotateCcw, History, GitCompare, AlertTriangle } from 'lucide-react';
@@ -79,6 +82,7 @@ export function ProjectDetailPage() {
   const reaudit = useReauditProject();
   const reevaluate = useReevaluateProject();
   const analyzeChanges = useAnalyzeProjectChanges();
+  const [includeExcludedPaths, setIncludeExcludedPaths] = useState(false);
 
   if (project.isLoading) return <p className="text-gray-500">Loading…</p>;
   if (!project.data) return <p className="text-gray-500">Project not found.</p>;
@@ -98,11 +102,16 @@ export function ProjectDetailPage() {
   const unchangedFileCount = inventoryEntries.filter((f) => f.unchanged).length;
   const changedFileCount = inventoryEntries.length - unchangedFileCount;
   const isChangesOnly = p.analysisMode === 'changes_only';
+  const excludedFileSummary = Array.isArray((p as Project & { excludedFileSummary?: unknown }).excludedFileSummary)
+    ? ((p as Project & { excludedFileSummary?: Array<{ id: string; label: string; count: number }> }).excludedFileSummary ?? [])
+    : [];
 
   async function runAction(action: 'reaudit' | 'reevaluate' | 'changes') {
     try {
       const mutation = action === 'reaudit' ? reaudit : action === 'reevaluate' ? reevaluate : analyzeChanges;
-      await mutation.mutateAsync({ id: p.id });
+      await mutation.mutateAsync(
+        action === 'reevaluate' ? { id: p.id } : { id: p.id, data: { includeExcludedPaths } },
+      );
       toast({ title: 'Started', description: 'A new analysis run was created for this project.' });
       project.refetch();
     } catch (error) {
@@ -132,26 +141,46 @@ export function ProjectDetailPage() {
               {unchangedFileCount} unchanged and reused from the previous version.
             </p>
           )}
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge variant={statusTone(p.status)}>{p.status}</Badge>
-          {needsCodeIntelRescan && (
-            <Badge variant="outline" className="border-amber-300 text-amber-800">
-              Needs code-intelligence re-scan
-            </Badge>
+          {excludedFileSummary.length > 0 && (
+            <p className="mt-1 text-xs text-gray-500">
+              Excluded by default: {excludedFileSummary.map((c) => `${c.label} (${c.count})`).join(', ')} —
+              not counted in the file total above.
+            </p>
           )}
+        </div>
+        <div className="flex flex-col items-end gap-2">
+          <div className="flex items-center gap-2">
+            <Badge variant={statusTone(p.status)}>{p.status}</Badge>
+            {needsCodeIntelRescan && (
+              <Badge variant="outline" className="border-amber-300 text-amber-800">
+                Needs code-intelligence re-scan
+              </Badge>
+            )}
+            {!isRunning && (
+              <>
+                <Button size="sm" variant="outline" disabled={rawGone} title="Full re-audit from the raw archive" onClick={() => runAction('reaudit')}>
+                  <RotateCcw className="h-3.5 w-3.5 mr-1.5" /> Re-Audit
+                </Button>
+                <Button size="sm" variant="outline" disabled={!hasRetained} title="Re-evaluate using retained intelligence" onClick={() => runAction('reevaluate')}>
+                  <History className="h-3.5 w-3.5 mr-1.5" /> Re-Evaluate
+                </Button>
+                <Button size="sm" variant="outline" disabled={rawGone} title="Analyze changes only" onClick={() => runAction('changes')}>
+                  <GitCompare className="h-3.5 w-3.5 mr-1.5" /> Analyze Changes Only
+                </Button>
+              </>
+            )}
+          </div>
           {!isRunning && (
-            <>
-              <Button size="sm" variant="outline" disabled={rawGone} title="Full re-audit from the raw archive" onClick={() => runAction('reaudit')}>
-                <RotateCcw className="h-3.5 w-3.5 mr-1.5" /> Re-Audit
-              </Button>
-              <Button size="sm" variant="outline" disabled={!hasRetained} title="Re-evaluate using retained intelligence" onClick={() => runAction('reevaluate')}>
-                <History className="h-3.5 w-3.5 mr-1.5" /> Re-Evaluate
-              </Button>
-              <Button size="sm" variant="outline" disabled={rawGone} title="Analyze changes only" onClick={() => runAction('changes')}>
-                <GitCompare className="h-3.5 w-3.5 mr-1.5" /> Analyze Changes Only
-              </Button>
-            </>
+            <div className="flex items-center gap-1.5">
+              <Checkbox
+                id="include-excluded-paths-detail"
+                checked={includeExcludedPaths}
+                onCheckedChange={(v) => setIncludeExcludedPaths(v === true)}
+              />
+              <Label htmlFor="include-excluded-paths-detail" className="text-xs font-normal text-gray-500">
+                Include excluded paths on next Re-Audit / Analyze Changes Only
+              </Label>
+            </div>
           )}
         </div>
       </div>

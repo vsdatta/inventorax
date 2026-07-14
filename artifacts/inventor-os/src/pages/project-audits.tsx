@@ -22,6 +22,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { formatDate, statusTone, sha256Hex, humanizeLifecycleStatus } from '@/lib/format';
 import { Upload, Loader2, RotateCcw, History, GitCompare, ScanSearch } from 'lucide-react';
@@ -49,6 +51,7 @@ export function ProjectAuditsPage() {
   const [projectName, setProjectName] = useState('');
   const [actioningId, setActioningId] = useState<string | null>(null);
   const [bulkBackfilling, setBulkBackfilling] = useState(false);
+  const [includeExcludedPaths, setIncludeExcludedPaths] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -66,7 +69,9 @@ export function ProjectAuditsPage() {
     setActioningId(projectId);
     try {
       const mutation = action === 'reaudit' ? reaudit : action === 'reevaluate' ? reevaluate : analyzeChanges;
-      await mutation.mutateAsync({ id: projectId });
+      await mutation.mutateAsync(
+        action === 'reevaluate' ? { id: projectId } : { id: projectId, data: { includeExcludedPaths } },
+      );
       toast({ title: 'Started', description: `New analysis run created for this project.` });
       await projects.refetch();
     } catch (error) {
@@ -131,7 +136,7 @@ export function ProjectAuditsPage() {
         },
       });
       await createProject.mutateAsync({
-        data: { sourceId: source.id, name: projectName || file.name.replace(/\.zip$/, '') },
+        data: { sourceId: source.id, name: projectName || file.name.replace(/\.zip$/, ''), includeExcludedPaths },
       });
       await projects.refetch();
       setProjectName('');
@@ -200,6 +205,17 @@ export function ProjectAuditsPage() {
             </Button>
             <p className="text-xs text-gray-500">Only .zip archives are supported.</p>
           </div>
+          <div className="flex items-center gap-1.5 mb-0.5">
+            <Checkbox
+              id="include-excluded-paths-audits"
+              checked={includeExcludedPaths}
+              onCheckedChange={(v) => setIncludeExcludedPaths(v === true)}
+            />
+            <Label htmlFor="include-excluded-paths-audits" className="text-xs font-normal text-gray-500 max-w-64">
+              Include excluded paths (node_modules, vendor, build output, coverage, caches, .git, lockfiles) —
+              applies to new uploads and per-row Re-Audit / Analyze Changes Only
+            </Label>
+          </div>
         </CardContent>
       </Card>
 
@@ -241,6 +257,14 @@ export function ProjectAuditsPage() {
                           <span>Needs code-intelligence re-scan</span>
                         </div>
                       )}
+                      {Array.isArray((p as { excludedFileSummary?: unknown }).excludedFileSummary) &&
+                        ((p as { excludedFileSummary?: Array<{ label: string; count: number }> }).excludedFileSummary?.length ?? 0) > 0 && (
+                          <p className="mt-1 text-xs text-gray-400 max-w-64">
+                            Excluded: {(p as { excludedFileSummary: Array<{ label: string; count: number }> }).excludedFileSummary
+                              .map((c) => `${c.label} (${c.count})`)
+                              .join(', ')}
+                          </p>
+                        )}
                     </TableCell>
                     <TableCell><Badge variant={statusTone(p.status)}>{p.status}</Badge></TableCell>
                     <TableCell className="text-gray-500">{p.fileCount ?? '—'}</TableCell>

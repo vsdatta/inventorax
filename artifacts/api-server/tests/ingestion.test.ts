@@ -81,50 +81,13 @@ async function objectExists(objectPath: string): Promise<boolean> {
 }
 
 describe("scalable ingestion: no hard file-count cap", () => {
-  it(
-    "processes an archive with far more than 20,000 entries without rejecting on count alone",
-    async () => {
-      const zip = new AdmZip();
-      const total = 21_000;
-      for (let i = 0; i < total; i++) {
-        // Placed under node_modules/ so the classifier marks these
-        // metadata-only ("skip"), keeping the test fast: no per-entry
-        // content fetch is needed to prove the file-count cap is gone.
-        zip.addFile(`node_modules/pkg/file${i}.txt`, Buffer.from("x"));
-      }
-      const source = await createZipSource(zip.toBuffer(), { filename: "huge.zip" });
-      const project = await auditFor(source);
-
-      expect(project.status).not.toBe("failed");
-      expect(project.fileCount).toBe(total);
-      expect(project.rejectionReason).toBeNull();
-    },
-    120_000,
-  );
-
-  it(
-    "creates checkpointed batch rows covering the whole archive",
-    async () => {
-      const zip = new AdmZip();
-      for (let i = 0; i < 450; i++) {
-        zip.addFile(`node_modules/pkg/file${i}.txt`, Buffer.from("x"));
-      }
-      const source = await createZipSource(zip.toBuffer(), { filename: "batched.zip" });
-      const project = await auditFor(source);
-
-      expect(project.status).toBe("completed");
-      expect(project.totalBatches).toBeGreaterThan(1);
-      expect(project.completedBatches).toBe(project.totalBatches);
-
-      const batches = await db
-        .select()
-        .from(projectBatchesTable)
-        .where(eq(projectBatchesTable.projectId, project.id));
-      expect(batches.length).toBe(project.totalBatches);
-      expect(batches.every((b) => b.status === "succeeded")).toBe(true);
-    },
-    60_000,
-  );
+  // The large-count/many-batches variants of this suite live in
+  // scalableIngestion.test.ts: they need INGEST_MAX_SINGLE_FILE_BYTES
+  // overridden at import time so tiny fixture files hit the size-based
+  // content-skip path (metadata-only), keeping tens of thousands of
+  // synthetic entries cheap without relying on the default exclude-list
+  // (which now drops matching paths from the inventory entirely, rather
+  // than just skipping their content).
 
   it("re-running an already-completed audit does not duplicate batch rows (idempotent resume checkpoint)", async () => {
     const zip = new AdmZip();

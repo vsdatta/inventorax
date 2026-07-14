@@ -311,6 +311,11 @@ paths:
           in: path
           required: true
           schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RerunOptions" }
       responses:
         "201":
           description: New project version created
@@ -332,6 +337,11 @@ paths:
           in: path
           required: true
           schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RerunOptions" }
       responses:
         "201":
           description: New project version created
@@ -351,6 +361,11 @@ paths:
           in: path
           required: true
           schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RerunOptions" }
       responses:
         "200":
           description: No changes detected; existing project version returned
@@ -1657,6 +1672,8 @@ components:
         rawDeletedAt: { type: ["string", "null"], format: date-time }
         rawDeletionReceipt: {}
         retainedIntelligence: {}
+        includeExcludedPaths: { type: boolean }
+        excludedFileSummary: {}
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
@@ -1666,6 +1683,22 @@ components:
       properties:
         sourceId: { type: string }
         name: { type: string, minLength: 1 }
+        includeExcludedPaths:
+          type: boolean
+          description: >-
+            Opt this audit run out of the default ingestion exclude-list
+            (node_modules, vendor, build output, coverage, caches, .git,
+            lockfiles). Defaults to false.
+
+    RerunOptions:
+      type: object
+      properties:
+        includeExcludedPaths:
+          type: boolean
+          description: >-
+            Opt this audit run out of the default ingestion exclude-list
+            (node_modules, vendor, build output, coverage, caches, .git,
+            lockfiles). Defaults to false.
 
     ProjectBatch:
       type: object

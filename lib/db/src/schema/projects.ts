@@ -1,4 +1,4 @@
-import { bigint, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, boolean, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { sourcesTable } from "./sources";
@@ -57,6 +57,15 @@ export const projectsTable = pgTable("projects", {
   // Re-Evaluate can run after the raw bytes are gone: inventory summary,
   // text-sample excerpts with citations, db/api signals, batch findings.
   retainedIntelligence: jsonb("retained_intelligence"),
+  // When false (default), entries matching the default ingestion
+  // exclude-list (node_modules, vendor, build output, coverage, caches,
+  // .git, lockfiles) are dropped before inventory/analysis and never
+  // counted toward fileCount. Set true to opt this specific audit run out
+  // of the default exclusions (e.g. deliberately auditing a vendored dep).
+  includeExcludedPaths: boolean("include_excluded_paths").notNull().default(false),
+  // Tally of files dropped by the default exclude-list on this run, so the
+  // omission is visible rather than silent: [{ id, label, count }].
+  excludedFileSummary: jsonb("excluded_file_summary"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

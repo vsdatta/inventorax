@@ -76,6 +76,7 @@ router.post(
         rootProjectId: id,
         versionNumber: 1,
         retentionMode: source.retentionMode,
+        includeExcludedPaths: parsed.data.includeExcludedPaths ?? false,
       })
       .returning();
 
@@ -139,6 +140,7 @@ async function createNewVersion(
   res: Response,
   analysisMode: "full_rebuild" | "changes_only" | "re_evaluate",
   auditAction: string,
+  includeExcludedPaths: boolean,
 ): Promise<void> {
   const params = GetProjectParams.safeParse(req.params);
   if (!params.success) {
@@ -190,6 +192,7 @@ async function createNewVersion(
       previousVersionId: previous.id,
       analysisMode,
       retentionMode: source.retentionMode,
+      includeExcludedPaths,
     })
     .returning();
 
@@ -212,7 +215,13 @@ router.post(
   "/projects/:id/reaudit",
   requireAuth,
   async (req: Request, res: Response): Promise<void> => {
-    await createNewVersion(req, res, "full_rebuild", "project.reaudit_started");
+    await createNewVersion(
+      req,
+      res,
+      "full_rebuild",
+      "project.reaudit_started",
+      Boolean(req.body?.includeExcludedPaths),
+    );
   },
 );
 
@@ -220,7 +229,13 @@ router.post(
   "/projects/:id/reevaluate",
   requireAuth,
   async (req: Request, res: Response): Promise<void> => {
-    await createNewVersion(req, res, "re_evaluate", "project.reevaluate_started");
+    await createNewVersion(
+      req,
+      res,
+      "re_evaluate",
+      "project.reevaluate_started",
+      Boolean(req.body?.includeExcludedPaths),
+    );
   },
 );
 
@@ -228,7 +243,13 @@ router.post(
   "/projects/:id/analyze-changes",
   requireAuth,
   async (req: Request, res: Response): Promise<void> => {
-    await createNewVersion(req, res, "changes_only", "project.analyze_changes_started");
+    await createNewVersion(
+      req,
+      res,
+      "changes_only",
+      "project.analyze_changes_started",
+      Boolean(req.body?.includeExcludedPaths),
+    );
   },
 );
 

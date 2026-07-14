@@ -118,6 +118,7 @@ export * from './reconciliationMetrics';
 export * from './reconciliationMetricsByStatus';
 export * from './requestUploadUrlInput';
 export * from './requestUploadUrlResult';
+export * from './rerunOptions';
 export * from './researchContribution';
 export * from './researchContributionAutoSuggested';
 export * from './researchContributionDetail';
