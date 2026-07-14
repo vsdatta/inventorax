@@ -6,3 +6,4 @@
 - [Orval optional jsonb fields](orval-optional-jsonb-fields.md) — untyped/jsonb OpenAPI fields become optional in generated Zod even when marked required; server inserts need explicit fallbacks.
 - [Reusing existing tables for new features](reuse-existing-tables-source-conflicts.md) — a new route can and should reuse an existing table/enum (e.g. sourceConflicts) instead of creating a parallel one; check generated schema enums before hand-writing frontend option lists.
 - [Object storage scaffold auth gap](object-storage-scaffold-auth-gap.md) — the private-object download route ships with its auth check commented out by default; verify explicitly, never assume.
+- [No interactive browser automation tool](no-interactive-browser-tool.md) — Screenshot is capture-only; verify authenticated flows via backend test-auth bypass, not by claiming full browser E2E.

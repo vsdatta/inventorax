@@ -44,7 +44,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-[100dvh] w-full flex bg-gray-50">
-      <aside className="w-64 shrink-0 border-r border-gray-200 bg-white flex flex-col">
+      <aside className="w-64 shrink-0 border-r border-gray-200 bg-white flex flex-col h-[100dvh] sticky top-0">
         <div className="flex items-center gap-2.5 px-5 py-5 border-b border-gray-100">
           <img src={`${basePath}/logo.svg`} alt="" className="h-8 w-8" />
           <div className="leading-tight">
@@ -54,7 +54,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="text-xs text-gray-500">VND TECH LLC</div>
           </div>
         </div>
-        <nav className="flex-1 py-3 px-3 space-y-0.5">
+        <nav className="flex-1 min-h-0 overflow-y-auto py-3 px-3 space-y-0.5">
           {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
             const active = location === href;
             return (
