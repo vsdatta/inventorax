@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { desc, eq } from "drizzle-orm";
-import { db, projectsTable, sourcesTable } from "@workspace/db";
+import { db, projectsTable, sourcesTable, projectBatchesTable } from "@workspace/db";
 import { CreateProjectBody, GetProjectParams } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
 import { newId } from "../lib/ids";
@@ -44,9 +44,17 @@ router.post(
       return;
     }
 
+    const id = newId("proj");
     const [project] = await db
       .insert(projectsTable)
-      .values({ id: newId("proj"), sourceId: source.id, name: parsed.data.name })
+      .values({
+        id,
+        sourceId: source.id,
+        name: parsed.data.name,
+        rootProjectId: id,
+        versionNumber: 1,
+        retentionMode: source.retentionMode,
+      })
       .returning();
 
     await recordAuditEvent({
@@ -82,6 +90,122 @@ router.get(
       return;
     }
     res.json(project);
+  },
+);
+
+router.get(
+  "/projects/:id/batches",
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    const params = GetProjectParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const rows = await db
+      .select()
+      .from(projectBatchesTable)
+      .where(eq(projectBatchesTable.projectId, params.data.id))
+      .orderBy(projectBatchesTable.batchIndex);
+    res.json(rows);
+  },
+);
+
+async function createNewVersion(
+  req: Request,
+  res: Response,
+  analysisMode: "full_rebuild" | "changes_only" | "re_evaluate",
+  auditAction: string,
+): Promise<void> {
+  const params = GetProjectParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const [previous] = await db
+    .select()
+    .from(projectsTable)
+    .where(eq(projectsTable.id, params.data.id));
+  if (!previous) {
+    res.status(404).json({ error: "Project not found" });
+    return;
+  }
+  const [source] = await db
+    .select()
+    .from(sourcesTable)
+    .where(eq(sourcesTable.id, previous.sourceId));
+  if (!source) {
+    res.status(400).json({ error: "Source for this project no longer exists" });
+    return;
+  }
+
+  if (analysisMode !== "re_evaluate" && source.rawDeletedAt) {
+    res.status(409).json({
+      error:
+        "The raw archive for this source was deleted under ephemeral retention. " +
+        "Re-upload the archive and start a new audit to run a full Re-Audit or " +
+        "Analyze-Changes-Only pass, or use Re-Evaluate to rerun analysis on the " +
+        "intelligence already retained from the previous version.",
+    });
+    return;
+  }
+
+  if (analysisMode === "changes_only" && previous.sourceHashAtAnalysis === source.sha256) {
+    res.json({ ...previous, message: "No changes detected since the last analysis; nothing to re-run." });
+    return;
+  }
+
+  const id = newId("proj");
+  const [project] = await db
+    .insert(projectsTable)
+    .values({
+      id,
+      sourceId: source.id,
+      name: previous.name,
+      rootProjectId: previous.rootProjectId ?? previous.id,
+      versionNumber: previous.versionNumber + 1,
+      previousVersionId: previous.id,
+      analysisMode,
+      retentionMode: source.retentionMode,
+    })
+    .returning();
+
+  await recordAuditEvent({
+    actorUserId: req.userId,
+    action: auditAction,
+    entityType: "project",
+    entityId: project.id,
+    metadata: { previousVersionId: previous.id, analysisMode },
+  });
+
+  void runProjectAudit(project.id).catch((err) => {
+    req.log.error({ err }, "project audit crashed");
+  });
+
+  res.status(201).json(project);
+}
+
+router.post(
+  "/projects/:id/reaudit",
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    await createNewVersion(req, res, "full_rebuild", "project.reaudit_started");
+  },
+);
+
+router.post(
+  "/projects/:id/reevaluate",
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    await createNewVersion(req, res, "re_evaluate", "project.reevaluate_started");
+  },
+);
+
+router.post(
+  "/projects/:id/analyze-changes",
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    await createNewVersion(req, res, "changes_only", "project.analyze_changes_started");
   },
 );
 

@@ -56,6 +56,7 @@ router.post(
         id: newId("src"),
         uploadedBy: req.userId as string,
         origin: "upload",
+        retentionMode: parsed.data.retentionMode ?? "ephemeral",
         ...parsed.data,
       })
       .returning();

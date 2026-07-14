@@ -50,6 +50,10 @@ export const ListSourcesResponseItem = zod.object({
   "status": zod.string(),
   "ingestNotes": zod.string().nullish(),
   "driveMetadata": zod.unknown().optional(),
+  "retentionMode": zod.enum(['ephemeral', 'retained']),
+  "rawDeletedAt": zod.coerce.date().nullish(),
+  "rawDeletionReceipt": zod.unknown().optional(),
+  "lastAnalyzedAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -71,7 +75,8 @@ export const CreateSourceBody = zod.object({
   "sha256": zod.string(),
   "objectPath": zod.string(),
   "sourceType": zod.enum(['markdown', 'csv', 'txt', 'json', 'yaml', 'docx', 'pdf', 'zip', 'code', 'other']),
-  "origin": zod.enum(['upload', 'registry_import', 'csv_ledger_import']).optional()
+  "origin": zod.enum(['upload', 'registry_import', 'csv_ledger_import']).optional(),
+  "retentionMode": zod.enum(['ephemeral', 'retained']).optional()
 })
 
 export const CreateSourceResponse = zod.object({
@@ -87,6 +92,10 @@ export const CreateSourceResponse = zod.object({
   "status": zod.string(),
   "ingestNotes": zod.string().nullish(),
   "driveMetadata": zod.unknown().optional(),
+  "retentionMode": zod.enum(['ephemeral', 'retained']),
+  "rawDeletedAt": zod.coerce.date().nullish(),
+  "rawDeletionReceipt": zod.unknown().optional(),
+  "lastAnalyzedAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -112,6 +121,10 @@ export const GetSourceResponse = zod.object({
   "status": zod.string(),
   "ingestNotes": zod.string().nullish(),
   "driveMetadata": zod.unknown().optional(),
+  "retentionMode": zod.enum(['ephemeral', 'retained']),
+  "rawDeletedAt": zod.coerce.date().nullish(),
+  "rawDeletionReceipt": zod.unknown().optional(),
+  "lastAnalyzedAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -166,6 +179,13 @@ export const ListProjectsResponseItem = zod.object({
   "sourceId": zod.string(),
   "name": zod.string(),
   "status": zod.string(),
+  "currentPhase": zod.string().nullish(),
+  "totalBatches": zod.number().nullish(),
+  "completedBatches": zod.number(),
+  "warningCount": zod.number(),
+  "failureCount": zod.number(),
+  "evidenceCount": zod.number(),
+  "candidateCount": zod.number(),
   "fileCount": zod.number().nullish(),
   "totalSizeBytes": zod.number().nullish(),
   "architectureSummary": zod.unknown().optional(),
@@ -175,6 +195,16 @@ export const ListProjectsResponseItem = zod.object({
   "missingEvidence": zod.unknown().optional(),
   "reportObjectPath": zod.string().nullish(),
   "error": zod.string().nullish(),
+  "rejectionReason": zod.string().nullish(),
+  "rootProjectId": zod.string().nullish(),
+  "versionNumber": zod.number(),
+  "previousVersionId": zod.string().nullish(),
+  "analysisMode": zod.enum(['full_rebuild', 'changes_only', 're_evaluate']),
+  "sourceHashAtAnalysis": zod.string().nullish(),
+  "retentionMode": zod.enum(['ephemeral', 'retained']),
+  "rawDeletedAt": zod.coerce.date().nullish(),
+  "rawDeletionReceipt": zod.unknown().optional(),
+  "retainedIntelligence": zod.unknown().optional(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -197,6 +227,13 @@ export const CreateProjectResponse = zod.object({
   "sourceId": zod.string(),
   "name": zod.string(),
   "status": zod.string(),
+  "currentPhase": zod.string().nullish(),
+  "totalBatches": zod.number().nullish(),
+  "completedBatches": zod.number(),
+  "warningCount": zod.number(),
+  "failureCount": zod.number(),
+  "evidenceCount": zod.number(),
+  "candidateCount": zod.number(),
   "fileCount": zod.number().nullish(),
   "totalSizeBytes": zod.number().nullish(),
   "architectureSummary": zod.unknown().optional(),
@@ -206,6 +243,16 @@ export const CreateProjectResponse = zod.object({
   "missingEvidence": zod.unknown().optional(),
   "reportObjectPath": zod.string().nullish(),
   "error": zod.string().nullish(),
+  "rejectionReason": zod.string().nullish(),
+  "rootProjectId": zod.string().nullish(),
+  "versionNumber": zod.number(),
+  "previousVersionId": zod.string().nullish(),
+  "analysisMode": zod.enum(['full_rebuild', 'changes_only', 're_evaluate']),
+  "sourceHashAtAnalysis": zod.string().nullish(),
+  "retentionMode": zod.enum(['ephemeral', 'retained']),
+  "rawDeletedAt": zod.coerce.date().nullish(),
+  "rawDeletionReceipt": zod.unknown().optional(),
+  "retainedIntelligence": zod.unknown().optional(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -223,6 +270,13 @@ export const GetProjectResponse = zod.object({
   "sourceId": zod.string(),
   "name": zod.string(),
   "status": zod.string(),
+  "currentPhase": zod.string().nullish(),
+  "totalBatches": zod.number().nullish(),
+  "completedBatches": zod.number(),
+  "warningCount": zod.number(),
+  "failureCount": zod.number(),
+  "evidenceCount": zod.number(),
+  "candidateCount": zod.number(),
   "fileCount": zod.number().nullish(),
   "totalSizeBytes": zod.number().nullish(),
   "architectureSummary": zod.unknown().optional(),
@@ -232,6 +286,169 @@ export const GetProjectResponse = zod.object({
   "missingEvidence": zod.unknown().optional(),
   "reportObjectPath": zod.string().nullish(),
   "error": zod.string().nullish(),
+  "rejectionReason": zod.string().nullish(),
+  "rootProjectId": zod.string().nullish(),
+  "versionNumber": zod.number(),
+  "previousVersionId": zod.string().nullish(),
+  "analysisMode": zod.enum(['full_rebuild', 'changes_only', 're_evaluate']),
+  "sourceHashAtAnalysis": zod.string().nullish(),
+  "retentionMode": zod.enum(['ephemeral', 'retained']),
+  "rawDeletedAt": zod.coerce.date().nullish(),
+  "rawDeletionReceipt": zod.unknown().optional(),
+  "retainedIntelligence": zod.unknown().optional(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List checkpointed extraction batches for a project audit (progress/resume state)
+ */
+export const ListProjectBatchesParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ListProjectBatchesResponseItem = zod.object({
+  "id": zod.string(),
+  "projectId": zod.string(),
+  "phase": zod.string(),
+  "batchIndex": zod.number(),
+  "status": zod.string(),
+  "itemStart": zod.number(),
+  "itemEnd": zod.number(),
+  "processedCount": zod.number(),
+  "error": zod.string().nullish(),
+  "startedAt": zod.coerce.date().nullish(),
+  "finishedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListProjectBatchesResponse = zod.array(ListProjectBatchesResponseItem)
+
+
+/**
+ * @summary Start a full re-audit of a project as a new immutable version, re-reading the raw archive
+ */
+export const ReauditProjectParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ReauditProjectResponse = zod.object({
+  "id": zod.string(),
+  "sourceId": zod.string(),
+  "name": zod.string(),
+  "status": zod.string(),
+  "currentPhase": zod.string().nullish(),
+  "totalBatches": zod.number().nullish(),
+  "completedBatches": zod.number(),
+  "warningCount": zod.number(),
+  "failureCount": zod.number(),
+  "evidenceCount": zod.number(),
+  "candidateCount": zod.number(),
+  "fileCount": zod.number().nullish(),
+  "totalSizeBytes": zod.number().nullish(),
+  "architectureSummary": zod.unknown().optional(),
+  "dbApiMap": zod.unknown().optional(),
+  "securityFindings": zod.unknown().optional(),
+  "duplicateMatches": zod.unknown().optional(),
+  "missingEvidence": zod.unknown().optional(),
+  "reportObjectPath": zod.string().nullish(),
+  "error": zod.string().nullish(),
+  "rejectionReason": zod.string().nullish(),
+  "rootProjectId": zod.string().nullish(),
+  "versionNumber": zod.number(),
+  "previousVersionId": zod.string().nullish(),
+  "analysisMode": zod.enum(['full_rebuild', 'changes_only', 're_evaluate']),
+  "sourceHashAtAnalysis": zod.string().nullish(),
+  "retentionMode": zod.enum(['ephemeral', 'retained']),
+  "rawDeletedAt": zod.coerce.date().nullish(),
+  "rawDeletionReceipt": zod.unknown().optional(),
+  "retainedIntelligence": zod.unknown().optional(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Rerun analysis on a new version using only the previously retained intelligence, without the raw archive
+ */
+export const ReevaluateProjectParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ReevaluateProjectResponse = zod.object({
+  "id": zod.string(),
+  "sourceId": zod.string(),
+  "name": zod.string(),
+  "status": zod.string(),
+  "currentPhase": zod.string().nullish(),
+  "totalBatches": zod.number().nullish(),
+  "completedBatches": zod.number(),
+  "warningCount": zod.number(),
+  "failureCount": zod.number(),
+  "evidenceCount": zod.number(),
+  "candidateCount": zod.number(),
+  "fileCount": zod.number().nullish(),
+  "totalSizeBytes": zod.number().nullish(),
+  "architectureSummary": zod.unknown().optional(),
+  "dbApiMap": zod.unknown().optional(),
+  "securityFindings": zod.unknown().optional(),
+  "duplicateMatches": zod.unknown().optional(),
+  "missingEvidence": zod.unknown().optional(),
+  "reportObjectPath": zod.string().nullish(),
+  "error": zod.string().nullish(),
+  "rejectionReason": zod.string().nullish(),
+  "rootProjectId": zod.string().nullish(),
+  "versionNumber": zod.number(),
+  "previousVersionId": zod.string().nullish(),
+  "analysisMode": zod.enum(['full_rebuild', 'changes_only', 're_evaluate']),
+  "sourceHashAtAnalysis": zod.string().nullish(),
+  "retentionMode": zod.enum(['ephemeral', 'retained']),
+  "rawDeletedAt": zod.coerce.date().nullish(),
+  "rawDeletionReceipt": zod.unknown().optional(),
+  "retainedIntelligence": zod.unknown().optional(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Re-run analysis only if the source has changed since the last analysis; otherwise short-circuit
+ */
+export const AnalyzeProjectChangesParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const AnalyzeProjectChangesResponse = zod.object({
+  "id": zod.string(),
+  "sourceId": zod.string(),
+  "name": zod.string(),
+  "status": zod.string(),
+  "currentPhase": zod.string().nullish(),
+  "totalBatches": zod.number().nullish(),
+  "completedBatches": zod.number(),
+  "warningCount": zod.number(),
+  "failureCount": zod.number(),
+  "evidenceCount": zod.number(),
+  "candidateCount": zod.number(),
+  "fileCount": zod.number().nullish(),
+  "totalSizeBytes": zod.number().nullish(),
+  "architectureSummary": zod.unknown().optional(),
+  "dbApiMap": zod.unknown().optional(),
+  "securityFindings": zod.unknown().optional(),
+  "duplicateMatches": zod.unknown().optional(),
+  "missingEvidence": zod.unknown().optional(),
+  "reportObjectPath": zod.string().nullish(),
+  "error": zod.string().nullish(),
+  "rejectionReason": zod.string().nullish(),
+  "rootProjectId": zod.string().nullish(),
+  "versionNumber": zod.number(),
+  "previousVersionId": zod.string().nullish(),
+  "analysisMode": zod.enum(['full_rebuild', 'changes_only', 're_evaluate']),
+  "sourceHashAtAnalysis": zod.string().nullish(),
+  "retentionMode": zod.enum(['ephemeral', 'retained']),
+  "rawDeletedAt": zod.coerce.date().nullish(),
+  "rawDeletionReceipt": zod.unknown().optional(),
+  "retainedIntelligence": zod.unknown().optional(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -716,6 +933,10 @@ export const ImportDriveFileResponse = zod.object({
   "status": zod.string(),
   "ingestNotes": zod.string().nullish(),
   "driveMetadata": zod.unknown().optional(),
+  "retentionMode": zod.enum(['ephemeral', 'retained']),
+  "rawDeletedAt": zod.coerce.date().nullish(),
+  "rawDeletionReceipt": zod.unknown().optional(),
+  "lastAnalyzedAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })

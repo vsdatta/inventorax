@@ -159,6 +159,21 @@ export class ObjectStorageService {
     return objectFile;
   }
 
+  /**
+   * Permanently deletes a private object entity's raw bytes. Used for
+   * ephemeral-retention cleanup after a source has been successfully
+   * processed. Idempotent — a missing object is not an error.
+   */
+  async deleteObjectEntity(objectPath: string): Promise<void> {
+    try {
+      const file = await this.getObjectEntityFile(objectPath);
+      await file.delete();
+    } catch (error) {
+      if (error instanceof ObjectNotFoundError) return;
+      throw error;
+    }
+  }
+
   normalizeObjectEntityPath(rawPath: string): string {
     if (!rawPath.startsWith('https://storage.googleapis.com/')) {
       return rawPath;

@@ -5,6 +5,7 @@
  * VND Inventor Intelligence OS API
  * OpenAPI spec version: 0.1.0
  */
+import type { SourceRetentionMode } from './sourceRetentionMode';
 
 export interface Source {
   id: string;
@@ -20,6 +21,12 @@ export interface Source {
   /** @nullable */
   ingestNotes?: string | null;
   driveMetadata?: unknown;
+  retentionMode: SourceRetentionMode;
+  /** @nullable */
+  rawDeletedAt?: Date | null;
+  rawDeletionReceipt?: unknown;
+  /** @nullable */
+  lastAnalyzedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

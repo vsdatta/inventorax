@@ -18,6 +18,14 @@ export interface User {
   createdAt: string;
 }
 
+export type SourceRetentionMode = typeof SourceRetentionMode[keyof typeof SourceRetentionMode];
+
+
+export const SourceRetentionMode = {
+  ephemeral: 'ephemeral',
+  retained: 'retained',
+} as const;
+
 export interface Source {
   id: string;
   uploadedBy: string;
@@ -32,6 +40,12 @@ export interface Source {
   /** @nullable */
   ingestNotes?: string | null;
   driveMetadata?: unknown;
+  retentionMode: SourceRetentionMode;
+  /** @nullable */
+  rawDeletedAt?: string | null;
+  rawDeletionReceipt?: unknown;
+  /** @nullable */
+  lastAnalyzedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -61,6 +75,14 @@ export const SourceInputOrigin = {
   csv_ledger_import: 'csv_ledger_import',
 } as const;
 
+export type SourceInputRetentionMode = typeof SourceInputRetentionMode[keyof typeof SourceInputRetentionMode];
+
+
+export const SourceInputRetentionMode = {
+  ephemeral: 'ephemeral',
+  retained: 'retained',
+} as const;
+
 export interface SourceInput {
   /** @minLength 1 */
   filename: string;
@@ -71,6 +93,7 @@ export interface SourceInput {
   objectPath: string;
   sourceType: SourceInputSourceType;
   origin?: SourceInputOrigin;
+  retentionMode?: SourceInputRetentionMode;
 }
 
 export interface ExtractionJob {
@@ -88,11 +111,37 @@ export interface ExtractionJob {
   createdAt: string;
 }
 
+export type ProjectAnalysisMode = typeof ProjectAnalysisMode[keyof typeof ProjectAnalysisMode];
+
+
+export const ProjectAnalysisMode = {
+  full_rebuild: 'full_rebuild',
+  changes_only: 'changes_only',
+  re_evaluate: 're_evaluate',
+} as const;
+
+export type ProjectRetentionMode = typeof ProjectRetentionMode[keyof typeof ProjectRetentionMode];
+
+
+export const ProjectRetentionMode = {
+  ephemeral: 'ephemeral',
+  retained: 'retained',
+} as const;
+
 export interface Project {
   id: string;
   sourceId: string;
   name: string;
   status: string;
+  /** @nullable */
+  currentPhase?: string | null;
+  /** @nullable */
+  totalBatches?: number | null;
+  completedBatches: number;
+  warningCount: number;
+  failureCount: number;
+  evidenceCount: number;
+  candidateCount: number;
   /** @nullable */
   fileCount?: number | null;
   /** @nullable */
@@ -106,6 +155,21 @@ export interface Project {
   reportObjectPath?: string | null;
   /** @nullable */
   error?: string | null;
+  /** @nullable */
+  rejectionReason?: string | null;
+  /** @nullable */
+  rootProjectId?: string | null;
+  versionNumber: number;
+  /** @nullable */
+  previousVersionId?: string | null;
+  analysisMode: ProjectAnalysisMode;
+  /** @nullable */
+  sourceHashAtAnalysis?: string | null;
+  retentionMode: ProjectRetentionMode;
+  /** @nullable */
+  rawDeletedAt?: string | null;
+  rawDeletionReceipt?: unknown;
+  retainedIntelligence?: unknown;
   createdAt: string;
   updatedAt: string;
 }
@@ -114,6 +178,24 @@ export interface ProjectInput {
   sourceId: string;
   /** @minLength 1 */
   name: string;
+}
+
+export interface ProjectBatch {
+  id: string;
+  projectId: string;
+  phase: string;
+  batchIndex: number;
+  status: string;
+  itemStart: number;
+  itemEnd: number;
+  processedCount: number;
+  /** @nullable */
+  error?: string | null;
+  /** @nullable */
+  startedAt?: string | null;
+  /** @nullable */
+  finishedAt?: string | null;
+  createdAt: string;
 }
 
 export type InventionPatentLabel = typeof InventionPatentLabel[keyof typeof InventionPatentLabel];

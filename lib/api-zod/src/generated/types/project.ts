@@ -5,12 +5,23 @@
  * VND Inventor Intelligence OS API
  * OpenAPI spec version: 0.1.0
  */
+import type { ProjectAnalysisMode } from './projectAnalysisMode';
+import type { ProjectRetentionMode } from './projectRetentionMode';
 
 export interface Project {
   id: string;
   sourceId: string;
   name: string;
   status: string;
+  /** @nullable */
+  currentPhase?: string | null;
+  /** @nullable */
+  totalBatches?: number | null;
+  completedBatches: number;
+  warningCount: number;
+  failureCount: number;
+  evidenceCount: number;
+  candidateCount: number;
   /** @nullable */
   fileCount?: number | null;
   /** @nullable */
@@ -24,6 +35,21 @@ export interface Project {
   reportObjectPath?: string | null;
   /** @nullable */
   error?: string | null;
+  /** @nullable */
+  rejectionReason?: string | null;
+  /** @nullable */
+  rootProjectId?: string | null;
+  versionNumber: number;
+  /** @nullable */
+  previousVersionId?: string | null;
+  analysisMode: ProjectAnalysisMode;
+  /** @nullable */
+  sourceHashAtAnalysis?: string | null;
+  retentionMode: ProjectRetentionMode;
+  /** @nullable */
+  rawDeletedAt?: Date | null;
+  rawDeletionReceipt?: unknown;
+  retainedIntelligence?: unknown;
   createdAt: Date;
   updatedAt: Date;
 }

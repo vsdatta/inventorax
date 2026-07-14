@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { SourceInputOrigin } from './sourceInputOrigin';
+import type { SourceInputRetentionMode } from './sourceInputRetentionMode';
 import type { SourceInputSourceType } from './sourceInputSourceType';
 
 export interface SourceInput {
@@ -18,4 +19,5 @@ export interface SourceInput {
   objectPath: string;
   sourceType: SourceInputSourceType;
   origin?: SourceInputOrigin;
+  retentionMode?: SourceInputRetentionMode;
 }

@@ -223,6 +223,91 @@ paths:
         "404":
           description: Not found
 
+  /projects/{id}/batches:
+    get:
+      operationId: listProjectBatches
+      tags: [projects]
+      summary: List checkpointed extraction batches for a project audit (progress/resume state)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Batches
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ProjectBatch" }
+
+  /projects/{id}/reaudit:
+    post:
+      operationId: reauditProject
+      tags: [projects]
+      summary: Start a full re-audit of a project as a new immutable version, re-reading the raw archive
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "201":
+          description: New project version created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "404":
+          description: Not found
+        "409":
+          description: Raw archive unavailable (deleted under ephemeral retention)
+
+  /projects/{id}/reevaluate:
+    post:
+      operationId: reevaluateProject
+      tags: [projects]
+      summary: Rerun analysis on a new version using only the previously retained intelligence, without the raw archive
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "201":
+          description: New project version created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "404":
+          description: Not found
+
+  /projects/{id}/analyze-changes:
+    post:
+      operationId: analyzeProjectChanges
+      tags: [projects]
+      summary: Re-run analysis only if the source has changed since the last analysis; otherwise short-circuit
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: No changes detected; existing project version returned
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "201":
+          description: New project version created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "404":
+          description: Not found
+        "409":
+          description: Raw archive unavailable (deleted under ephemeral retention)
+
   /inventions:
     get:
       operationId: listInventions
@@ -1190,7 +1275,7 @@ components:
 
     Source:
       type: object
-      required: [id, uploadedBy, filename, mimeType, sizeBytes, sha256, objectPath, sourceType, origin, status, createdAt, updatedAt]
+      required: [id, uploadedBy, filename, mimeType, sizeBytes, sha256, objectPath, sourceType, origin, status, retentionMode, createdAt, updatedAt]
       properties:
         id: { type: string }
         uploadedBy: { type: string }
@@ -1204,6 +1289,10 @@ components:
         status: { type: string }
         ingestNotes: { type: ["string", "null"] }
         driveMetadata: {}
+        retentionMode: { type: string, enum: [ephemeral, retained] }
+        rawDeletedAt: { type: ["string", "null"], format: date-time }
+        rawDeletionReceipt: {}
+        lastAnalyzedAt: { type: ["string", "null"], format: date-time }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
@@ -1218,6 +1307,7 @@ components:
         objectPath: { type: string }
         sourceType: { type: string, enum: [markdown, csv, txt, json, yaml, docx, pdf, zip, code, other] }
         origin: { type: string, enum: [upload, registry_import, csv_ledger_import] }
+        retentionMode: { type: string, enum: [ephemeral, retained] }
 
     ExtractionJob:
       type: object
@@ -1235,12 +1325,19 @@ components:
 
     Project:
       type: object
-      required: [id, sourceId, name, status, createdAt, updatedAt]
+      required: [id, sourceId, name, status, versionNumber, analysisMode, retentionMode, completedBatches, warningCount, failureCount, evidenceCount, candidateCount, createdAt, updatedAt]
       properties:
         id: { type: string }
         sourceId: { type: string }
         name: { type: string }
         status: { type: string }
+        currentPhase: { type: ["string", "null"] }
+        totalBatches: { type: ["integer", "null"] }
+        completedBatches: { type: integer }
+        warningCount: { type: integer }
+        failureCount: { type: integer }
+        evidenceCount: { type: integer }
+        candidateCount: { type: integer }
         fileCount: { type: ["integer", "null"] }
         totalSizeBytes: { type: ["integer", "null"] }
         architectureSummary: {}
@@ -1250,6 +1347,16 @@ components:
         missingEvidence: {}
         reportObjectPath: { type: ["string", "null"] }
         error: { type: ["string", "null"] }
+        rejectionReason: { type: ["string", "null"] }
+        rootProjectId: { type: ["string", "null"] }
+        versionNumber: { type: integer }
+        previousVersionId: { type: ["string", "null"] }
+        analysisMode: { type: string, enum: [full_rebuild, changes_only, re_evaluate] }
+        sourceHashAtAnalysis: { type: ["string", "null"] }
+        retentionMode: { type: string, enum: [ephemeral, retained] }
+        rawDeletedAt: { type: ["string", "null"], format: date-time }
+        rawDeletionReceipt: {}
+        retainedIntelligence: {}
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
@@ -1259,6 +1366,23 @@ components:
       properties:
         sourceId: { type: string }
         name: { type: string, minLength: 1 }
+
+    ProjectBatch:
+      type: object
+      required: [id, projectId, phase, batchIndex, status, itemStart, itemEnd, processedCount, createdAt]
+      properties:
+        id: { type: string }
+        projectId: { type: string }
+        phase: { type: string }
+        batchIndex: { type: integer }
+        status: { type: string }
+        itemStart: { type: integer }
+        itemEnd: { type: integer }
+        processedCount: { type: integer }
+        error: { type: ["string", "null"] }
+        startedAt: { type: ["string", "null"], format: date-time }
+        finishedAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
 
     Invention:
       type: object

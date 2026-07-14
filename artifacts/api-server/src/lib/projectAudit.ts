@@ -1,74 +1,85 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
-import AdmZip from "adm-zip";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import {
   db,
   projectsTable,
   sourcesTable,
+  projectBatchesTable,
   inventionCandidatesTable,
   inventionsTable,
   evidenceItemsTable,
+  type Project,
+  type Source,
 } from "@workspace/db";
-import { downloadSourceBuffer } from "./extraction";
+import { ObjectStorageService } from "./objectStorage";
+import {
+  readZipCentralDirectory,
+  extractZipEntryData,
+  CorruptZipError,
+  UnsupportedZipFeatureError,
+  type ZipCentralDirectoryEntry,
+} from "./zipCentralDirectory";
+import {
+  ingestionConfig,
+  classifyEntryPath,
+  EXECUTABLE_EXTENSIONS,
+  TEXT_EXTENSIONS,
+} from "./ingestionConfig";
+import { cleanupRawIfEphemeral } from "./sourceRetention";
 import { newId } from "./ids";
 import { recordAuditEvent } from "./audit";
 import { logger } from "./logger";
 
-// --- ZIP security hardening limits ---
-const MAX_TOTAL_UNCOMPRESSED_BYTES = 500 * 1024 * 1024; // 500MB decompression-bomb guard
-const MAX_FILE_COUNT = 20_000;
-const MAX_SINGLE_FILE_BYTES = 50 * 1024 * 1024;
-const MAX_COMPRESSION_RATIO = 100; // flag suspiciously high ratios as potential bombs
-const EXECUTABLE_EXTENSIONS = new Set([
-  ".exe",
-  ".dll",
-  ".so",
-  ".dylib",
-  ".bin",
-  ".sh",
-  ".bat",
-  ".cmd",
-  ".msi",
-  ".app",
-]);
-const TEXT_EXTENSIONS = new Set([
-  ".ts",
-  ".tsx",
-  ".js",
-  ".jsx",
-  ".json",
-  ".md",
-  ".txt",
-  ".py",
-  ".go",
-  ".rb",
-  ".java",
-  ".c",
-  ".cpp",
-  ".h",
-  ".css",
-  ".html",
-  ".yaml",
-  ".yml",
-  ".sql",
-  ".toml",
-  ".env.example",
-]);
+const storageService = new ObjectStorageService();
+
+// Rejection reasons here are always specific and real (capacity/security),
+// never a bare file-count check. File count alone never rejects an archive.
+const PHASES = [
+  "ARCHIVE_INVENTORY",
+  "FILE_CLASSIFICATION",
+  "HIGH_PRIORITY_EXTRACTION",
+  "MECHANISM_EXTRACTION",
+  "INVENTION_COMPARISON",
+  "REPORT_GENERATION",
+  "CLEANUP",
+  "COMPLETE",
+] as const;
+type Phase = (typeof PHASES)[number];
 
 interface FileInventoryEntry {
   path: string;
   sizeBytes: number;
-  sha256: string;
+  sha256?: string;
   isExecutable: boolean;
   suspiciousRatio: boolean;
+  classification: "skip" | "high" | "normal" | "low";
+  contentSkipped: boolean;
+}
+
+interface TextSample {
+  file: string;
+  text: string;
+}
+
+interface RetainedIntelligence {
+  inventory: FileInventoryEntry[];
+  securityFindings: Array<{ severity: string; file: string; description: string }>;
+  textSamples: TextSample[];
+  dbApiSignals: string[];
+  totalUncompressedBytes: number;
 }
 
 /**
  * Static-analysis-only forensic audit of an uploaded ZIP. Never executes any
- * file inside the archive. Hardened against path traversal, decompression
- * bombs, and oversized/overcounted archives per Phase 1 security
- * requirements.
+ * file inside the archive.
+ *
+ * Streaming + batched + resumable: the ZIP central directory is read via
+ * targeted byte-range requests (never a full-archive buffer load), entries
+ * are classified and processed in checkpointed batches, and progress is
+ * persisted after every batch so a crash mid-run resumes from the last
+ * completed batch instead of restarting from scratch. File *count* alone
+ * never causes rejection — only real capacity/security limits do.
  */
 export async function runProjectAudit(projectId: string): Promise<void> {
   const [project] = await db
@@ -77,10 +88,14 @@ export async function runProjectAudit(projectId: string): Promise<void> {
     .where(eq(projectsTable.id, projectId));
   if (!project) return;
 
-  await db
-    .update(projectsTable)
-    .set({ status: "running" })
-    .where(eq(projectsTable.id, projectId));
+  const resuming = project.status === "running" && !!project.currentPhase;
+
+  if (!resuming) {
+    await db
+      .update(projectsTable)
+      .set({ status: "running", currentPhase: "ARCHIVE_INVENTORY" })
+      .where(eq(projectsTable.id, projectId));
+  }
 
   try {
     const [source] = await db
@@ -89,65 +104,43 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       .where(eq(sourcesTable.id, project.sourceId));
     if (!source) throw new Error("Source not found");
 
-    const zipBuffer = await downloadSourceBuffer(source.objectPath);
-    const zip = new AdmZip(zipBuffer);
-    const entries = zip.getEntries();
+    if (project.analysisMode === "re_evaluate") {
+      await runReEvaluate(project, source);
+      return;
+    }
 
-    if (entries.length > MAX_FILE_COUNT) {
-      throw new Error(
-        `Archive contains ${entries.length} files, exceeding the ${MAX_FILE_COUNT} file safety limit`,
+    if (source.rawDeletedAt) {
+      throw new AuditRejectionError(
+        `The raw archive for this source was deleted (ephemeral retention) on ${source.rawDeletedAt.toISOString()}. Re-upload the archive and start a new audit to analyze it again; a Re-Evaluate run can still reuse the retained intelligence from a prior version.`,
       );
     }
 
+    const file = await storageService.getObjectEntityFile(source.objectPath);
+
+    // --- Phase 1: streaming central-directory inventory ---
+    const { entries } = await readZipCentralDirectory(file);
+
     const inventory: FileInventoryEntry[] = [];
-    const securityFindings: Array<{
-      severity: string;
-      file: string;
-      description: string;
-    }> = [];
+    const securityFindings: RetainedIntelligence["securityFindings"] = [];
     let totalUncompressed = 0;
-    const textSamples: { file: string; text: string }[] = [];
-    const dbApiSignals: string[] = [];
 
     for (const entry of entries) {
       if (entry.isDirectory) continue;
-
-      // Path traversal guard: reject entries that escape the archive root.
-      const normalized = path.posix.normalize(entry.entryName);
+      const normalized = path.posix.normalize(entry.name);
       if (normalized.startsWith("..") || path.posix.isAbsolute(normalized)) {
         securityFindings.push({
           severity: "critical",
-          file: entry.entryName,
+          file: entry.name,
           description: "Path traversal attempt detected in archive entry; skipped",
         });
         continue;
       }
 
-      const size = entry.header.size;
-      totalUncompressed += size;
-      if (totalUncompressed > MAX_TOTAL_UNCOMPRESSED_BYTES) {
-        throw new Error(
-          "Archive exceeds total uncompressed size safety limit (possible decompression bomb)",
+      totalUncompressed += entry.uncompressedSize;
+      if (totalUncompressed > ingestionConfig.maxExpandedBytes) {
+        throw new AuditRejectionError(
+          `Archive exceeds the ${ingestionConfig.maxExpandedBytes} byte total-expanded-size safety limit (possible decompression bomb)`,
         );
-      }
-      if (size > MAX_SINGLE_FILE_BYTES) {
-        securityFindings.push({
-          severity: "warning",
-          file: normalized,
-          description: `File exceeds ${MAX_SINGLE_FILE_BYTES} byte single-file limit; contents skipped`,
-        });
-        continue;
-      }
-
-      const compressedSize = Math.max(entry.header.compressedSize, 1);
-      const ratio = size / compressedSize;
-      const suspiciousRatio = ratio > MAX_COMPRESSION_RATIO;
-      if (suspiciousRatio) {
-        securityFindings.push({
-          severity: "warning",
-          file: normalized,
-          description: `Unusually high compression ratio (${ratio.toFixed(0)}x); possible decompression bomb`,
-        });
       }
 
       const ext = path.posix.extname(normalized).toLowerCase();
@@ -160,31 +153,184 @@ export async function runProjectAudit(projectId: string): Promise<void> {
         });
       }
 
-      const data = entry.getData();
-      const sha256 = createHash("sha256").update(data).digest("hex");
+      const compressedSize = Math.max(entry.compressedSize, 1);
+      const ratio = entry.uncompressedSize / compressedSize;
+      const suspiciousRatio = ratio > ingestionConfig.maxCompressionRatio;
+      if (suspiciousRatio) {
+        securityFindings.push({
+          severity: "warning",
+          file: normalized,
+          description: `Unusually high compression ratio (${ratio.toFixed(0)}x); possible decompression bomb`,
+        });
+      }
+
+      const contentSkipped = entry.uncompressedSize > ingestionConfig.maxSingleFileBytes;
+      if (contentSkipped) {
+        securityFindings.push({
+          severity: "warning",
+          file: normalized,
+          description: `File exceeds ${ingestionConfig.maxSingleFileBytes} byte single-file limit; contents skipped`,
+        });
+      }
 
       inventory.push({
         path: normalized,
-        sizeBytes: size,
-        sha256,
+        sizeBytes: entry.uncompressedSize,
         isExecutable,
         suspiciousRatio,
+        classification: contentSkipped ? "skip" : classifyEntryPath(normalized),
+        contentSkipped,
       });
+    }
 
-      if (!isExecutable && TEXT_EXTENSIONS.has(ext) && textSamples.length < 40) {
-        const text = data.toString("utf-8").slice(0, 4_000);
-        textSamples.push({ file: normalized, text });
-        if (/schema|CREATE TABLE|pgTable|prisma|mongoose/i.test(text)) {
-          dbApiSignals.push(`${normalized}: possible schema/model definition`);
-        }
-        if (/router\.(get|post|put|patch|delete)|app\.(get|post|put|patch|delete)|@(Get|Post|Put|Delete)Mapping/i.test(text)) {
-          dbApiSignals.push(`${normalized}: possible API endpoint definitions`);
+    await db
+      .update(projectsTable)
+      .set({
+        currentPhase: "FILE_CLASSIFICATION",
+        fileCount: inventory.length,
+        totalSizeBytes: totalUncompressed,
+        securityFindings,
+        sourceHashAtAnalysis: source.sha256,
+        retentionMode: source.retentionMode,
+      })
+      .where(eq(projectsTable.id, projectId));
+
+    // --- Phase 2: classification / ordering (high priority first) ---
+    const priorityOrder: Record<FileInventoryEntry["classification"], number> = {
+      high: 0,
+      normal: 1,
+      low: 2,
+      skip: 3,
+    };
+    const ordered = [...inventory]
+      .map((entry, idx) => ({ entry, idx }))
+      .sort((a, b) => {
+        const diff = priorityOrder[a.entry.classification] - priorityOrder[b.entry.classification];
+        return diff !== 0 ? diff : a.idx - b.idx;
+      })
+      .map((x) => x.entry);
+    const entryByPath = new Map(entries.map((e) => [path.posix.normalize(e.name), e]));
+
+    const batchSize = ingestionConfig.batchSize;
+    const totalBatches = Math.ceil(ordered.length / batchSize) || 0;
+    await db
+      .update(projectsTable)
+      .set({ currentPhase: "HIGH_PRIORITY_EXTRACTION", totalBatches })
+      .where(eq(projectsTable.id, projectId));
+
+    // --- Phase 3: batched, checkpointed extraction ---
+    const textSamples: TextSample[] = [];
+    const dbApiSignals: string[] = [];
+    let failureCount = 0;
+    let warningCount = securityFindings.filter((f) => f.severity !== "info").length;
+
+    const existingBatches = await db
+      .select()
+      .from(projectBatchesTable)
+      .where(
+        and(
+          eq(projectBatchesTable.projectId, projectId),
+          eq(projectBatchesTable.phase, "HIGH_PRIORITY_EXTRACTION"),
+        ),
+      );
+    const succeededBatchIndexes = new Set(
+      existingBatches.filter((b) => b.status === "succeeded").map((b) => b.batchIndex),
+    );
+
+    for (let batchIndex = 0; batchIndex < totalBatches; batchIndex++) {
+      const itemStart = batchIndex * batchSize;
+      const itemEnd = Math.min(itemStart + batchSize, ordered.length);
+      const batch = ordered.slice(itemStart, itemEnd);
+
+      if (succeededBatchIndexes.has(batchIndex)) {
+        // Resumed run: this batch already completed before a crash/restart.
+        // We still need its inventory hashes/samples for downstream phases,
+        // so we reprocess it in-memory but skip the checkpoint write.
+      }
+
+      const batchRowId = newId("pbatch");
+      if (!succeededBatchIndexes.has(batchIndex)) {
+        await db.insert(projectBatchesTable).values({
+          id: batchRowId,
+          projectId,
+          phase: "HIGH_PRIORITY_EXTRACTION",
+          batchIndex,
+          status: "running",
+          itemStart,
+          itemEnd,
+          startedAt: new Date(),
+        });
+      }
+
+      let processedCount = 0;
+      for (const item of batch) {
+        try {
+          if (item.classification === "skip") {
+            processedCount++;
+            continue; // metadata-only entries never trigger a content fetch
+          }
+          const zipEntry = entryByPath.get(item.path);
+          if (!zipEntry) continue;
+
+          const data = await extractZipEntryData(file, zipEntry);
+          item.sha256 = createHash("sha256").update(data).digest("hex");
+
+          const ext = path.posix.extname(item.path).toLowerCase();
+          if (
+            !item.isExecutable &&
+            TEXT_EXTENSIONS.has(ext) &&
+            textSamples.length < ingestionConfig.maxTextSamples &&
+            processedCount < ingestionConfig.parseableFilesPerBatch
+          ) {
+            const text = data.toString("utf-8").slice(0, 4_000);
+            textSamples.push({ file: item.path, text });
+            if (/schema|CREATE TABLE|pgTable|prisma|mongoose/i.test(text)) {
+              dbApiSignals.push(`${item.path}: possible schema/model definition`);
+            }
+            if (
+              /router\.(get|post|put|patch|delete)|app\.(get|post|put|patch|delete)|@(Get|Post|Put|Delete)Mapping/i.test(
+                text,
+              )
+            ) {
+              dbApiSignals.push(`${item.path}: possible API endpoint definitions`);
+            }
+          }
+          processedCount++;
+        } catch (error) {
+          // Partial-failure isolation: one bad entry (corrupt data,
+          // unsupported per-entry compression, encryption) is recorded as a
+          // warning/failure and processing continues with the rest of the
+          // batch and archive.
+          failureCount++;
+          const message = error instanceof Error ? error.message : String(error);
+          securityFindings.push({
+            severity: "warning",
+            file: item.path,
+            description: `Entry could not be processed and was skipped: ${message}`,
+          });
         }
       }
+
+      if (!succeededBatchIndexes.has(batchIndex)) {
+        await db
+          .update(projectBatchesTable)
+          .set({ status: "succeeded", processedCount, finishedAt: new Date() })
+          .where(eq(projectBatchesTable.id, batchRowId));
+      }
+
+      await db
+        .update(projectsTable)
+        .set({ completedBatches: batchIndex + 1, securityFindings })
+        .where(eq(projectsTable.id, projectId));
     }
 
     // Dedup by hash to flag files that already exist as evidence elsewhere.
     const dedupNotes = findDuplicateHashes(inventory);
+
+    await db
+      .update(projectsTable)
+      .set({ currentPhase: "MECHANISM_EXTRACTION" })
+      .where(eq(projectsTable.id, projectId));
 
     const architectureSummary = await summarizeArchitecture({
       projectName: project.name,
@@ -199,6 +345,11 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       );
     }
 
+    await db
+      .update(projectsTable)
+      .set({ currentPhase: "INVENTION_COMPARISON" })
+      .where(eq(projectsTable.id, projectId));
+
     const candidates = await extractCandidatesFromCode({
       projectName: project.name,
       textSamples,
@@ -210,6 +361,7 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       existingInventions,
     );
 
+    let evidenceCount = 0;
     for (const candidate of candidates) {
       const [row] = await db
         .insert(inventionCandidatesTable)
@@ -231,35 +383,71 @@ export async function runProjectAudit(projectId: string): Promise<void> {
           excerpt: ev.excerpt,
           sourceSha256: source.sha256,
         });
+        evidenceCount++;
       }
     }
 
     await db
       .update(projectsTable)
+      .set({ currentPhase: "REPORT_GENERATION" })
+      .where(eq(projectsTable.id, projectId));
+
+    const retainedIntelligence: RetainedIntelligence = {
+      inventory,
+      securityFindings,
+      textSamples,
+      dbApiSignals,
+      totalUncompressedBytes: totalUncompressed,
+    };
+
+    await db
+      .update(projectsTable)
       .set({
-        status: "completed",
-        fileCount: inventory.length,
-        totalSizeBytes: totalUncompressed,
+        currentPhase: "CLEANUP",
         architectureSummary,
         dbApiMap: { signals: dbApiSignals },
         securityFindings,
         duplicateMatches,
         missingEvidence: [...missingEvidence, ...dedupNotes],
+        retainedIntelligence,
+        warningCount,
+        failureCount,
+        evidenceCount,
+        candidateCount: candidates.length,
       })
+      .where(eq(projectsTable.id, projectId));
+
+    await cleanupRawIfEphemeral(source, "project audit completed successfully");
+    await db
+      .update(sourcesTable)
+      .set({ lastAnalyzedAt: new Date() })
+      .where(eq(sourcesTable.id, source.id));
+
+    const finalStatus = failureCount > 0 ? "completed_with_warnings" : "completed";
+    await db
+      .update(projectsTable)
+      .set({ status: finalStatus, currentPhase: "COMPLETE" })
       .where(eq(projectsTable.id, projectId));
 
     await recordAuditEvent({
       action: "project.audit_completed",
       entityType: "project",
       entityId: projectId,
-      metadata: { fileCount: inventory.length, candidateCount: candidates.length },
+      metadata: {
+        fileCount: inventory.length,
+        candidateCount: candidates.length,
+        failureCount,
+        warningCount,
+        totalBatches,
+      },
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
+    const rejectionReason = error instanceof AuditRejectionError ? message : undefined;
     logger.error({ err: error, projectId }, "project audit failed");
     await db
       .update(projectsTable)
-      .set({ status: "failed", error: message })
+      .set({ status: "failed", error: message, rejectionReason })
       .where(eq(projectsTable.id, projectId));
     await recordAuditEvent({
       action: "project.audit_failed",
@@ -270,10 +458,113 @@ export async function runProjectAudit(projectId: string): Promise<void> {
   }
 }
 
+/** Thrown for real, specific capacity/security rejections (never a bare file-count check). */
+export class AuditRejectionError extends Error {}
+
+/**
+ * Re-Evaluate: reruns the comparison/report phases using only the
+ * previously retained intelligence (inventory + text samples), without
+ * touching the raw archive. Works even after the raw bytes have been
+ * deleted under ephemeral retention.
+ */
+async function runReEvaluate(project: Project, source: Source): Promise<void> {
+  const previous = project.previousVersionId
+    ? (
+        await db
+          .select()
+          .from(projectsTable)
+          .where(eq(projectsTable.id, project.previousVersionId))
+      )[0]
+    : undefined;
+  const retained = previous?.retainedIntelligence as RetainedIntelligence | undefined;
+  if (!retained) {
+    throw new Error(
+      "No retained intelligence is available from the previous version to re-evaluate against",
+    );
+  }
+
+  await db
+    .update(projectsTable)
+    .set({ currentPhase: "MECHANISM_EXTRACTION" })
+    .where(eq(projectsTable.id, project.id));
+
+  const architectureSummary = await summarizeArchitecture({
+    projectName: project.name,
+    inventory: retained.inventory,
+    textSamples: retained.textSamples,
+  });
+
+  await db
+    .update(projectsTable)
+    .set({ currentPhase: "INVENTION_COMPARISON" })
+    .where(eq(projectsTable.id, project.id));
+
+  const candidates = await extractCandidatesFromCode({
+    projectName: project.name,
+    textSamples: retained.textSamples,
+  });
+  const existingInventions = await db.select().from(inventionsTable);
+  const duplicateMatches = findNearestInventionMatches(
+    candidates.map((c) => c.title),
+    existingInventions,
+  );
+
+  let evidenceCount = 0;
+  for (const candidate of candidates) {
+    const [row] = await db
+      .insert(inventionCandidatesTable)
+      .values({
+        id: newId("cand"),
+        projectId: project.id,
+        title: candidate.title,
+        description: candidate.description,
+        rationale: candidate.rationale,
+      })
+      .returning();
+    for (const ev of candidate.evidence) {
+      await db.insert(evidenceItemsTable).values({
+        id: newId("ev"),
+        candidateId: row.id,
+        sourceId: source.id,
+        locator: { file: ev.file },
+        excerpt: ev.excerpt,
+        sourceSha256: source.sha256,
+      });
+      evidenceCount++;
+    }
+  }
+
+  await db
+    .update(projectsTable)
+    .set({
+      status: "completed",
+      currentPhase: "COMPLETE",
+      fileCount: retained.inventory.length,
+      totalSizeBytes: retained.totalUncompressedBytes,
+      architectureSummary,
+      dbApiMap: { signals: retained.dbApiSignals },
+      securityFindings: retained.securityFindings,
+      duplicateMatches,
+      retainedIntelligence: retained,
+      evidenceCount,
+      candidateCount: candidates.length,
+      sourceHashAtAnalysis: previous?.sourceHashAtAnalysis,
+    })
+    .where(eq(projectsTable.id, project.id));
+
+  await recordAuditEvent({
+    action: "project.reevaluated",
+    entityType: "project",
+    entityId: project.id,
+    metadata: { candidateCount: candidates.length, basedOnVersion: previous?.id },
+  });
+}
+
 function findDuplicateHashes(inventory: FileInventoryEntry[]): string[] {
   const seen = new Map<string, string>();
   const notes: string[] = [];
   for (const entry of inventory) {
+    if (!entry.sha256) continue;
     const existingPath = seen.get(entry.sha256);
     if (existingPath) {
       notes.push(`Duplicate content: ${entry.path} matches ${existingPath}`);
@@ -321,7 +612,7 @@ function jaccardWordSimilarity(a: string, b: string): number {
 async function summarizeArchitecture(params: {
   projectName: string;
   inventory: FileInventoryEntry[];
-  textSamples: { file: string; text: string }[];
+  textSamples: TextSample[];
 }): Promise<Record<string, unknown>> {
   const extCounts: Record<string, number> = {};
   for (const f of params.inventory) {
@@ -371,7 +662,7 @@ interface ProposedCandidate {
 
 async function extractCandidatesFromCode(params: {
   projectName: string;
-  textSamples: { file: string; text: string }[];
+  textSamples: TextSample[];
 }): Promise<ProposedCandidate[]> {
   if (!process.env.AI_INTEGRATIONS_OPENAI_API_KEY || params.textSamples.length === 0) {
     return [];

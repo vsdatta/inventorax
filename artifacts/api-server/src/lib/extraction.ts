@@ -9,6 +9,7 @@ import {
 import { ObjectStorageService } from "./objectStorage";
 import { newId } from "./ids";
 import { recordAuditEvent } from "./audit";
+import { cleanupRawIfEphemeral } from "./sourceRetention";
 import { logger } from "./logger";
 
 const objectStorageService = new ObjectStorageService();
@@ -166,8 +167,10 @@ export async function runExtractionJob(jobId: string): Promise<void> {
 
     await db
       .update(sourcesTable)
-      .set({ status: "processed" })
+      .set({ status: "processed", lastAnalyzedAt: new Date() })
       .where(eq(sourcesTable.id, source.id));
+
+    await cleanupRawIfEphemeral(source, "extraction completed successfully");
 
     await recordAuditEvent({
       action: "extraction.succeeded",

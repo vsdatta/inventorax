@@ -26,6 +26,14 @@ export const sourcesTable = pgTable("sources", {
   // { provider: "google_drive", fileId, webViewLink, md5Checksum,
   //   modifiedTime, syncedAt }
   driveMetadata: jsonb("drive_metadata"),
+  // ephemeral: raw bytes are deleted once processing succeeds, keeping only
+  // derived intelligence. retained: raw bytes are kept indefinitely.
+  retentionMode: text("retention_mode").notNull().default("ephemeral"), // ephemeral|retained
+  rawDeletedAt: timestamp("raw_deleted_at", { withTimezone: true }),
+  // Deletion receipt proving what was deleted and why, e.g.
+  // { sha256, objectPath, deletedAt, reason }. Null until deleted.
+  rawDeletionReceipt: jsonb("raw_deletion_receipt"),
+  lastAnalyzedAt: timestamp("last_analyzed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
