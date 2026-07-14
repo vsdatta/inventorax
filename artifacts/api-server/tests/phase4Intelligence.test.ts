@@ -305,6 +305,130 @@ describe("GET /api/projects/:id/architecture-map", () => {
   });
 });
 
+describe("GET /api/projects/:id/architecture-map/export/:format", () => {
+  async function seedArchitectureMapFixture() {
+    const fakeProjectId = newId("proj");
+    const [sharedSym, authOnlySym] = await db
+      .insert(codeSymbolsTable)
+      .values([
+        {
+          id: newId("sym"),
+          projectId: fakeProjectId,
+          filePath: "src/routes/auth.ts",
+          symbolType: "api_endpoint",
+          name: "POST /login",
+          description: "Login endpoint",
+          excerpt: "router.post('/login'",
+        },
+        {
+          id: newId("sym"),
+          projectId: fakeProjectId,
+          filePath: "src/services/authService.ts",
+          symbolType: "class",
+          name: "AuthService",
+          description: "Authentication service",
+          excerpt: "class AuthService {",
+        },
+      ])
+      .returning();
+    // A second symbol in the same file as sharedSym, so the "Auth API" and
+    // "Auth Service" components below share evidence in src/routes/auth.ts
+    // and should produce a derived edge.
+    const [routeHandlerSym] = await db
+      .insert(codeSymbolsTable)
+      .values({
+        id: newId("sym"),
+        projectId: fakeProjectId,
+        filePath: "src/routes/auth.ts",
+        symbolType: "function",
+        name: "handleLogin",
+        description: "Login handler",
+        excerpt: "function handleLogin(",
+      })
+      .returning();
+
+    const [apiComponent] = await db
+      .insert(architectureComponentsTable)
+      .values({
+        id: newId("arch"),
+        projectId: fakeProjectId,
+        layer: "backend",
+        name: "Auth API",
+        description: "HTTP layer for authentication",
+        evidenceSymbolIds: [sharedSym.id],
+      })
+      .returning();
+    const [serviceComponent] = await db
+      .insert(architectureComponentsTable)
+      .values({
+        id: newId("arch"),
+        projectId: fakeProjectId,
+        layer: "backend",
+        name: "Auth Service",
+        description: "Core authentication logic",
+        evidenceSymbolIds: [authOnlySym.id, routeHandlerSym.id],
+      })
+      .returning();
+
+    return { fakeProjectId, symbolIds: [sharedSym.id, authOnlySym.id, routeHandlerSym.id], componentIds: [apiComponent.id, serviceComponent.id] };
+  }
+
+  async function cleanupArchitectureMapFixture(fixture: Awaited<ReturnType<typeof seedArchitectureMapFixture>>) {
+    await db.delete(architectureComponentsTable).where(eq(architectureComponentsTable.projectId, fixture.fakeProjectId));
+    for (const id of fixture.symbolIds) {
+      await db.delete(codeSymbolsTable).where(eq(codeSymbolsTable.id, id));
+    }
+  }
+
+  it("exports JSON with components and a derived shared-file relationship edge", async () => {
+    const fixture = await seedArchitectureMapFixture();
+    const res = await as(app, "test_founder")
+      .get(`/api/projects/${fixture.fakeProjectId}/architecture-map/export/json`);
+    expect(res.status).toBe(200);
+    expect(res.body.projectId).toBe(fixture.fakeProjectId);
+    expect(res.body.components).toHaveLength(2);
+    expect(res.body.edges).toHaveLength(1);
+    expect(res.body.edges[0].sharedFiles).toEqual(["src/routes/auth.ts"]);
+    await cleanupArchitectureMapFixture(fixture);
+  });
+
+  it("exports a well-formed CSV with one row per component", async () => {
+    const fixture = await seedArchitectureMapFixture();
+    const res = await as(app, "test_founder")
+      .get(`/api/projects/${fixture.fakeProjectId}/architecture-map/export/csv`);
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("text/csv");
+    const lines = res.text.trim().split("\n");
+    expect(lines[0]).toBe("id,layer,name,description,evidenceSymbolNames,evidenceFiles");
+    expect(lines).toHaveLength(3); // header + 2 components
+    expect(res.text).toContain("Auth API");
+    expect(res.text).toContain("Auth Service");
+    await cleanupArchitectureMapFixture(fixture);
+  });
+
+  it("exports Markdown with a components table and a relationships section", async () => {
+    const fixture = await seedArchitectureMapFixture();
+    const res = await as(app, "test_founder")
+      .get(`/api/projects/${fixture.fakeProjectId}/architecture-map/export/md`);
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("text/markdown");
+    expect(res.text).toContain("# Architecture map export");
+    expect(res.text).toContain("| Auth API |");
+    expect(res.text).toContain("## Relationships");
+    expect(res.text).toContain("Auth API");
+    expect(res.text).toContain("Auth Service");
+    await cleanupArchitectureMapFixture(fixture);
+  });
+
+  it("rejects an unsupported format", async () => {
+    const fixture = await seedArchitectureMapFixture();
+    const res = await as(app, "test_founder")
+      .get(`/api/projects/${fixture.fakeProjectId}/architecture-map/export/pdf`);
+    expect(res.status).toBe(400);
+    await cleanupArchitectureMapFixture(fixture);
+  });
+});
+
 describe("GET /api/projects codeSymbolCount", () => {
   async function seedCompletedProject() {
     const source = await seedSource();

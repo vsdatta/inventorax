@@ -3,7 +3,7 @@ import type { CodeSymbol, ArchitectureComponent } from '@workspace/api-client-re
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ScanSearch } from 'lucide-react';
+import { ScanSearch, Download } from 'lucide-react';
 
 const LAYER_COLOR: Record<string, string> = {
   frontend: 'bg-blue-50 text-blue-700 border-blue-200',
@@ -13,6 +13,129 @@ const LAYER_COLOR: Record<string, string> = {
   infra: 'bg-gray-50 text-gray-700 border-gray-200',
   other: 'bg-gray-50 text-gray-600 border-gray-200',
 };
+
+const LAYER_ORDER = ['frontend', 'backend', 'database', 'integration', 'infra', 'other'];
+const LAYER_STROKE: Record<string, string> = {
+  frontend: '#1d4ed8',
+  backend: '#15803d',
+  database: '#b45309',
+  integration: '#7e22ce',
+  infra: '#374151',
+  other: '#4b5563',
+};
+
+function architectureExportUrl(projectId: string, format: 'json' | 'csv' | 'md'): string {
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+  return `${base}api/projects/${projectId}/architecture-map/export/${format}`;
+}
+
+type EnrichedArchComponent = ArchitectureComponent & { evidenceSymbols?: CodeSymbol[] };
+
+/**
+ * Basic static node/edge diagram: components laid out in columns by layer,
+ * with lines drawn between components that cite evidence in the same file
+ * (the same "shared file" relationship signal used by the backend export).
+ * Not an interactive graph editor — just enough to see the shape of the
+ * architecture at a glance.
+ */
+function ArchitectureMapDiagram({ components }: { components: EnrichedArchComponent[] }) {
+  const columnWidth = 190;
+  const nodeHeight = 44;
+  const rowGap = 16;
+  const topPadding = 30;
+
+  const columns = LAYER_ORDER.map((layer) => components.filter((c) => c.layer === layer)).filter(
+    (col) => col.length > 0,
+  );
+  const usedLayers = LAYER_ORDER.filter((layer) => components.some((c) => c.layer === layer));
+  const maxRows = Math.max(1, ...columns.map((c) => c.length));
+  const width = Math.max(1, usedLayers.length) * columnWidth + 20;
+  const height = topPadding + maxRows * (nodeHeight + rowGap) + 20;
+
+  const positions = new Map<string, { x: number; y: number; layer: string }>();
+  usedLayers.forEach((layer, colIndex) => {
+    const colComponents = components.filter((c) => c.layer === layer);
+    colComponents.forEach((c, rowIndex) => {
+      positions.set(c.id, {
+        x: colIndex * columnWidth + columnWidth / 2 + 10,
+        y: topPadding + rowIndex * (nodeHeight + rowGap) + nodeHeight / 2,
+        layer,
+      });
+    });
+  });
+
+  const edges: { from: string; to: string }[] = [];
+  for (let i = 0; i < components.length; i++) {
+    for (let j = i + 1; j < components.length; j++) {
+      const a = components[i];
+      const b = components[j];
+      const filesA = new Set((a.evidenceSymbols ?? []).map((s) => s.filePath));
+      const filesB = new Set((b.evidenceSymbols ?? []).map((s) => s.filePath));
+      const shared = [...filesA].some((f) => filesB.has(f));
+      if (shared) edges.push({ from: a.id, to: b.id });
+    }
+  }
+
+  const nodeWidth = columnWidth - 24;
+
+  return (
+    <div className="overflow-x-auto border rounded-md bg-gray-50/50 p-2">
+      <svg width={width} height={height} role="img" aria-label="Architecture map diagram">
+        {usedLayers.map((layer, colIndex) => (
+          <text
+            key={layer}
+            x={colIndex * columnWidth + columnWidth / 2 + 10}
+            y={16}
+            textAnchor="middle"
+            className="text-[10px] uppercase fill-gray-400 font-medium"
+          >
+            {layer}
+          </text>
+        ))}
+        {edges.map((e, i) => {
+          const from = positions.get(e.from);
+          const to = positions.get(e.to);
+          if (!from || !to) return null;
+          return (
+            <line
+              key={i}
+              x1={from.x}
+              y1={from.y}
+              x2={to.x}
+              y2={to.y}
+              stroke="#94a3b8"
+              strokeWidth={1.5}
+              strokeDasharray="4 3"
+            />
+          );
+        })}
+        {components.map((c) => {
+          const pos = positions.get(c.id);
+          if (!pos) return null;
+          const stroke = LAYER_STROKE[c.layer] ?? LAYER_STROKE.other;
+          const label = c.name.length > 22 ? `${c.name.slice(0, 21)}…` : c.name;
+          return (
+            <g key={c.id}>
+              <rect
+                x={pos.x - nodeWidth / 2}
+                y={pos.y - nodeHeight / 2}
+                width={nodeWidth}
+                height={nodeHeight}
+                rx={6}
+                fill="white"
+                stroke={stroke}
+                strokeWidth={1.5}
+              />
+              <text x={pos.x} y={pos.y + 4} textAnchor="middle" className="text-[11px] fill-gray-800 font-medium">
+                {label}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
 
 function SymbolBadge({ type }: { type: string }) {
   const colors: Record<string, string> = {
@@ -79,13 +202,28 @@ export function ProjectCodeIntelligenceSection({
       {hasComponents && (
         <Card>
           <CardHeader>
-            <CardTitle>Architecture map ({archMap.data?.length ?? 0} components)</CardTitle>
-            <p className="text-xs text-gray-500">
-              Grounded from {symbols.data?.length ?? 0} code symbols extracted in this audit.
-              Each component cites the real symbols it was derived from.
-            </p>
+            <div className="flex items-start justify-between flex-wrap gap-2">
+              <div>
+                <CardTitle>Architecture map ({archMap.data?.length ?? 0} components)</CardTitle>
+                <p className="text-xs text-gray-500 mt-1">
+                  Grounded from {symbols.data?.length ?? 0} code symbols extracted in this audit.
+                  Each component cites the real symbols it was derived from.
+                </p>
+              </div>
+              <div className="flex gap-1.5">
+                {(['json', 'csv', 'md'] as const).map((format) => (
+                  <Button key={format} size="sm" variant="outline" asChild>
+                    <a href={architectureExportUrl(projectId, format)} download>
+                      <Download className="h-3 w-3 mr-1" />
+                      {format.toUpperCase()}
+                    </a>
+                  </Button>
+                ))}
+              </div>
+            </div>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-4">
+            <ArchitectureMapDiagram components={archMap.data ?? []} />
             {(archMap.data ?? []).map((c) => (
               <div key={c.id} className={`rounded-md border p-3 space-y-2 ${LAYER_COLOR[c.layer] ?? LAYER_COLOR.other}`}>
                 <div className="flex items-center gap-2 flex-wrap">

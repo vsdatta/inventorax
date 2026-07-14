@@ -301,6 +301,28 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/ArchitectureComponent" }
 
+  /projects/{id}/architecture-map/export/{format}:
+    get:
+      operationId: exportProjectArchitectureMap
+      tags: [code-intelligence]
+      summary: Export a project's architecture map (components + derived relationships) as JSON, CSV, or Markdown
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: format
+          in: path
+          required: true
+          schema: { type: string, enum: [json, csv, md] }
+      responses:
+        "200":
+          description: Architecture map export file
+          content:
+            application/json: { schema: {} }
+            text/csv: { schema: { type: string } }
+            text/markdown: { schema: { type: string } }
+
   /projects/{id}/reaudit:
     post:
       operationId: reauditProject

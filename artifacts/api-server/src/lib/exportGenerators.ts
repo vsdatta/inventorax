@@ -15,7 +15,7 @@ async function putBuffer(buffer: Buffer, contentType: string): Promise<string> {
   return objectStorageService.normalizeObjectEntityPath(uploadUrl);
 }
 
-function toCsv(rows: Record<string, unknown>[]): string {
+export function toCsv(rows: Record<string, unknown>[]): string {
   if (rows.length === 0) return "";
   const headers = Object.keys(rows[0]);
   const escape = (v: unknown) => {
@@ -29,7 +29,7 @@ function toCsv(rows: Record<string, unknown>[]): string {
   return lines.join("\n");
 }
 
-function toMarkdownTable(rows: Record<string, unknown>[]): string {
+export function toMarkdownTable(rows: Record<string, unknown>[]): string {
   if (rows.length === 0) return "_No records._\n";
   const headers = Object.keys(rows[0]);
   const lines = [
