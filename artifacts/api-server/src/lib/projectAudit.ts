@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { eq, and } from "drizzle-orm";
+import { eq, and, ne } from "drizzle-orm";
 import {
   db,
   projectsTable,
@@ -48,6 +48,34 @@ const PHASES = [
   "COMPLETE",
 ] as const;
 type Phase = (typeof PHASES)[number];
+
+// Mirrors the project's fine-grained pipeline phase onto the source's own
+// lifecycle status, so the Source Vault shows what's actually happening
+// (inventory scan / code analysis / architecture analysis) instead of a
+// generic "processing" spinner for the whole audit duration.
+const PHASE_TO_SOURCE_STATUS: Record<Phase, string> = {
+  ARCHIVE_INVENTORY: "inventory_scan",
+  FILE_CLASSIFICATION: "inventory_scan",
+  HIGH_PRIORITY_EXTRACTION: "code_analysis",
+  MECHANISM_EXTRACTION: "architecture_analysis",
+  INVENTION_COMPARISON: "architecture_analysis",
+  REPORT_GENERATION: "architecture_analysis",
+  CLEANUP: "architecture_analysis",
+  COMPLETE: "processed",
+};
+
+/**
+ * Advances the source's own lifecycle status to mirror the audit phase.
+ * Never overrides a manually "archived" source — archiving is a deliberate
+ * founder action and should stick even if a stale re-audit is still in
+ * flight.
+ */
+async function setSourcePhaseStatus(sourceId: string, phase: Phase): Promise<void> {
+  await db
+    .update(sourcesTable)
+    .set({ status: PHASE_TO_SOURCE_STATUS[phase] })
+    .where(and(eq(sourcesTable.id, sourceId), ne(sourcesTable.status, "archived")));
+}
 
 interface FileInventoryEntry {
   path: string;
@@ -110,6 +138,8 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       await runReEvaluate(project, source);
       return;
     }
+
+    await setSourcePhaseStatus(source.id, "ARCHIVE_INVENTORY");
 
     if (source.rawDeletedAt) {
       throw new AuditRejectionError(
@@ -219,6 +249,7 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       .update(projectsTable)
       .set({ currentPhase: "HIGH_PRIORITY_EXTRACTION", totalBatches })
       .where(eq(projectsTable.id, projectId));
+    await setSourcePhaseStatus(source.id, "HIGH_PRIORITY_EXTRACTION");
 
     // --- Phase 3: batched, checkpointed extraction ---
     const textSamples: TextSample[] = [];
@@ -333,6 +364,7 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       .update(projectsTable)
       .set({ currentPhase: "MECHANISM_EXTRACTION" })
       .where(eq(projectsTable.id, projectId));
+    await setSourcePhaseStatus(source.id, "MECHANISM_EXTRACTION");
 
     const architectureSummary = await summarizeArchitecture({
       projectName: project.name,
@@ -366,6 +398,7 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       .update(projectsTable)
       .set({ currentPhase: "INVENTION_COMPARISON" })
       .where(eq(projectsTable.id, projectId));
+    await setSourcePhaseStatus(source.id, "INVENTION_COMPARISON");
 
     const candidates = await extractCandidatesFromCode({
       projectName: project.name,
@@ -408,6 +441,7 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       .update(projectsTable)
       .set({ currentPhase: "REPORT_GENERATION" })
       .where(eq(projectsTable.id, projectId));
+    await setSourcePhaseStatus(source.id, "REPORT_GENERATION");
 
     const retainedIntelligence: RetainedIntelligence = {
       inventory,
@@ -433,6 +467,7 @@ export async function runProjectAudit(projectId: string): Promise<void> {
         candidateCount: candidates.length,
       })
       .where(eq(projectsTable.id, projectId));
+    await setSourcePhaseStatus(source.id, "CLEANUP");
 
     await cleanupRawIfEphemeral(source, "project audit completed successfully");
     await db
@@ -445,6 +480,7 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       .update(projectsTable)
       .set({ status: finalStatus, currentPhase: "COMPLETE" })
       .where(eq(projectsTable.id, projectId));
+    await setSourcePhaseStatus(source.id, "COMPLETE");
 
     await recordAuditEvent({
       action: "project.audit_completed",
@@ -466,6 +502,10 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       .update(projectsTable)
       .set({ status: "failed", error: message, rejectionReason })
       .where(eq(projectsTable.id, projectId));
+    await db
+      .update(sourcesTable)
+      .set({ status: "failed" })
+      .where(and(eq(sourcesTable.id, project.sourceId), ne(sourcesTable.status, "archived")));
     await recordAuditEvent({
       action: "project.audit_failed",
       entityType: "project",
@@ -504,6 +544,7 @@ async function runReEvaluate(project: Project, source: Source): Promise<void> {
     .update(projectsTable)
     .set({ currentPhase: "MECHANISM_EXTRACTION" })
     .where(eq(projectsTable.id, project.id));
+  await setSourcePhaseStatus(source.id, "MECHANISM_EXTRACTION");
 
   const architectureSummary = await summarizeArchitecture({
     projectName: project.name,
@@ -530,6 +571,7 @@ async function runReEvaluate(project: Project, source: Source): Promise<void> {
     .update(projectsTable)
     .set({ currentPhase: "INVENTION_COMPARISON" })
     .where(eq(projectsTable.id, project.id));
+  await setSourcePhaseStatus(source.id, "INVENTION_COMPARISON");
 
   const candidates = await extractCandidatesFromCode({
     projectName: project.name,
@@ -583,6 +625,7 @@ async function runReEvaluate(project: Project, source: Source): Promise<void> {
       sourceHashAtAnalysis: previous?.sourceHashAtAnalysis,
     })
     .where(eq(projectsTable.id, project.id));
+  await setSourcePhaseStatus(source.id, "COMPLETE");
 
   await recordAuditEvent({
     action: "project.reevaluated",

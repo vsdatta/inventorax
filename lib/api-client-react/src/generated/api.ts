@@ -674,6 +674,77 @@ export const useRetryExtraction = <TError = ErrorType<unknown>,
       return useMutation(getRetryExtractionMutationOptions(options));
     }
 
+export const getArchiveSourceUrl = (id: string,) => {
+
+
+
+
+  return `/api/sources/${id}/archive`
+}
+
+/**
+ * @summary Archive a source (manual terminal lifecycle state)
+ */
+export const archiveSource = async (id: string, options?: RequestInit): Promise<Source> => {
+
+  return customFetch<Source>(getArchiveSourceUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getArchiveSourceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveSource>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof archiveSource>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['archiveSource'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof archiveSource>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  archiveSource(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ArchiveSourceMutationResult = NonNullable<Awaited<ReturnType<typeof archiveSource>>>
+
+    export type ArchiveSourceMutationError = ErrorType<void>
+
+    /**
+ * @summary Archive a source (manual terminal lifecycle state)
+ */
+export const useArchiveSource = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveSource>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof archiveSource>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getArchiveSourceMutationOptions(options));
+    }
+
 export const getListProjectsUrl = () => {
 
 

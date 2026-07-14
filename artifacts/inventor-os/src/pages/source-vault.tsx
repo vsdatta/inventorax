@@ -9,6 +9,7 @@ import {
   useImportDriveFile,
   usePreviewCloudLink,
   useImportCloudLink,
+  useArchiveSource,
 } from '@workspace/api-client-react';
 import type {
   SourceInputSourceType,
@@ -37,8 +38,15 @@ import {
 } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import { useToast } from '@/hooks/use-toast';
-import { formatBytes, formatDate, statusTone, sourceTypeFromFilename, sha256Hex } from '@/lib/format';
-import { Upload, Loader2, HardDriveDownload, Link2, ShieldAlert, CheckCircle2, XCircle } from 'lucide-react';
+import {
+  formatBytes,
+  formatDate,
+  statusTone,
+  sourceTypeFromFilename,
+  sha256Hex,
+  humanizeLifecycleStatus,
+} from '@/lib/format';
+import { Upload, Loader2, HardDriveDownload, Link2, ShieldAlert, CheckCircle2, XCircle, Archive } from 'lucide-react';
 
 const LINK_TYPE_LABEL: Record<string, string> = {
   drive_file: 'Google Drive file',
@@ -211,11 +219,21 @@ function CloudLinkPanel({ onImported }: { onImported: () => void }) {
   );
 }
 
-type LifecycleFilter = 'all' | 'analyzed' | 'never_analyzed' | 'failed' | 'changed' | 'retained' | 'ephemeral' | 'raw_deleted';
+type LifecycleFilter =
+  | 'all'
+  | 'analyzed'
+  | 'never_analyzed'
+  | 'failed'
+  | 'changed'
+  | 'retained'
+  | 'ephemeral'
+  | 'raw_deleted'
+  | 'archived';
 
 function sourceLifecycleTags(source: Source, latestProjectHash: string | undefined | null): LifecycleFilter[] {
   const tags: LifecycleFilter[] = [];
   if (source.status === 'failed') tags.push('failed');
+  if (source.status === 'archived') tags.push('archived');
   if (source.lastAnalyzedAt) tags.push('analyzed');
   else tags.push('never_analyzed');
   if (source.retentionMode === 'retained') tags.push('retained');
@@ -223,6 +241,22 @@ function sourceLifecycleTags(source: Source, latestProjectHash: string | undefin
   if (source.rawDeletedAt) tags.push('raw_deleted');
   if (latestProjectHash && latestProjectHash !== source.sha256) tags.push('changed');
   return tags;
+}
+
+// Priority order for the single "display status" badge: a manual archive or
+// a hard failure always wins, then raw-deletion/change-drift overlays (which
+// can co-occur with any pipeline stage), then the source's own status.
+function displayStatus(source: Source, latestProjectHash: string | undefined | null): {
+  label: string;
+  tone: ReturnType<typeof statusTone>;
+} {
+  if (source.status === 'failed') return { label: 'Failed', tone: 'destructive' };
+  if (source.status === 'archived') return { label: 'Archived', tone: 'outline' };
+  if (source.rawDeletedAt) return { label: 'Raw archive deleted', tone: 'outline' };
+  if (latestProjectHash && latestProjectHash !== source.sha256) {
+    return { label: 'Changed — re-audit recommended', tone: 'secondary' };
+  }
+  return { label: humanizeLifecycleStatus(source.status), tone: statusTone(source.status) };
 }
 
 function DriveImportPanel({ onImported }: { onImported: () => void }) {
@@ -293,6 +327,7 @@ export function SourceVaultPage() {
   const projects = useListProjects();
   const requestUploadUrl = useRequestUploadUrl();
   const createSource = useCreateSource();
+  const archiveSource = useArchiveSource();
   const [uploading, setUploading] = useState(false);
   const [filter, setFilter] = useState<LifecycleFilter>('all');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -359,6 +394,20 @@ export function SourceVaultPage() {
     }
   }
 
+  async function handleArchive(source: Source) {
+    try {
+      await archiveSource.mutateAsync({ id: source.id });
+      toast({ title: 'Archived', description: `${source.filename} was archived.` });
+      sources.refetch();
+    } catch (error) {
+      toast({
+        title: 'Archive failed',
+        description: error instanceof Error ? error.message : 'Unknown error',
+        variant: 'destructive',
+      });
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -396,6 +445,7 @@ export function SourceVaultPage() {
             <SelectItem value="retained">Retained</SelectItem>
             <SelectItem value="ephemeral">Ephemeral</SelectItem>
             <SelectItem value="raw_deleted">Raw deleted</SelectItem>
+            <SelectItem value="archived">Archived</SelectItem>
           </SelectContent>
         </Select>
         <span className="text-xs text-gray-400">{filteredSources.length} of {sources.data?.length ?? 0}</span>
@@ -416,6 +466,7 @@ export function SourceVaultPage() {
                   <TableHead>Hash</TableHead>
                   <TableHead>Last analyzed</TableHead>
                   <TableHead>Ingested</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -423,13 +474,15 @@ export function SourceVaultPage() {
                   filteredSources.map((s) => {
                     const latestHash = latestHashBySourceId.get(s.id);
                     const changed = latestHash && latestHash !== s.sha256;
+                    const display = displayStatus(s, latestHash);
+                    const canArchive = s.status !== 'archived';
                     return (
                       <TableRow key={s.id}>
                         <TableCell className="font-medium text-gray-900">{s.filename}</TableCell>
                         <TableCell className="text-gray-500">{s.sourceType}</TableCell>
                         <TableCell className="text-gray-500">{formatBytes(s.sizeBytes)}</TableCell>
                         <TableCell>
-                          <Badge variant={statusTone(s.status)}>{s.status}</Badge>
+                          <Badge variant={display.tone}>{display.label}</Badge>
                         </TableCell>
                         <TableCell>
                           <Badge variant={s.retentionMode === 'retained' ? 'secondary' : 'outline'}>{s.retentionMode}</Badge>
@@ -453,12 +506,23 @@ export function SourceVaultPage() {
                         </TableCell>
                         <TableCell className="text-gray-500">{formatDate(s.lastAnalyzedAt)}</TableCell>
                         <TableCell className="text-gray-500">{formatDate(s.createdAt)}</TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={!canArchive || archiveSource.isPending}
+                            onClick={() => handleArchive(s)}
+                            title="Archive this source"
+                          >
+                            <Archive className="h-3.5 w-3.5" />
+                          </Button>
+                        </TableCell>
                       </TableRow>
                     );
                   })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={9} className="text-center text-gray-400 py-10">
+                    <TableCell colSpan={10} className="text-center text-gray-400 py-10">
                       {sources.isLoading ? 'Loading…' : 'No sources match this filter.'}
                     </TableCell>
                   </TableRow>

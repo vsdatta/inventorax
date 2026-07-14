@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
-import { formatBytes, formatDate, statusTone } from '@/lib/format';
+import { formatBytes, formatDate, statusTone, humanizeLifecycleStatus } from '@/lib/format';
 import { ArrowLeft, RotateCcw, History, GitCompare, AlertTriangle } from 'lucide-react';
 import { ProjectCodeIntelligenceSection } from './project-code-intelligence';
 
@@ -149,7 +149,9 @@ export function ProjectDetailPage() {
           <CardHeader><CardTitle>Live progress</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <div className="flex items-center justify-between text-sm">
-              <span className="font-medium text-gray-900">{p.currentPhase ?? 'starting…'}</span>
+              <span className="font-medium text-gray-900">
+                {p.currentPhase ? humanizeLifecycleStatus(p.currentPhase) : 'starting…'}
+              </span>
               <span className="text-gray-500">{p.completedBatches} / {p.totalBatches ?? '—'} batches</span>
             </div>
             <Progress value={p.totalBatches ? Math.round((p.completedBatches / p.totalBatches) * 100) : 10} />

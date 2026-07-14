@@ -177,6 +177,25 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ExtractionJob" }
 
+  /sources/{id}/archive:
+    post:
+      operationId: archiveSource
+      tags: [sources]
+      summary: Archive a source (manual terminal lifecycle state)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Archived source
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Source" }
+        "404":
+          description: Not found
+
   /projects:
     get:
       operationId: listProjects
@@ -1553,7 +1572,19 @@ components:
         objectPath: { type: string }
         sourceType: { type: string }
         origin: { type: string }
-        status: { type: string }
+        # Full lifecycle: uploaded (just ingested) -> inventory_scan (archive
+        # central-directory / classification) -> code_analysis (text/code
+        # extraction) -> architecture_analysis (mechanism/component mapping,
+        # comparison, report) -> processed | failed. Non-ZIP sources go
+        # straight from uploaded -> processing -> processed | failed since
+        # they have no sub-phases. archived is a manual terminal state.
+        # "Source changed / re-audit recommended" and "raw archive deleted"
+        # are derived overlays (from sha256 mismatch / rawDeletedAt), not
+        # separate status values, since they can co-occur with any terminal
+        # outcome above.
+        status:
+          type: string
+          enum: [uploaded, inventory_scan, code_analysis, architecture_analysis, processing, processed, archived, failed]
         ingestNotes: { type: ["string", "null"] }
         driveMetadata: {}
         originMetadata: {}

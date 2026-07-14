@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { formatDate, statusTone, sha256Hex } from '@/lib/format';
+import { formatDate, statusTone, sha256Hex, humanizeLifecycleStatus } from '@/lib/format';
 import { Upload, Loader2, RotateCcw, History, GitCompare, ScanSearch } from 'lucide-react';
 
 const COMPLETED_STATUSES = new Set(['completed', 'completed_with_warnings']);
@@ -227,7 +227,9 @@ export function ProjectAuditsPage() {
                       {p.status === 'running' && (
                         <div className="mt-1.5 max-w-40">
                           <Progress value={p.totalBatches ? Math.round((p.completedBatches / p.totalBatches) * 100) : 10} />
-                          <p className="text-xs text-gray-400 mt-0.5">{p.currentPhase ?? 'starting…'}</p>
+                          <p className="text-xs text-gray-400 mt-0.5">
+                            {p.currentPhase ? humanizeLifecycleStatus(p.currentPhase) : 'starting…'}
+                          </p>
                         </div>
                       )}
                       {p.error && (

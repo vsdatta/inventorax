@@ -18,6 +18,20 @@ export interface User {
   createdAt: string;
 }
 
+export type SourceStatus = typeof SourceStatus[keyof typeof SourceStatus];
+
+
+export const SourceStatus = {
+  uploaded: 'uploaded',
+  inventory_scan: 'inventory_scan',
+  code_analysis: 'code_analysis',
+  architecture_analysis: 'architecture_analysis',
+  processing: 'processing',
+  processed: 'processed',
+  archived: 'archived',
+  failed: 'failed',
+} as const;
+
 export type SourceRetentionMode = typeof SourceRetentionMode[keyof typeof SourceRetentionMode];
 
 
@@ -36,7 +50,7 @@ export interface Source {
   objectPath: string;
   sourceType: string;
   origin: string;
-  status: string;
+  status: SourceStatus;
   /** @nullable */
   ingestNotes?: string | null;
   driveMetadata?: unknown;

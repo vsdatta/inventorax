@@ -47,7 +47,7 @@ export const ListSourcesResponseItem = zod.object({
   "objectPath": zod.string(),
   "sourceType": zod.string(),
   "origin": zod.string(),
-  "status": zod.string(),
+  "status": zod.enum(['uploaded', 'inventory_scan', 'code_analysis', 'architecture_analysis', 'processing', 'processed', 'archived', 'failed']),
   "ingestNotes": zod.string().nullish(),
   "driveMetadata": zod.unknown().optional(),
   "originMetadata": zod.unknown().optional(),
@@ -90,7 +90,7 @@ export const CreateSourceResponse = zod.object({
   "objectPath": zod.string(),
   "sourceType": zod.string(),
   "origin": zod.string(),
-  "status": zod.string(),
+  "status": zod.enum(['uploaded', 'inventory_scan', 'code_analysis', 'architecture_analysis', 'processing', 'processed', 'archived', 'failed']),
   "ingestNotes": zod.string().nullish(),
   "driveMetadata": zod.unknown().optional(),
   "originMetadata": zod.unknown().optional(),
@@ -120,7 +120,7 @@ export const GetSourceResponse = zod.object({
   "objectPath": zod.string(),
   "sourceType": zod.string(),
   "origin": zod.string(),
-  "status": zod.string(),
+  "status": zod.enum(['uploaded', 'inventory_scan', 'code_analysis', 'architecture_analysis', 'processing', 'processed', 'archived', 'failed']),
   "ingestNotes": zod.string().nullish(),
   "driveMetadata": zod.unknown().optional(),
   "originMetadata": zod.unknown().optional(),
@@ -171,6 +171,36 @@ export const RetryExtractionResponse = zod.object({
   "startedAt": zod.coerce.date().nullish(),
   "finishedAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Archive a source (manual terminal lifecycle state)
+ */
+export const ArchiveSourceParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ArchiveSourceResponse = zod.object({
+  "id": zod.string(),
+  "uploadedBy": zod.string(),
+  "filename": zod.string(),
+  "mimeType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "objectPath": zod.string(),
+  "sourceType": zod.string(),
+  "origin": zod.string(),
+  "status": zod.enum(['uploaded', 'inventory_scan', 'code_analysis', 'architecture_analysis', 'processing', 'processed', 'archived', 'failed']),
+  "ingestNotes": zod.string().nullish(),
+  "driveMetadata": zod.unknown().optional(),
+  "originMetadata": zod.unknown().optional(),
+  "retentionMode": zod.enum(['ephemeral', 'retained']),
+  "rawDeletedAt": zod.coerce.date().nullish(),
+  "rawDeletionReceipt": zod.unknown().optional(),
+  "lastAnalyzedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
 })
 
 
@@ -1382,7 +1412,7 @@ export const ImportDriveFileResponse = zod.object({
   "objectPath": zod.string(),
   "sourceType": zod.string(),
   "origin": zod.string(),
-  "status": zod.string(),
+  "status": zod.enum(['uploaded', 'inventory_scan', 'code_analysis', 'architecture_analysis', 'processing', 'processed', 'archived', 'failed']),
   "ingestNotes": zod.string().nullish(),
   "driveMetadata": zod.unknown().optional(),
   "originMetadata": zod.unknown().optional(),
@@ -1476,7 +1506,7 @@ export const ImportCloudLinkResponse = zod.object({
   "objectPath": zod.string(),
   "sourceType": zod.string(),
   "origin": zod.string(),
-  "status": zod.string(),
+  "status": zod.enum(['uploaded', 'inventory_scan', 'code_analysis', 'architecture_analysis', 'processing', 'processed', 'archived', 'failed']),
   "ingestNotes": zod.string().nullish(),
   "driveMetadata": zod.unknown().optional(),
   "originMetadata": zod.unknown().optional(),

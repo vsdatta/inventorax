@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { SourceRetentionMode } from './sourceRetentionMode';
+import type { SourceStatus } from './sourceStatus';
 
 export interface Source {
   id: string;
@@ -17,7 +18,7 @@ export interface Source {
   objectPath: string;
   sourceType: string;
   origin: string;
-  status: string;
+  status: SourceStatus;
   /** @nullable */
   ingestNotes?: string | null;
   driveMetadata?: unknown;

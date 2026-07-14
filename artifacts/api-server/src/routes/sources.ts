@@ -6,6 +6,7 @@ import {
   extractionJobsTable,
 } from "@workspace/db";
 import {
+  ArchiveSourceParams,
   CreateSourceBody,
   GetSourceParams,
   ListExtractionJobsForSourceParams,
@@ -159,6 +160,43 @@ router.post(
     });
 
     res.status(201).json(job);
+  },
+);
+
+router.post(
+  "/sources/:id/archive",
+  requireAuth,
+  requireRole(["CONTRIBUTOR", "RESEARCH_REVIEWER", "ADMIN"]),
+  async (req: Request, res: Response): Promise<void> => {
+    const params = ArchiveSourceParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const [source] = await db
+      .select()
+      .from(sourcesTable)
+      .where(eq(sourcesTable.id, params.data.id));
+    if (!source) {
+      res.status(404).json({ error: "Source not found" });
+      return;
+    }
+
+    const [updated] = await db
+      .update(sourcesTable)
+      .set({ status: "archived" })
+      .where(eq(sourcesTable.id, source.id))
+      .returning();
+
+    await recordAuditEvent({
+      actorUserId: req.userId,
+      action: "source.archived",
+      entityType: "source",
+      entityId: source.id,
+      metadata: { filename: source.filename, previousStatus: source.status },
+    });
+
+    res.json(updated);
   },
 );
 
