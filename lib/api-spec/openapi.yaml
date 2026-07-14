@@ -34,6 +34,8 @@ tags:
     description: Entity relationship graph (projects/files/mechanisms/inventions/publications/etc.)
   - name: drive
     description: Google Drive corpus import
+  - name: cloud-links
+    description: Unified Drive/GitHub/Replit link ingestion with dry-run preview
   - name: timeline
     description: Research timeline engine
   - name: research-dna
@@ -650,6 +652,62 @@ paths:
               schema: { $ref: "#/components/schemas/Source" }
         "404":
           description: Drive file not found or not accessible
+
+  /cloud-links/preview:
+    post:
+      operationId: previewCloudLink
+      tags: [cloud-links]
+      summary: Detect a pasted link's type and return a dry-run preview before importing
+      description: >
+        Accepts a Google Drive file/folder link, a GitHub/git repository URL,
+        or a Replit project link. Never imports anything — only classifies
+        the link and reports what would be visible/accessible if imported,
+        including whether a broader Drive permission would be required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CloudLinkInput" }
+      responses:
+        "200":
+          description: Preview of what the link resolves to
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CloudLinkPreview" }
+        "400":
+          description: Link could not be parsed
+
+  /cloud-links/import:
+    post:
+      operationId: importCloudLink
+      tags: [cloud-links]
+      summary: Import a source from a pasted Drive/GitHub/Replit link
+      description: >
+        Routes the link to the appropriate importer. Drive folder links that
+        require a broader OAuth scope than the current drive.file grant are
+        refused unless confirmScopeEscalation is explicitly true (and even
+        then, only proceeds with whatever the existing grant already
+        exposes — this endpoint never triggers a new OAuth consent screen).
+        If a source with the same content hash (or, for GitHub, the same
+        repo+commit) already exists, the existing source is returned as an
+        update instead of creating a duplicate.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CloudLinkImportInput" }
+      responses:
+        "201":
+          description: Imported (or matched an existing) source
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CloudLinkImportResult" }
+        "400":
+          description: Link could not be parsed or is not importable yet
+        "403":
+          description: Requires explicit scope-escalation approval first
+        "404":
+          description: Link target not found or not accessible
 
   /timeline:
     get:
@@ -1289,6 +1347,7 @@ components:
         status: { type: string }
         ingestNotes: { type: ["string", "null"] }
         driveMetadata: {}
+        originMetadata: {}
         retentionMode: { type: string, enum: [ephemeral, retained] }
         rawDeletedAt: { type: ["string", "null"], format: date-time }
         rawDeletionReceipt: {}
@@ -1621,6 +1680,85 @@ components:
       required: [fileId]
       properties:
         fileId: { type: string, minLength: 1 }
+
+    CloudLinkInput:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, minLength: 1 }
+
+    ScopeEscalationRequest:
+      type: object
+      required: [currentPermission, requiredPermission, reason, impact, privacyImplications, revokeInstructions]
+      properties:
+        currentPermission: { type: string }
+        requiredPermission: { type: string }
+        reason: { type: string }
+        impact: { type: string }
+        privacyImplications: { type: string }
+        revokeInstructions: { type: string }
+
+    CloudLinkAccessibleItem:
+      type: object
+      required: [name, accessible]
+      properties:
+        name: { type: string }
+        sizeBytes: { type: ["integer", "null"] }
+        accessible: { type: boolean }
+        reason: { type: ["string", "null"] }
+
+    CloudLinkPreview:
+      type: object
+      required: [linkType, recognized, canImport]
+      properties:
+        linkType: { type: string, enum: [drive_file, drive_folder, github_repo, replit_export, unrecognized] }
+        recognized: { type: boolean }
+        canImport: { type: boolean }
+        guidance: { type: ["string", "null"] }
+        driveFileId: { type: ["string", "null"] }
+        driveFolderId: { type: ["string", "null"] }
+        github:
+          type: ["object", "null"]
+          properties:
+            owner: { type: string }
+            repo: { type: string }
+            ref: { type: ["string", "null"] }
+            defaultBranch: { type: string }
+            private: { type: boolean }
+            htmlUrl: { type: string }
+        scopeEscalation:
+          oneOf:
+            - $ref: "#/components/schemas/ScopeEscalationRequest"
+            - type: "null"
+        dryRun:
+          type: object
+          properties:
+            itemCount: { type: integer }
+            totalSizeBytes: { type: ["integer", "null"] }
+            accessibleItems: { type: array, items: { $ref: "#/components/schemas/CloudLinkAccessibleItem" } }
+            inaccessibleItems: { type: array, items: { $ref: "#/components/schemas/CloudLinkAccessibleItem" } }
+        alreadyIngested:
+          type: ["object", "null"]
+          properties:
+            sourceId: { type: string }
+            filename: { type: string }
+            lastAnalyzedAt: { type: ["string", "null"], format: date-time }
+
+    CloudLinkImportInput:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, minLength: 1 }
+        confirmScopeEscalation: { type: boolean }
+
+    CloudLinkImportResult:
+      type: object
+      required: [source, isDuplicate, isUpdate]
+      properties:
+        source: { $ref: "#/components/schemas/Source" }
+        isDuplicate: { type: boolean }
+        isUpdate: { type: boolean }
+        message: { type: ["string", "null"] }
 
     TimelineEvent:
       type: object

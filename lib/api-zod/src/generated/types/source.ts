@@ -21,6 +21,7 @@ export interface Source {
   /** @nullable */
   ingestNotes?: string | null;
   driveMetadata?: unknown;
+  originMetadata?: unknown;
   retentionMode: SourceRetentionMode;
   /** @nullable */
   rawDeletedAt?: Date | null;

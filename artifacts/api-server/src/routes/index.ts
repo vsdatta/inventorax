@@ -25,6 +25,7 @@ import academicPlansRouter from "./academicPlans";
 import rolesRouter from "./roles";
 import drivePermissionsRouter from "./drivePermissions";
 import docxExportsRouter from "./docxExports";
+import cloudLinksRouter from "./cloudLinks";
 
 const router: IRouter = Router();
 
@@ -54,5 +55,6 @@ router.use(academicPlansRouter);
 router.use(rolesRouter);
 router.use(drivePermissionsRouter);
 router.use(docxExportsRouter);
+router.use(cloudLinksRouter);
 
 export default router;

@@ -7,11 +7,19 @@ import {
   useRequestUploadUrl,
   useListDriveFiles,
   useImportDriveFile,
+  usePreviewCloudLink,
+  useImportCloudLink,
 } from '@workspace/api-client-react';
-import type { SourceInputSourceType, Source } from '@workspace/api-client-react';
+import type {
+  SourceInputSourceType,
+  Source,
+  CloudLinkPreview,
+} from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Select,
   SelectContent,
@@ -30,7 +38,178 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import { useToast } from '@/hooks/use-toast';
 import { formatBytes, formatDate, statusTone, sourceTypeFromFilename, sha256Hex } from '@/lib/format';
-import { Upload, Loader2, HardDriveDownload } from 'lucide-react';
+import { Upload, Loader2, HardDriveDownload, Link2, ShieldAlert, CheckCircle2, XCircle } from 'lucide-react';
+
+const LINK_TYPE_LABEL: Record<string, string> = {
+  drive_file: 'Google Drive file',
+  drive_folder: 'Google Drive folder',
+  github_repo: 'GitHub repository',
+  replit_export: 'Replit project',
+  unrecognized: 'Unrecognized link',
+};
+
+function CloudLinkPanel({ onImported }: { onImported: () => void }) {
+  const [url, setUrl] = useState('');
+  const [preview, setPreview] = useState<CloudLinkPreview | null>(null);
+  const [approveEscalation, setApproveEscalation] = useState(false);
+  const previewMutation = usePreviewCloudLink();
+  const importMutation = useImportCloudLink();
+  const { toast } = useToast();
+
+  async function handlePreview() {
+    if (!url.trim()) return;
+    setApproveEscalation(false);
+    try {
+      const result = await previewMutation.mutateAsync({ data: { url } });
+      setPreview(result);
+    } catch (error) {
+      setPreview(null);
+      toast({
+        title: 'Could not read link',
+        description: error instanceof Error ? error.message : 'Unknown error',
+        variant: 'destructive',
+      });
+    }
+  }
+
+  async function handleImport() {
+    try {
+      const result = await importMutation.mutateAsync({
+        data: { url, confirmScopeEscalation: approveEscalation },
+      });
+      toast({
+        title: result.isDuplicate ? 'Already ingested' : 'Imported',
+        description: result.message ?? result.source.filename,
+      });
+      setUrl('');
+      setPreview(null);
+      setApproveEscalation(false);
+      onImported();
+    } catch (error) {
+      toast({
+        title: 'Import failed',
+        description: error instanceof Error ? error.message : 'Unknown error',
+        variant: 'destructive',
+      });
+    }
+  }
+
+  const scopeEscalation = preview?.scopeEscalation ?? null;
+  const requiresEscalationApproval = Boolean(scopeEscalation) && !preview?.canImport;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Link2 className="h-4 w-4" /> Paste Cloud Folder Link
+        </CardTitle>
+        <p className="text-sm text-gray-500">
+          Paste a Google Drive file/folder link, a GitHub repository URL, or a Replit project link.
+          You'll see a preview before anything is imported.
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex gap-2">
+          <Input
+            placeholder="https://github.com/owner/repo, https://drive.google.com/..., https://replit.com/@..."
+            value={url}
+            onChange={(e) => {
+              setUrl(e.target.value);
+              setPreview(null);
+              setApproveEscalation(false);
+            }}
+          />
+          <Button onClick={handlePreview} disabled={!url.trim() || previewMutation.isPending} variant="outline">
+            {previewMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Preview'}
+          </Button>
+        </div>
+
+        {preview && (
+          <div className="rounded-md border border-gray-200 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                {preview.recognized ? (
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                ) : (
+                  <XCircle className="h-4 w-4 text-red-500" />
+                )}
+                <span className="font-medium text-sm text-gray-900">
+                  {LINK_TYPE_LABEL[preview.linkType] ?? preview.linkType}
+                </span>
+              </div>
+              {preview.github && (
+                <Badge variant="outline">{preview.github.private ? 'private' : 'public'}</Badge>
+              )}
+            </div>
+
+            {preview.guidance && <p className="text-sm text-gray-600">{preview.guidance}</p>}
+
+            {preview.alreadyIngested && (
+              <p className="text-sm text-amber-700">
+                Already ingested as "{preview.alreadyIngested.filename}". Importing again will be treated as an update.
+              </p>
+            )}
+
+            {preview.dryRun && (
+              <div className="text-sm text-gray-700 space-y-1">
+                <p>
+                  <span className="font-medium">{preview.dryRun.itemCount ?? 0}</span> item(s) accessible
+                  {preview.dryRun.totalSizeBytes != null && (
+                    <> &middot; {formatBytes(preview.dryRun.totalSizeBytes)} estimated</>
+                  )}
+                </p>
+                {(preview.dryRun.accessibleItems?.length ?? 0) > 0 && (
+                  <ul className="max-h-32 overflow-y-auto rounded bg-gray-50 p-2 font-mono text-xs text-gray-500 space-y-0.5">
+                    {preview.dryRun.accessibleItems!.slice(0, 20).map((item, i) => (
+                      <li key={i}>{item.name}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
+            {scopeEscalation && (
+              <div className="rounded-md border border-amber-300 bg-amber-50 p-3 space-y-2">
+                <div className="flex items-center gap-2 text-amber-800 font-medium text-sm">
+                  <ShieldAlert className="h-4 w-4" /> Broader Drive permission required
+                </div>
+                <dl className="text-xs text-amber-900 space-y-1">
+                  <div><dt className="inline font-medium">Current permission: </dt><dd className="inline">{scopeEscalation.currentPermission}</dd></div>
+                  <div><dt className="inline font-medium">Required permission: </dt><dd className="inline">{scopeEscalation.requiredPermission}</dd></div>
+                  <div><dt className="inline font-medium">Why: </dt><dd className="inline">{scopeEscalation.reason}</dd></div>
+                  <div><dt className="inline font-medium">Impact: </dt><dd className="inline">{scopeEscalation.impact}</dd></div>
+                  <div><dt className="inline font-medium">Privacy: </dt><dd className="inline">{scopeEscalation.privacyImplications}</dd></div>
+                  <div><dt className="inline font-medium">Revoke anytime: </dt><dd className="inline">{scopeEscalation.revokeInstructions}</dd></div>
+                </dl>
+                <label className="flex items-center gap-2 text-xs text-amber-900 pt-1">
+                  <Checkbox checked={approveEscalation} onCheckedChange={(v) => setApproveEscalation(Boolean(v))} />
+                  I understand the impact and privacy implications above.
+                </label>
+                <p className="text-xs text-amber-700">
+                  Note: this app cannot request the new Google OAuth scope automatically — approval only lets
+                  it use whatever is already visible under the current permission, which is nothing for this folder.
+                </p>
+              </div>
+            )}
+
+            <div className="flex justify-end">
+              <Button
+                onClick={handleImport}
+                disabled={
+                  importMutation.isPending ||
+                  (!preview.canImport && !(scopeEscalation && approveEscalation))
+                }
+              >
+                {importMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                Import
+              </Button>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 type LifecycleFilter = 'all' | 'analyzed' | 'never_analyzed' | 'failed' | 'changed' | 'retained' | 'ephemeral' | 'raw_deleted';
 
@@ -289,6 +468,8 @@ export function SourceVaultPage() {
           </TooltipProvider>
         </CardContent>
       </Card>
+
+      <CloudLinkPanel onImported={() => sources.refetch()} />
 
       <DriveImportPanel onImported={() => sources.refetch()} />
     </div>

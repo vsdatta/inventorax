@@ -40,6 +40,7 @@ export interface Source {
   /** @nullable */
   ingestNotes?: string | null;
   driveMetadata?: unknown;
+  originMetadata?: unknown;
   retentionMode: SourceRetentionMode;
   /** @nullable */
   rawDeletedAt?: string | null;
@@ -531,6 +532,103 @@ export interface DriveFile {
 export interface DriveImportInput {
   /** @minLength 1 */
   fileId: string;
+}
+
+export interface CloudLinkInput {
+  /** @minLength 1 */
+  url: string;
+}
+
+export interface ScopeEscalationRequest {
+  currentPermission: string;
+  requiredPermission: string;
+  reason: string;
+  impact: string;
+  privacyImplications: string;
+  revokeInstructions: string;
+}
+
+export interface CloudLinkAccessibleItem {
+  name: string;
+  /** @nullable */
+  sizeBytes?: number | null;
+  accessible: boolean;
+  /** @nullable */
+  reason?: string | null;
+}
+
+export type CloudLinkPreviewLinkType = typeof CloudLinkPreviewLinkType[keyof typeof CloudLinkPreviewLinkType];
+
+
+export const CloudLinkPreviewLinkType = {
+  drive_file: 'drive_file',
+  drive_folder: 'drive_folder',
+  github_repo: 'github_repo',
+  replit_export: 'replit_export',
+  unrecognized: 'unrecognized',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CloudLinkPreviewGithub = {
+  owner?: string;
+  repo?: string;
+  /** @nullable */
+  ref?: string | null;
+  defaultBranch?: string;
+  private?: boolean;
+  htmlUrl?: string;
+} | null;
+
+export type CloudLinkPreviewDryRun = {
+  itemCount?: number;
+  /** @nullable */
+  totalSizeBytes?: number | null;
+  accessibleItems?: CloudLinkAccessibleItem[];
+  inaccessibleItems?: CloudLinkAccessibleItem[];
+};
+
+/**
+ * @nullable
+ */
+export type CloudLinkPreviewAlreadyIngested = {
+  sourceId?: string;
+  filename?: string;
+  /** @nullable */
+  lastAnalyzedAt?: string | null;
+} | null;
+
+export interface CloudLinkPreview {
+  linkType: CloudLinkPreviewLinkType;
+  recognized: boolean;
+  canImport: boolean;
+  /** @nullable */
+  guidance?: string | null;
+  /** @nullable */
+  driveFileId?: string | null;
+  /** @nullable */
+  driveFolderId?: string | null;
+  /** @nullable */
+  github?: CloudLinkPreviewGithub;
+  scopeEscalation?: ScopeEscalationRequest | null;
+  dryRun?: CloudLinkPreviewDryRun;
+  /** @nullable */
+  alreadyIngested?: CloudLinkPreviewAlreadyIngested;
+}
+
+export interface CloudLinkImportInput {
+  /** @minLength 1 */
+  url: string;
+  confirmScopeEscalation?: boolean;
+}
+
+export interface CloudLinkImportResult {
+  source: Source;
+  isDuplicate: boolean;
+  isUpdate: boolean;
+  /** @nullable */
+  message?: string | null;
 }
 
 export type TimelineEventDateCertainty = typeof TimelineEventDateCertainty[keyof typeof TimelineEventDateCertainty];

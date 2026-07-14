@@ -7,3 +7,5 @@
 - [Reusing existing tables for new features](reuse-existing-tables-source-conflicts.md) — a new route can and should reuse an existing table/enum (e.g. sourceConflicts) instead of creating a parallel one; check generated schema enums before hand-writing frontend option lists.
 - [Object storage scaffold auth gap](object-storage-scaffold-auth-gap.md) — the private-object download route ships with its auth check commented out by default; verify explicitly, never assume.
 - [No interactive browser automation tool](no-interactive-browser-tool.md) — Screenshot is capture-only; verify authenticated flows via backend test-auth bypass, not by claiming full browser E2E.
+- [Drive folder listing error handling parity](drive-folder-error-handling-parity.md) — preview and execute paths calling the same fallible lookup must catch failures identically, or one silently diverges.
+- [GitHub repo ingestion is public-only](github-public-repo-ingestion.md) — no GitHub connector configured; repo import uses only unauthenticated public GitHub endpoints.

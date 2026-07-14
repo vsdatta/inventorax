@@ -50,6 +50,7 @@ export const ListSourcesResponseItem = zod.object({
   "status": zod.string(),
   "ingestNotes": zod.string().nullish(),
   "driveMetadata": zod.unknown().optional(),
+  "originMetadata": zod.unknown().optional(),
   "retentionMode": zod.enum(['ephemeral', 'retained']),
   "rawDeletedAt": zod.coerce.date().nullish(),
   "rawDeletionReceipt": zod.unknown().optional(),
@@ -92,6 +93,7 @@ export const CreateSourceResponse = zod.object({
   "status": zod.string(),
   "ingestNotes": zod.string().nullish(),
   "driveMetadata": zod.unknown().optional(),
+  "originMetadata": zod.unknown().optional(),
   "retentionMode": zod.enum(['ephemeral', 'retained']),
   "rawDeletedAt": zod.coerce.date().nullish(),
   "rawDeletionReceipt": zod.unknown().optional(),
@@ -121,6 +123,7 @@ export const GetSourceResponse = zod.object({
   "status": zod.string(),
   "ingestNotes": zod.string().nullish(),
   "driveMetadata": zod.unknown().optional(),
+  "originMetadata": zod.unknown().optional(),
   "retentionMode": zod.enum(['ephemeral', 'retained']),
   "rawDeletedAt": zod.coerce.date().nullish(),
   "rawDeletionReceipt": zod.unknown().optional(),
@@ -933,12 +936,111 @@ export const ImportDriveFileResponse = zod.object({
   "status": zod.string(),
   "ingestNotes": zod.string().nullish(),
   "driveMetadata": zod.unknown().optional(),
+  "originMetadata": zod.unknown().optional(),
   "retentionMode": zod.enum(['ephemeral', 'retained']),
   "rawDeletedAt": zod.coerce.date().nullish(),
   "rawDeletionReceipt": zod.unknown().optional(),
   "lastAnalyzedAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * Accepts a Google Drive file/folder link, a GitHub/git repository URL, or a Replit project link. Never imports anything — only classifies the link and reports what would be visible/accessible if imported, including whether a broader Drive permission would be required.
+ * @summary Detect a pasted link's type and return a dry-run preview before importing
+ */
+
+
+
+export const PreviewCloudLinkBody = zod.object({
+  "url": zod.string().min(1)
+})
+
+export const PreviewCloudLinkResponse = zod.object({
+  "linkType": zod.enum(['drive_file', 'drive_folder', 'github_repo', 'replit_export', 'unrecognized']),
+  "recognized": zod.boolean(),
+  "canImport": zod.boolean(),
+  "guidance": zod.string().nullish(),
+  "driveFileId": zod.string().nullish(),
+  "driveFolderId": zod.string().nullish(),
+  "github": zod.object({
+  "owner": zod.string().optional(),
+  "repo": zod.string().optional(),
+  "ref": zod.string().nullish(),
+  "defaultBranch": zod.string().optional(),
+  "private": zod.boolean().optional(),
+  "htmlUrl": zod.string().optional()
+}).nullish(),
+  "scopeEscalation": zod.union([zod.object({
+  "currentPermission": zod.string(),
+  "requiredPermission": zod.string(),
+  "reason": zod.string(),
+  "impact": zod.string(),
+  "privacyImplications": zod.string(),
+  "revokeInstructions": zod.string()
+}),zod.null()]).optional(),
+  "dryRun": zod.object({
+  "itemCount": zod.number().optional(),
+  "totalSizeBytes": zod.number().nullish(),
+  "accessibleItems": zod.array(zod.object({
+  "name": zod.string(),
+  "sizeBytes": zod.number().nullish(),
+  "accessible": zod.boolean(),
+  "reason": zod.string().nullish()
+})).optional(),
+  "inaccessibleItems": zod.array(zod.object({
+  "name": zod.string(),
+  "sizeBytes": zod.number().nullish(),
+  "accessible": zod.boolean(),
+  "reason": zod.string().nullish()
+})).optional()
+}).optional(),
+  "alreadyIngested": zod.object({
+  "sourceId": zod.string().optional(),
+  "filename": zod.string().optional(),
+  "lastAnalyzedAt": zod.coerce.date().nullish()
+}).nullish()
+})
+
+
+/**
+ * Routes the link to the appropriate importer. Drive folder links that require a broader OAuth scope than the current drive.file grant are refused unless confirmScopeEscalation is explicitly true (and even then, only proceeds with whatever the existing grant already exposes — this endpoint never triggers a new OAuth consent screen). If a source with the same content hash (or, for GitHub, the same repo+commit) already exists, the existing source is returned as an update instead of creating a duplicate.
+ * @summary Import a source from a pasted Drive/GitHub/Replit link
+ */
+
+
+
+export const ImportCloudLinkBody = zod.object({
+  "url": zod.string().min(1),
+  "confirmScopeEscalation": zod.boolean().optional()
+})
+
+export const ImportCloudLinkResponse = zod.object({
+  "source": zod.object({
+  "id": zod.string(),
+  "uploadedBy": zod.string(),
+  "filename": zod.string(),
+  "mimeType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "objectPath": zod.string(),
+  "sourceType": zod.string(),
+  "origin": zod.string(),
+  "status": zod.string(),
+  "ingestNotes": zod.string().nullish(),
+  "driveMetadata": zod.unknown().optional(),
+  "originMetadata": zod.unknown().optional(),
+  "retentionMode": zod.enum(['ephemeral', 'retained']),
+  "rawDeletedAt": zod.coerce.date().nullish(),
+  "rawDeletionReceipt": zod.unknown().optional(),
+  "lastAnalyzedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),
+  "isDuplicate": zod.boolean(),
+  "isUpdate": zod.boolean(),
+  "message": zod.string().nullish()
 })
 
 

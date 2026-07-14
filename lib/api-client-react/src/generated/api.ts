@@ -26,6 +26,10 @@ import type {
   CandidateReviewInput,
   Citation,
   CitationInput,
+  CloudLinkImportInput,
+  CloudLinkImportResult,
+  CloudLinkInput,
+  CloudLinkPreview,
   CompareInventionsInput,
   ConflictScanResult,
   DissertationPlan,
@@ -2553,6 +2557,150 @@ export const useImportDriveFile = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getImportDriveFileMutationOptions(options));
+    }
+
+export const getPreviewCloudLinkUrl = () => {
+
+
+
+
+  return `/api/cloud-links/preview`
+}
+
+/**
+ * Accepts a Google Drive file/folder link, a GitHub/git repository URL, or a Replit project link. Never imports anything — only classifies the link and reports what would be visible/accessible if imported, including whether a broader Drive permission would be required.
+ * @summary Detect a pasted link's type and return a dry-run preview before importing
+ */
+export const previewCloudLink = async (cloudLinkInput: CloudLinkInput, options?: RequestInit): Promise<CloudLinkPreview> => {
+
+  return customFetch<CloudLinkPreview>(getPreviewCloudLinkUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cloudLinkInput)
+  }
+);}
+
+
+
+
+
+export const getPreviewCloudLinkMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewCloudLink>>, TError,{data: BodyType<CloudLinkInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewCloudLink>>, TError,{data: BodyType<CloudLinkInput>}, TContext> => {
+
+const mutationKey = ['previewCloudLink'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewCloudLink>>, {data: BodyType<CloudLinkInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewCloudLink(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewCloudLinkMutationResult = NonNullable<Awaited<ReturnType<typeof previewCloudLink>>>
+    export type PreviewCloudLinkMutationBody = BodyType<CloudLinkInput>
+    export type PreviewCloudLinkMutationError = ErrorType<void>
+
+    /**
+ * @summary Detect a pasted link's type and return a dry-run preview before importing
+ */
+export const usePreviewCloudLink = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewCloudLink>>, TError,{data: BodyType<CloudLinkInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewCloudLink>>,
+        TError,
+        {data: BodyType<CloudLinkInput>},
+        TContext
+      > => {
+      return useMutation(getPreviewCloudLinkMutationOptions(options));
+    }
+
+export const getImportCloudLinkUrl = () => {
+
+
+
+
+  return `/api/cloud-links/import`
+}
+
+/**
+ * Routes the link to the appropriate importer. Drive folder links that require a broader OAuth scope than the current drive.file grant are refused unless confirmScopeEscalation is explicitly true (and even then, only proceeds with whatever the existing grant already exposes — this endpoint never triggers a new OAuth consent screen). If a source with the same content hash (or, for GitHub, the same repo+commit) already exists, the existing source is returned as an update instead of creating a duplicate.
+ * @summary Import a source from a pasted Drive/GitHub/Replit link
+ */
+export const importCloudLink = async (cloudLinkImportInput: CloudLinkImportInput, options?: RequestInit): Promise<CloudLinkImportResult> => {
+
+  return customFetch<CloudLinkImportResult>(getImportCloudLinkUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cloudLinkImportInput)
+  }
+);}
+
+
+
+
+
+export const getImportCloudLinkMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importCloudLink>>, TError,{data: BodyType<CloudLinkImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importCloudLink>>, TError,{data: BodyType<CloudLinkImportInput>}, TContext> => {
+
+const mutationKey = ['importCloudLink'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importCloudLink>>, {data: BodyType<CloudLinkImportInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  importCloudLink(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportCloudLinkMutationResult = NonNullable<Awaited<ReturnType<typeof importCloudLink>>>
+    export type ImportCloudLinkMutationBody = BodyType<CloudLinkImportInput>
+    export type ImportCloudLinkMutationError = ErrorType<void>
+
+    /**
+ * @summary Import a source from a pasted Drive/GitHub/Replit link
+ */
+export const useImportCloudLink = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importCloudLink>>, TError,{data: BodyType<CloudLinkImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof importCloudLink>>,
+        TError,
+        {data: BodyType<CloudLinkImportInput>},
+        TContext
+      > => {
+      return useMutation(getImportCloudLinkMutationOptions(options));
     }
 
 export const getListTimelineEventsUrl = (params?: ListTimelineEventsParams,) => {

@@ -26,6 +26,12 @@ export const sourcesTable = pgTable("sources", {
   // { provider: "google_drive", fileId, webViewLink, md5Checksum,
   //   modifiedTime, syncedAt }
   driveMetadata: jsonb("drive_metadata"),
+  // Provenance receipt for sources pulled from any other external corpus
+  // link (currently GitHub/git repositories; Replit export links carry only
+  // guidance metadata since there is no programmatic export endpoint).
+  // Shape varies by origin, e.g. for "github":
+  // { provider: "github", owner, repo, ref, commitSha, htmlUrl, fetchedAt }.
+  originMetadata: jsonb("origin_metadata"),
   // ephemeral: raw bytes are deleted once processing succeeds, keeping only
   // derived intelligence. retained: raw bytes are kept indefinitely.
   retentionMode: text("retention_mode").notNull().default("ephemeral"), // ephemeral|retained
