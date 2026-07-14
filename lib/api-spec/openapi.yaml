@@ -448,6 +448,18 @@ paths:
         "404":
           description: Invention not found
 
+  /commercialization-readiness/compute-stale:
+    post:
+      operationId: computeStaleReadinessScores
+      tags: [commercialization]
+      summary: Recompute the readiness score for every invention whose currently-computed score is stale, in one action
+      responses:
+        "200":
+          description: Stale scores recomputed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BulkComputeReadinessResult" }
+
   /commercialization-paths:
     get:
       operationId: listCommercializationPaths
@@ -2401,6 +2413,20 @@ components:
           type: string
           format: date-time
           description: Timestamp of the most recent change to a signal this score depends on.
+
+    BulkComputeReadinessResult:
+      type: object
+      required: [updatedCount, checkedCount, results]
+      properties:
+        updatedCount:
+          type: integer
+          description: Number of inventions whose stale score was recomputed.
+        checkedCount:
+          type: integer
+          description: Number of inventions with an existing score that were checked for staleness.
+        results:
+          type: array
+          items: { $ref: "#/components/schemas/CommercializationReadiness" }
 
     CommercializationPath:
       type: object

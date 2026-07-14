@@ -1535,6 +1535,14 @@ export interface CommercializationReadiness {
   lastRelevantChangeAt: string;
 }
 
+export interface BulkComputeReadinessResult {
+  /** Number of inventions whose stale score was recomputed. */
+  updatedCount: number;
+  /** Number of inventions with an existing score that were checked for staleness. */
+  checkedCount: number;
+  results: CommercializationReadiness[];
+}
+
 export type CommercializationPathPathType = typeof CommercializationPathPathType[keyof typeof CommercializationPathPathType];
 
 

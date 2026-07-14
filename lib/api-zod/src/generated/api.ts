@@ -663,6 +663,30 @@ export const ComputeInventionReadinessResponse = zod.object({
 
 
 /**
+ * @summary Recompute the readiness score for every invention whose currently-computed score is stale, in one action
+ */
+export const computeStaleReadinessScoresResponseResultsItemScoreMin = 0;
+export const computeStaleReadinessScoresResponseResultsItemScoreMax = 100;
+
+
+
+export const ComputeStaleReadinessScoresResponse = zod.object({
+  "updatedCount": zod.number().describe('Number of inventions whose stale score was recomputed.'),
+  "checkedCount": zod.number().describe('Number of inventions with an existing score that were checked for staleness.'),
+  "results": zod.array(zod.object({
+  "id": zod.string(),
+  "inventionId": zod.string(),
+  "score": zod.number().min(computeStaleReadinessScoresResponseResultsItemScoreMin).max(computeStaleReadinessScoresResponseResultsItemScoreMax),
+  "factors": zod.unknown(),
+  "rationale": zod.string(),
+  "computedAt": zod.coerce.date(),
+  "stale": zod.boolean().describe('True when the invention\'s evidence, disclosure, status, patent label, validations, or duplicate signals have changed since this score was computed.'),
+  "lastRelevantChangeAt": zod.coerce.date().describe('Timestamp of the most recent change to a signal this score depends on.')
+}))
+})
+
+
+/**
  * @summary List commercialization paths, optionally filtered by invention
  */
 export const ListCommercializationPathsQueryParams = zod.object({

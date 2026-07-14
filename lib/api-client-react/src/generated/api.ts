@@ -24,6 +24,7 @@ import type {
   AuditEvent,
   BookPlan,
   BookPlanInput,
+  BulkComputeReadinessResult,
   CandidateReviewInput,
   Citation,
   CitationInput,
@@ -1718,6 +1719,77 @@ export const useComputeInventionReadiness = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getComputeInventionReadinessMutationOptions(options));
+    }
+
+export const getComputeStaleReadinessScoresUrl = () => {
+
+
+
+
+  return `/api/commercialization-readiness/compute-stale`
+}
+
+/**
+ * @summary Recompute the readiness score for every invention whose currently-computed score is stale, in one action
+ */
+export const computeStaleReadinessScores = async ( options?: RequestInit): Promise<BulkComputeReadinessResult> => {
+
+  return customFetch<BulkComputeReadinessResult>(getComputeStaleReadinessScoresUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getComputeStaleReadinessScoresMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof computeStaleReadinessScores>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof computeStaleReadinessScores>>, TError,void, TContext> => {
+
+const mutationKey = ['computeStaleReadinessScores'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof computeStaleReadinessScores>>, void> = () => {
+
+
+          return  computeStaleReadinessScores(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ComputeStaleReadinessScoresMutationResult = NonNullable<Awaited<ReturnType<typeof computeStaleReadinessScores>>>
+
+    export type ComputeStaleReadinessScoresMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Recompute the readiness score for every invention whose currently-computed score is stale, in one action
+ */
+export const useComputeStaleReadinessScores = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof computeStaleReadinessScores>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof computeStaleReadinessScores>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getComputeStaleReadinessScoresMutationOptions(options));
     }
 
 export const getListCommercializationPathsUrl = (params?: ListCommercializationPathsParams,) => {

@@ -11,6 +11,7 @@ export * from './architectureComponentLayer';
 export * from './auditEvent';
 export * from './bookPlan';
 export * from './bookPlanInput';
+export * from './bulkComputeReadinessResult';
 export * from './candidateReviewInput';
 export * from './candidateReviewInputAction';
 export * from './citation';

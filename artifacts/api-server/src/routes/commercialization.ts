@@ -98,6 +98,68 @@ router.post(
   },
 );
 
+router.post(
+  "/commercialization-readiness/compute-stale",
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    const inventions = await db.select().from(inventionsTable);
+
+    let checkedCount = 0;
+    const results: Array<typeof commercializationReadinessTable.$inferSelect & {
+      lastRelevantChangeAt: Date;
+      stale: boolean;
+    }> = [];
+
+    for (const invention of inventions) {
+      const [latest] = await db
+        .select()
+        .from(commercializationReadinessTable)
+        .where(eq(commercializationReadinessTable.inventionId, invention.id))
+        .orderBy(desc(commercializationReadinessTable.computedAt))
+        .limit(1);
+      if (!latest) continue;
+
+      checkedCount += 1;
+      const lastRelevantChangeAt = await getLastRelevantChangeAt(invention);
+      if (lastRelevantChangeAt <= latest.computedAt) continue;
+
+      const result = await computeCommercializationReadiness(invention);
+      const [row] = await db
+        .insert(commercializationReadinessTable)
+        .values({
+          id: newId("cread"),
+          inventionId: invention.id,
+          score: result.score,
+          factors: result.factors,
+          rationale: result.rationale,
+        })
+        .returning();
+
+      await recordAuditEvent({
+        actorUserId: req.userId,
+        action: "invention.readiness_computed",
+        entityType: "invention",
+        entityId: invention.id,
+        metadata: { score: result.score, bulk: true },
+      });
+
+      results.push({ ...row, lastRelevantChangeAt: row.computedAt, stale: false });
+    }
+
+    if (results.length > 0) {
+      await recordAuditEvent({
+        actorUserId: req.userId,
+        action: "invention.readiness_bulk_recomputed",
+        entityType: "invention",
+        entityId: "bulk",
+        metadata: { updatedCount: results.length, checkedCount },
+      });
+    }
+
+    res.status(200).json({ updatedCount: results.length, checkedCount, results });
+  },
+);
+
 router.get(
   "/commercialization-paths",
   requireAuth,

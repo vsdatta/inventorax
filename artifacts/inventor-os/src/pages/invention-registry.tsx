@@ -1,7 +1,8 @@
 import { Link } from 'wouter';
-import { useListInventions } from '@workspace/api-client-react';
+import { useListInventions, useComputeStaleReadinessScores } from '@workspace/api-client-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Table,
   TableBody,
@@ -11,17 +12,47 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { formatDate, statusTone } from '@/lib/format';
+import { useToast } from '@/hooks/use-toast';
+import { RefreshCw } from 'lucide-react';
 
 export function InventionRegistryPage() {
   const inventions = useListInventions();
+  const computeStale = useComputeStaleReadinessScores();
+  const { toast } = useToast();
+
+  async function recomputeAllStale() {
+    try {
+      const result = await computeStale.mutateAsync();
+      toast({
+        title: result.updatedCount > 0 ? 'Readiness scores recomputed' : 'No stale scores found',
+        description:
+          result.updatedCount > 0
+            ? `Updated ${result.updatedCount} of ${result.checkedCount} scored invention(s).`
+            : `Checked ${result.checkedCount} scored invention(s) — all were already up to date.`,
+      });
+      inventions.refetch();
+    } catch (error) {
+      toast({
+        title: 'Recompute failed',
+        description: error instanceof Error ? error.message : undefined,
+        variant: 'destructive',
+      });
+    }
+  }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-gray-900">Invention Registry</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          The permanent, evidence-linked record of every verified and in-progress invention.
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold text-gray-900">Invention Registry</h1>
+          <p className="mt-1 text-sm text-gray-500">
+            The permanent, evidence-linked record of every verified and in-progress invention.
+          </p>
+        </div>
+        <Button size="sm" variant="outline" onClick={recomputeAllStale} disabled={computeStale.isPending}>
+          <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+          Recompute all stale scores
+        </Button>
       </div>
 
       <Card>
