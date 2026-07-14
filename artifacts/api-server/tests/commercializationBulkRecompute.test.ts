@@ -1,0 +1,166 @@
+import { describe, expect, it } from "vitest";
+import { eq, isNotNull } from "drizzle-orm";
+import {
+  db,
+  inventionsTable,
+  evidenceItemsTable,
+  sourcesTable,
+  commercializationReadinessTable,
+} from "@workspace/db";
+import { newId } from "../src/lib/ids";
+import { as } from "./helpers";
+import app from "../src/app";
+
+// Regression coverage for POST /api/commercialization-readiness/compute-stale.
+// The endpoint must recompute exactly the inventions whose score has gone
+// stale — never an invention that was never scored (that's not "stale", it's
+// "never computed" and stays that way until someone explicitly computes it),
+// never one that is already up to date, and never the same invention twice
+// in a single pass. checkedCount/updatedCount must reflect exactly what
+// happened so a founder can trust the summary without inspecting every row.
+
+async function seedInvention(opts: { title: string }) {
+  const [inv] = await db
+    .insert(inventionsTable)
+    .values({
+      id: newId("inv"),
+      title: opts.title,
+      description: "Bulk-recompute regression fixture",
+      status: "VERIFIED",
+      familyId: null,
+      patentLabel: "none",
+      inventorshipDisclosure: null,
+      aiAssistanceUsed: "unknown",
+      aiAssistanceNotes: null,
+      createdFromCandidateId: null,
+      lockedAt: null,
+    })
+    .returning();
+  return inv;
+}
+
+async function seedSource() {
+  const [source] = await db
+    .insert(sourcesTable)
+    .values({
+      id: newId("src"),
+      uploadedBy: "test_contributor",
+      origin: "upload",
+      filename: "bulk-recompute-fixture.txt",
+      mimeType: "text/plain",
+      sizeBytes: 10,
+      sha256: `sha_${newId("h")}`,
+      objectPath: "/objects/bulk-recompute-fixture.txt",
+      sourceType: "document",
+      retentionMode: "retained",
+    })
+    .returning();
+  return source;
+}
+
+describe("POST /api/commercialization-readiness/compute-stale", () => {
+  it("requires auth", async () => {
+    const { default: request } = await import("supertest");
+    const res = await request(app).post("/api/commercialization-readiness/compute-stale");
+    expect(res.status).toBe(401);
+  });
+
+  it("recomputes only the stale invention, leaving never-scored and up-to-date ones untouched", async () => {
+    // Flush any pre-existing staleness in the shared dev DB so the counts we
+    // assert below are deterministic and attributable to this test's fixtures.
+    await as(app, "test_founder").post("/api/commercialization-readiness/compute-stale");
+
+    const neverScored = await seedInvention({ title: "Never scored fixture" });
+    const upToDate = await seedInvention({ title: "Up to date fixture" });
+    const staleInv = await seedInvention({ title: "Stale fixture" });
+    const source = await seedSource();
+
+    // Score both upToDate and staleInv so they each have a latest row.
+    const upToDateCompute = await as(app, "test_founder")
+      .post(`/api/inventions/${upToDate.id}/commercialization-readiness/compute`);
+    expect(upToDateCompute.status).toBe(201);
+    const staleCompute = await as(app, "test_founder")
+      .post(`/api/inventions/${staleInv.id}/commercialization-readiness/compute`);
+    expect(staleCompute.status).toBe(201);
+    const staleOriginalComputedAt = staleCompute.body.computedAt;
+
+    // Make staleInv's score stale by linking new evidence after scoring, but
+    // leave upToDate and neverScored exactly as they are.
+    const [evidence] = await db
+      .insert(evidenceItemsTable)
+      .values({
+        id: newId("evi"),
+        inventionId: staleInv.id,
+        sourceId: source.id,
+        excerpt: "New evidence added after the score was computed.",
+        sourceSha256: `sha_${newId("h")}`,
+      })
+      .returning();
+
+    // Ground truth for how many inventions currently carry a score at all —
+    // this is exactly what the bulk endpoint should report as checkedCount.
+    const scoredInventionIds = await db
+      .selectDistinct({ inventionId: commercializationReadinessTable.inventionId })
+      .from(commercializationReadinessTable)
+      .where(isNotNull(commercializationReadinessTable.inventionId));
+    const expectedCheckedCount = scoredInventionIds.length;
+
+    const bulk = await as(app, "test_founder").post(
+      "/api/commercialization-readiness/compute-stale",
+    );
+    expect(bulk.status).toBe(200);
+    expect(bulk.body.checkedCount).toBe(expectedCheckedCount);
+    expect(bulk.body.updatedCount).toBe(1);
+    expect(bulk.body.results).toHaveLength(1);
+    expect(bulk.body.results[0].inventionId).toBe(staleInv.id);
+
+    // The never-scored invention must not have been touched: still no score.
+    const neverScoredRows = await db
+      .select()
+      .from(commercializationReadinessTable)
+      .where(eq(commercializationReadinessTable.inventionId, neverScored.id));
+    expect(neverScoredRows).toHaveLength(0);
+
+    // The up-to-date invention must not have been recomputed: still exactly
+    // one row, with the same computedAt as when it was first scored.
+    const upToDateRows = await db
+      .select()
+      .from(commercializationReadinessTable)
+      .where(eq(commercializationReadinessTable.inventionId, upToDate.id));
+    expect(upToDateRows).toHaveLength(1);
+    expect(new Date(upToDateRows[0].computedAt).getTime()).toBe(
+      new Date(upToDateCompute.body.computedAt).getTime(),
+    );
+
+    // The stale invention got a fresh row with a newer computedAt.
+    const staleRows = await db
+      .select()
+      .from(commercializationReadinessTable)
+      .where(eq(commercializationReadinessTable.inventionId, staleInv.id));
+    expect(staleRows).toHaveLength(2);
+    expect(new Date(bulk.body.results[0].computedAt).getTime()).toBeGreaterThan(
+      new Date(staleOriginalComputedAt).getTime(),
+    );
+
+    // Calling it again immediately afterward must be a no-op: nothing is
+    // stale anymore, so nothing gets double-recomputed.
+    const secondBulk = await as(app, "test_founder").post(
+      "/api/commercialization-readiness/compute-stale",
+    );
+    expect(secondBulk.status).toBe(200);
+    expect(secondBulk.body.updatedCount).toBe(0);
+    expect(secondBulk.body.results).toHaveLength(0);
+
+    await db
+      .delete(commercializationReadinessTable)
+      .where(eq(commercializationReadinessTable.inventionId, upToDate.id));
+    await db
+      .delete(commercializationReadinessTable)
+      .where(eq(commercializationReadinessTable.inventionId, staleInv.id));
+    await db.delete(evidenceItemsTable).where(eq(evidenceItemsTable.id, evidence.id));
+    await db.delete(sourcesTable).where(eq(sourcesTable.id, source.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, neverScored.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, upToDate.id));
+    await db.delete(inventionsTable).where(eq(inventionsTable.id, staleInv.id));
+  });
+});
