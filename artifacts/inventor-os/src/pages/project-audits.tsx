@@ -106,10 +106,13 @@ export function ProjectAuditsPage() {
             className="hidden"
             onChange={(e) => handleFile(e.target.files)}
           />
-          <Button onClick={() => fileInputRef.current?.click()} disabled={uploading}>
-            {uploading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Upload className="h-4 w-4 mr-2" />}
-            Upload ZIP &amp; audit
-          </Button>
+          <div className="flex flex-col items-start gap-1">
+            <Button onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+              {uploading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Upload className="h-4 w-4 mr-2" />}
+              Upload ZIP &amp; audit
+            </Button>
+            <p className="text-xs text-gray-500">Only .zip archives are supported.</p>
+          </div>
         </CardContent>
       </Card>
 
