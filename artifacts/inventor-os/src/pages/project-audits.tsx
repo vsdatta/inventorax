@@ -24,7 +24,13 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { formatDate, statusTone, sha256Hex } from '@/lib/format';
-import { Upload, Loader2, RotateCcw, History, GitCompare } from 'lucide-react';
+import { Upload, Loader2, RotateCcw, History, GitCompare, ScanSearch } from 'lucide-react';
+
+const COMPLETED_STATUSES = new Set(['completed', 'completed_with_warnings']);
+
+function needsCodeIntelRescan(p: { status: string; codeSymbolCount?: number }): boolean {
+  return COMPLETED_STATUSES.has(p.status) && (p.codeSymbolCount ?? 0) === 0;
+}
 
 export function ProjectAuditsPage() {
   const projects = useListProjects({
@@ -185,6 +191,12 @@ export function ProjectAuditsPage() {
                       {p.error && (
                         <p className="mt-1 text-xs text-red-600 max-w-64">{p.error}</p>
                       )}
+                      {needsCodeIntelRescan(p) && (
+                        <div className="mt-1.5 flex items-center gap-1 text-xs text-amber-700">
+                          <ScanSearch className="h-3 w-3" />
+                          <span>Needs code-intelligence re-scan</span>
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell><Badge variant={statusTone(p.status)}>{p.status}</Badge></TableCell>
                     <TableCell className="text-gray-500">{p.fileCount ?? '—'}</TableCell>
@@ -195,6 +207,19 @@ export function ProjectAuditsPage() {
                         <span className="text-xs text-gray-400">In progress</span>
                       ) : (
                         <div className="flex items-center gap-1.5">
+                          {needsCodeIntelRescan(p) && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="border-amber-300 text-amber-800 hover:bg-amber-50"
+                              title="Backfill code intelligence via Re-Evaluate"
+                              disabled={actioningId === p.id}
+                              onClick={() => runAction(p.id, 'reevaluate')}
+                            >
+                              <ScanSearch className="h-3.5 w-3.5 mr-1.5" />
+                              Backfill code intel
+                            </Button>
+                          )}
                           <Button
                             size="sm"
                             variant="outline"

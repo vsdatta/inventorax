@@ -143,6 +143,7 @@ export interface Project {
   failureCount: number;
   evidenceCount: number;
   candidateCount: number;
+  codeSymbolCount: number;
   /** @nullable */
   fileCount?: number | null;
   /** @nullable */

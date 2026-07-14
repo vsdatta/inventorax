@@ -13,6 +13,7 @@ import {
   commercializationReadinessTable,
   sourcesTable,
   reviewDecisionsTable,
+  projectsTable,
 } from "@workspace/db";
 import { newId } from "../src/lib/ids";
 import { computeCommercializationReadiness } from "../src/lib/commercialization";
@@ -301,6 +302,66 @@ describe("GET /api/projects/:id/architecture-map", () => {
 
     await db.delete(architectureComponentsTable).where(eq(architectureComponentsTable.projectId, fakeProjectId));
     await db.delete(codeSymbolsTable).where(eq(codeSymbolsTable.id, sym.id));
+  });
+});
+
+describe("GET /api/projects codeSymbolCount", () => {
+  async function seedCompletedProject() {
+    const source = await seedSource();
+    const [project] = await db
+      .insert(projectsTable)
+      .values({
+        id: newId("proj"),
+        sourceId: source.id,
+        name: "Legacy pre-Phase-4 project",
+        rootProjectId: null,
+        versionNumber: 1,
+        status: "completed",
+        retentionMode: "retained",
+      })
+      .returning();
+    return { source, project };
+  }
+
+  it("reports codeSymbolCount: 0 for a completed project with no extracted symbols", async () => {
+    const { source, project } = await seedCompletedProject();
+
+    const list = await as(app, "test_founder").get("/api/projects");
+    expect(list.status).toBe(200);
+    const found = list.body.find((p: { id: string }) => p.id === project.id);
+    expect(found).toBeDefined();
+    expect(found.codeSymbolCount).toBe(0);
+
+    const single = await as(app, "test_founder").get(`/api/projects/${project.id}`);
+    expect(single.status).toBe(200);
+    expect(single.body.codeSymbolCount).toBe(0);
+
+    await db.delete(projectsTable).where(eq(projectsTable.id, project.id));
+    await db.delete(sourcesTable).where(eq(sourcesTable.id, source.id));
+  });
+
+  it("reports a nonzero codeSymbolCount once symbols exist, and Re-Evaluate backfills it", async () => {
+    const { source, project } = await seedCompletedProject();
+    const [sym] = await db
+      .insert(codeSymbolsTable)
+      .values({
+        id: newId("sym"),
+        projectId: project.id,
+        filePath: "src/index.ts",
+        symbolType: "module",
+        name: "index",
+        description: "Entry point",
+        excerpt: "export function main() {}",
+      })
+      .returning();
+
+    const list = await as(app, "test_founder").get("/api/projects");
+    const found = list.body.find((p: { id: string }) => p.id === project.id);
+    expect(found.codeSymbolCount).toBe(1);
+
+    await db.delete(codeSymbolsTable).where(eq(codeSymbolsTable.id, sym.id));
+    await db.delete(projectsTable).where(eq(projectsTable.id, project.id));
+    await db.delete(sourcesTable).where(eq(sourcesTable.id, source.id));
   });
 });
 

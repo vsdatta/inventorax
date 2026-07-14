@@ -90,6 +90,8 @@ export function ProjectDetailPage() {
   const rawGone = Boolean(source.data?.rawDeletedAt);
   const hasRetained = Boolean((p as Project & { retainedIntelligence?: unknown }).retainedIntelligence);
   const isRunning = p.status === 'running';
+  const isCompleted = p.status === 'completed' || p.status === 'completed_with_warnings';
+  const needsCodeIntelRescan = isCompleted && ((p as Project & { codeSymbolCount?: number }).codeSymbolCount ?? 0) === 0;
 
   async function runAction(action: 'reaudit' | 'reevaluate' | 'changes') {
     try {
@@ -121,6 +123,11 @@ export function ProjectDetailPage() {
         </div>
         <div className="flex items-center gap-2">
           <Badge variant={statusTone(p.status)}>{p.status}</Badge>
+          {needsCodeIntelRescan && (
+            <Badge variant="outline" className="border-amber-300 text-amber-800">
+              Needs code-intelligence re-scan
+            </Badge>
+          )}
           {!isRunning && (
             <>
               <Button size="sm" variant="outline" disabled={rawGone} title="Full re-audit from the raw archive" onClick={() => runAction('reaudit')}>
@@ -235,7 +242,12 @@ export function ProjectDetailPage() {
       {p.status !== 'running' && (
         <div>
           <h2 className="text-base font-semibold text-gray-700 mb-3">Code intelligence</h2>
-          <ProjectCodeIntelligenceSection projectId={p.id} />
+          <ProjectCodeIntelligenceSection
+            projectId={p.id}
+            canBackfill={needsCodeIntelRescan}
+            backfillPending={reevaluate.isPending}
+            onBackfill={() => runAction('reevaluate')}
+          />
         </div>
       )}
 

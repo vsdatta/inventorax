@@ -2,6 +2,8 @@ import { useGetProjectCodeSymbols, useGetProjectArchitectureMap } from '@workspa
 import type { CodeSymbol, ArchitectureComponent } from '@workspace/api-client-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { ScanSearch } from 'lucide-react';
 
 const LAYER_COLOR: Record<string, string> = {
   frontend: 'bg-blue-50 text-blue-700 border-blue-200',
@@ -29,7 +31,17 @@ function SymbolBadge({ type }: { type: string }) {
   );
 }
 
-export function ProjectCodeIntelligenceSection({ projectId }: { projectId: string }) {
+export function ProjectCodeIntelligenceSection({
+  projectId,
+  canBackfill = false,
+  onBackfill,
+  backfillPending = false,
+}: {
+  projectId: string;
+  canBackfill?: boolean;
+  onBackfill?: () => void;
+  backfillPending?: boolean;
+}) {
   const symbols = useGetProjectCodeSymbols<CodeSymbol[]>(projectId, {
     query: { enabled: Boolean(projectId), queryKey: ['code-symbols', projectId] },
   });
@@ -42,13 +54,21 @@ export function ProjectCodeIntelligenceSection({ projectId }: { projectId: strin
 
   if (!hasSymbols && !hasComponents && !symbols.isLoading && !archMap.isLoading) {
     return (
-      <Card>
+      <Card className={canBackfill ? 'border-amber-200 bg-amber-50/40' : undefined}>
         <CardHeader><CardTitle>Code Intelligence</CardTitle></CardHeader>
-        <CardContent>
-          <p className="text-sm text-gray-400">
-            No code symbols or architecture components extracted yet. This runs automatically
-            during the MECHANISM_EXTRACTION phase of a project audit when an AI key is available.
+        <CardContent className="space-y-3">
+          <p className="text-sm text-gray-500">
+            No code symbols or architecture components extracted yet.
+            {canBackfill
+              ? ' This project was audited before code-intelligence extraction shipped — run Re-Evaluate to backfill it from retained intelligence, without needing the original archive.'
+              : ' This runs automatically during the MECHANISM_EXTRACTION phase of a project audit when an AI key is available.'}
           </p>
+          {canBackfill && (
+            <Button size="sm" disabled={backfillPending} onClick={onBackfill}>
+              <ScanSearch className="h-3.5 w-3.5 mr-1.5" />
+              Backfill via Re-Evaluate
+            </Button>
+          )}
         </CardContent>
       </Card>
     );

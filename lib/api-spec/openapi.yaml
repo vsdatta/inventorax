@@ -1536,7 +1536,7 @@ components:
 
     Project:
       type: object
-      required: [id, sourceId, name, status, versionNumber, analysisMode, retentionMode, completedBatches, warningCount, failureCount, evidenceCount, candidateCount, createdAt, updatedAt]
+      required: [id, sourceId, name, status, versionNumber, analysisMode, retentionMode, completedBatches, warningCount, failureCount, evidenceCount, candidateCount, codeSymbolCount, createdAt, updatedAt]
       properties:
         id: { type: string }
         sourceId: { type: string }
@@ -1549,6 +1549,7 @@ components:
         failureCount: { type: integer }
         evidenceCount: { type: integer }
         candidateCount: { type: integer }
+        codeSymbolCount: { type: integer }
         fileCount: { type: ["integer", "null"] }
         totalSizeBytes: { type: ["integer", "null"] }
         architectureSummary: {}

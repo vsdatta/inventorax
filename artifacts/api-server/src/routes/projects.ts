@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { desc, eq } from "drizzle-orm";
-import { db, projectsTable, sourcesTable, projectBatchesTable } from "@workspace/db";
+import { desc, eq, inArray, sql } from "drizzle-orm";
+import { db, projectsTable, sourcesTable, projectBatchesTable, codeSymbolsTable, type Project } from "@workspace/db";
 import { CreateProjectBody, GetProjectParams } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
 import { newId } from "../lib/ids";
@@ -8,6 +8,28 @@ import { recordAuditEvent } from "../lib/audit";
 import { runProjectAudit } from "../lib/projectAudit";
 
 const router: IRouter = Router();
+
+/**
+ * Older completed projects were audited before Phase 4 (code symbol
+ * extraction) shipped and never got a chance to populate code_symbols.
+ * Re-Evaluate backfills them using retained intelligence, but founders need
+ * a signal that it's worth running — hence codeSymbolCount on every Project
+ * response, computed via a count-per-project subquery rather than a naive
+ * join (which would multiply project rows by symbol count).
+ */
+async function withCodeSymbolCounts(rows: Project[]): Promise<Array<Project & { codeSymbolCount: number }>> {
+  if (rows.length === 0) return [];
+  const counts = await db
+    .select({
+      projectId: codeSymbolsTable.projectId,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(codeSymbolsTable)
+    .where(inArray(codeSymbolsTable.projectId, rows.map((r) => r.id)))
+    .groupBy(codeSymbolsTable.projectId);
+  const countByProjectId = new Map(counts.map((c) => [c.projectId, c.count]));
+  return rows.map((row) => ({ ...row, codeSymbolCount: countByProjectId.get(row.id) ?? 0 }));
+}
 
 router.get(
   "/projects",
@@ -17,7 +39,7 @@ router.get(
       .select()
       .from(projectsTable)
       .orderBy(desc(projectsTable.createdAt));
-    res.json(rows);
+    res.json(await withCodeSymbolCounts(rows));
   },
 );
 
@@ -89,7 +111,8 @@ router.get(
       res.status(404).json({ error: "Project not found" });
       return;
     }
-    res.json(project);
+    const [withCount] = await withCodeSymbolCounts([project]);
+    res.json(withCount);
   },
 );
 
