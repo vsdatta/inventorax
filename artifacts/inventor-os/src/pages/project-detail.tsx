@@ -233,6 +233,25 @@ export function ProjectDetailPage() {
         </Card>
       )}
 
+      {rawGone && (() => {
+        const receipt = (source.data as { rawDeletionReceipt?: { sha256?: string; deletedAt?: string; reason?: string } } | undefined)
+          ?.rawDeletionReceipt;
+        return (
+          <Card>
+            <CardHeader><CardTitle className="text-base">Raw archive deletion receipt</CardTitle></CardHeader>
+            <CardContent className="text-sm text-gray-600 space-y-1">
+              <p>
+                The raw archive for this source's ephemeral retention was permanently deleted
+                {receipt?.deletedAt ? ` on ${formatDate(receipt.deletedAt)}` : source.data?.rawDeletedAt ? ` on ${formatDate(source.data.rawDeletedAt)}` : ''}.
+                Extracted evidence, symbols, and text retained from the audit are unaffected.
+              </p>
+              <p className="font-mono text-xs text-gray-500">sha256: {receipt?.sha256 ?? source.data?.sha256}</p>
+              {receipt?.reason && <p className="text-xs text-gray-500">Reason: {receipt.reason}</p>}
+            </CardContent>
+          </Card>
+        );
+      })()}
+
       <Card>
         <CardHeader><CardTitle>Architecture summary</CardTitle></CardHeader>
         <CardContent><JsonBlock value={p.architectureSummary} /></CardContent>

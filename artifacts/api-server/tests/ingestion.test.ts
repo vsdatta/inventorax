@@ -130,9 +130,18 @@ describe("ephemeral vs. retained storage lifecycle", () => {
       .where(eq(sourcesTable.id, source.id));
     expect(refreshedSource.rawDeletedAt).toBeTruthy();
     expect(refreshedSource.rawDeletionReceipt).toBeTruthy();
-    const receipt = refreshedSource.rawDeletionReceipt as { sha256: string; reason: string };
+    const receipt = refreshedSource.rawDeletionReceipt as { sha256: string; deletedAt: string; reason: string };
     expect(receipt.sha256).toBe(source.sha256);
+    expect(typeof receipt.deletedAt).toBe("string");
     expect(typeof receipt.reason).toBe("string");
+
+    // The receipt is a permanent, queryable record founders can look up
+    // via the API (surfaced on the source detail view) — not just an
+    // internal DB column and not only visible in the general audit log.
+    const res = await as(app, "test_contributor").get(`/api/sources/${source.id}`);
+    expect(res.status).toBe(200);
+    expect(res.body.rawDeletedAt).toBeTruthy();
+    expect(res.body.rawDeletionReceipt).toEqual(receipt);
   });
 
   it("keeps the raw archive intact when the source is explicitly retained", async () => {

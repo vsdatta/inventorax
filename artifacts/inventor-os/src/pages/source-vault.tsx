@@ -488,7 +488,33 @@ export function SourceVaultPage() {
                           <Badge variant={s.retentionMode === 'retained' ? 'secondary' : 'outline'}>{s.retentionMode}</Badge>
                         </TableCell>
                         <TableCell className="text-gray-500 text-xs">
-                          {s.rawDeletedAt ? `Deleted ${formatDate(s.rawDeletedAt)}` : 'Present'}
+                          {s.rawDeletedAt ? (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <span className="cursor-default underline decoration-dotted">
+                                  Deleted {formatDate(s.rawDeletedAt)}
+                                </span>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                <p className="text-xs font-medium">Deletion receipt</p>
+                                {(() => {
+                                  const receipt = s.rawDeletionReceipt as
+                                    | { sha256?: string; deletedAt?: string; reason?: string }
+                                    | null
+                                    | undefined;
+                                  return (
+                                    <div className="mt-1 space-y-0.5 text-xs">
+                                      <p className="font-mono">{receipt?.sha256 ?? s.sha256}</p>
+                                      <p>Deleted: {formatDate(receipt?.deletedAt ?? s.rawDeletedAt)}</p>
+                                      {receipt?.reason && <p>Reason: {receipt.reason}</p>}
+                                    </div>
+                                  );
+                                })()}
+                              </TooltipContent>
+                            </Tooltip>
+                          ) : (
+                            'Present'
+                          )}
                         </TableCell>
                         <TableCell>
                           <Tooltip>
