@@ -363,6 +363,140 @@ describe("GET /api/projects codeSymbolCount", () => {
     await db.delete(projectsTable).where(eq(projectsTable.id, project.id));
     await db.delete(sourcesTable).where(eq(sourcesTable.id, source.id));
   });
+
+  it("reports the real codeSymbolCount for a still-running project, not just for completed ones", async () => {
+    const source = await seedSource();
+    const [project] = await db
+      .insert(projectsTable)
+      .values({
+        id: newId("proj"),
+        sourceId: source.id,
+        name: "Mid-audit project",
+        rootProjectId: null,
+        versionNumber: 1,
+        status: "running",
+        retentionMode: "retained",
+      })
+      .returning();
+    // A partial extraction can leave symbols recorded before the audit
+    // finishes; the count must reflect real rows regardless of status, so
+    // the completed-only re-scan affordance (computed client-side from
+    // status + count) is never fed a wrong denominator.
+    const [sym] = await db
+      .insert(codeSymbolsTable)
+      .values({
+        id: newId("sym"),
+        projectId: project.id,
+        filePath: "src/partial.ts",
+        symbolType: "function",
+        name: "partial",
+        description: "Symbol extracted before completion",
+        excerpt: "export function partial() {}",
+      })
+      .returning();
+
+    const list = await as(app, "test_founder").get("/api/projects");
+    const foundInList = list.body.find((p: { id: string }) => p.id === project.id);
+    expect(foundInList).toBeDefined();
+    expect(foundInList.status).toBe("running");
+    expect(foundInList.codeSymbolCount).toBe(1);
+
+    const single = await as(app, "test_founder").get(`/api/projects/${project.id}`);
+    expect(single.status).toBe(200);
+    expect(single.body.codeSymbolCount).toBe(1);
+
+    await db.delete(codeSymbolsTable).where(eq(codeSymbolsTable.id, sym.id));
+    await db.delete(projectsTable).where(eq(projectsTable.id, project.id));
+    await db.delete(sourcesTable).where(eq(sourcesTable.id, source.id));
+  });
+
+  it("reports codeSymbolCount: 0 for a failed project with no symbols", async () => {
+    const source = await seedSource();
+    const [project] = await db
+      .insert(projectsTable)
+      .values({
+        id: newId("proj"),
+        sourceId: source.id,
+        name: "Failed audit project",
+        rootProjectId: null,
+        versionNumber: 1,
+        status: "failed",
+        retentionMode: "retained",
+      })
+      .returning();
+
+    const list = await as(app, "test_founder").get("/api/projects");
+    const found = list.body.find((p: { id: string }) => p.id === project.id);
+    expect(found).toBeDefined();
+    expect(found.status).toBe("failed");
+    expect(found.codeSymbolCount).toBe(0);
+
+    const single = await as(app, "test_founder").get(`/api/projects/${project.id}`);
+    expect(single.body.codeSymbolCount).toBe(0);
+
+    await db.delete(projectsTable).where(eq(projectsTable.id, project.id));
+    await db.delete(sourcesTable).where(eq(sourcesTable.id, source.id));
+  });
+
+  it("keeps codeSymbolCount scoped per version: Re-Evaluate's new version starts fresh and backfilling it never changes the previous version's count", async () => {
+    const { source, project: previous } = await seedCompletedProject();
+    const [oldSym] = await db
+      .insert(codeSymbolsTable)
+      .values({
+        id: newId("sym"),
+        projectId: previous.id,
+        filePath: "src/old.ts",
+        symbolType: "module",
+        name: "old",
+        description: "Symbol from the original audit",
+        excerpt: "export function old() {}",
+      })
+      .returning();
+
+    const reevaluateRes = await as(app, "test_founder")
+      .post(`/api/projects/${previous.id}/reevaluate`);
+    expect(reevaluateRes.status).toBe(201);
+    const newVersionId = reevaluateRes.body.id;
+    expect(newVersionId).not.toBe(previous.id);
+
+    // Immediately after Re-Evaluate starts, the new version has no symbols
+    // of its own yet — the background audit runs async and hasn't (and, in
+    // this AI-key-less test env, never will) populate it.
+    const freshDetail = await as(app, "test_founder").get(`/api/projects/${newVersionId}`);
+    expect(freshDetail.status).toBe(200);
+    expect(freshDetail.body.codeSymbolCount).toBe(0);
+    // The previous version's own count is untouched by starting a new version.
+    const previousDetail = await as(app, "test_founder").get(`/api/projects/${previous.id}`);
+    expect(previousDetail.body.codeSymbolCount).toBe(1);
+
+    // Simulate the backfill actually landing on the new version.
+    const [newSym] = await db
+      .insert(codeSymbolsTable)
+      .values({
+        id: newId("sym"),
+        projectId: newVersionId,
+        filePath: "src/backfilled.ts",
+        symbolType: "function",
+        name: "backfilled",
+        description: "Symbol landed by the Re-Evaluate backfill",
+        excerpt: "export function backfilled() {}",
+      })
+      .returning();
+
+    const backfilledDetail = await as(app, "test_founder").get(`/api/projects/${newVersionId}`);
+    expect(backfilledDetail.body.codeSymbolCount).toBe(1);
+    const list = await as(app, "test_founder").get("/api/projects");
+    const newInList = list.body.find((p: { id: string }) => p.id === newVersionId);
+    const oldInList = list.body.find((p: { id: string }) => p.id === previous.id);
+    expect(newInList.codeSymbolCount).toBe(1);
+    expect(oldInList.codeSymbolCount).toBe(1);
+
+    await db.delete(codeSymbolsTable).where(eq(codeSymbolsTable.id, newSym.id));
+    await db.delete(codeSymbolsTable).where(eq(codeSymbolsTable.id, oldSym.id));
+    await db.delete(projectsTable).where(eq(projectsTable.id, newVersionId));
+    await db.delete(projectsTable).where(eq(projectsTable.id, previous.id));
+    await db.delete(sourcesTable).where(eq(sourcesTable.id, source.id));
+  });
 });
 
 describe("GET /api/invention-families", () => {
