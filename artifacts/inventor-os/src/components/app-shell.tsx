@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils';
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 const NAV_ITEMS = [
-  { href: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/', label: 'Analyze & Build', icon: LayoutDashboard },
   { href: '/sources', label: 'Source Vault', icon: FolderArchive },
   { href: '/projects', label: 'Project Audits', icon: FileSearch2 },
   { href: '/candidates', label: 'Review Queue', icon: ListChecks },

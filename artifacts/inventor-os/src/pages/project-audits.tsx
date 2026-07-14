@@ -5,10 +5,14 @@ import {
   useCreateProject,
   useRequestUploadUrl,
   useCreateSource,
+  useReauditProject,
+  useReevaluateProject,
+  useAnalyzeProjectChanges,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Progress } from '@/components/ui/progress';
 import {
   Table,
   TableBody,
@@ -20,17 +24,52 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { formatDate, statusTone, sha256Hex } from '@/lib/format';
-import { Upload, Loader2 } from 'lucide-react';
+import { Upload, Loader2, RotateCcw, History, GitCompare } from 'lucide-react';
 
 export function ProjectAuditsPage() {
-  const projects = useListProjects();
+  const projects = useListProjects({
+    query: {
+      queryKey: ['project-audits-list'],
+      refetchInterval: (query) => (query.state.data?.some((p: { status: string }) => p.status === 'running') ? 2500 : false),
+    },
+  });
   const requestUploadUrl = useRequestUploadUrl();
   const createSource = useCreateSource();
   const createProject = useCreateProject();
+  const reaudit = useReauditProject();
+  const reevaluate = useReevaluateProject();
+  const analyzeChanges = useAnalyzeProjectChanges();
   const [uploading, setUploading] = useState(false);
   const [projectName, setProjectName] = useState('');
+  const [actioningId, setActioningId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+
+  function friendlyErrorMessage(error: unknown): string {
+    const message = error instanceof Error ? error.message : 'An unexpected error occurred.';
+    if (message.toLowerCase().includes('re-upload')) {
+      return `${message} Use "Upload ZIP & audit" above with the same project to start a fresh version.`;
+    }
+    return message;
+  }
+
+  async function runAction(projectId: string, action: 'reaudit' | 'reevaluate' | 'changes') {
+    setActioningId(projectId);
+    try {
+      const mutation = action === 'reaudit' ? reaudit : action === 'reevaluate' ? reevaluate : analyzeChanges;
+      await mutation.mutateAsync({ id: projectId });
+      toast({ title: 'Started', description: `New analysis run created for this project.` });
+      await projects.refetch();
+    } catch (error) {
+      toast({
+        title: action === 'reaudit' ? 'Re-Audit failed to start' : action === 'reevaluate' ? 'Re-Evaluate failed to start' : 'Analyze Changes Only failed to start',
+        description: friendlyErrorMessage(error),
+        variant: 'destructive',
+      });
+    } finally {
+      setActioningId(null);
+    }
+  }
 
   async function handleFile(files: FileList | null) {
     const file = files?.[0];
@@ -124,7 +163,9 @@ export function ProjectAuditsPage() {
                 <TableHead>Project</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Files</TableHead>
+                <TableHead>Version</TableHead>
                 <TableHead>Started</TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -135,15 +176,60 @@ export function ProjectAuditsPage() {
                       <Link href={`/projects/${p.id}`} className="font-medium text-gray-900 underline underline-offset-2">
                         {p.name}
                       </Link>
+                      {p.status === 'running' && (
+                        <div className="mt-1.5 max-w-40">
+                          <Progress value={p.totalBatches ? Math.round((p.completedBatches / p.totalBatches) * 100) : 10} />
+                          <p className="text-xs text-gray-400 mt-0.5">{p.currentPhase ?? 'starting…'}</p>
+                        </div>
+                      )}
+                      {p.error && (
+                        <p className="mt-1 text-xs text-red-600 max-w-64">{p.error}</p>
+                      )}
                     </TableCell>
                     <TableCell><Badge variant={statusTone(p.status)}>{p.status}</Badge></TableCell>
                     <TableCell className="text-gray-500">{p.fileCount ?? '—'}</TableCell>
+                    <TableCell className="text-gray-500">v{p.versionNumber}</TableCell>
                     <TableCell className="text-gray-500">{formatDate(p.createdAt)}</TableCell>
+                    <TableCell>
+                      {p.status === 'running' ? (
+                        <span className="text-xs text-gray-400">In progress</span>
+                      ) : (
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            title="Full re-audit from the raw archive"
+                            disabled={actioningId === p.id}
+                            onClick={() => runAction(p.id, 'reaudit')}
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            title="Re-evaluate using retained intelligence"
+                            disabled={actioningId === p.id}
+                            onClick={() => runAction(p.id, 'reevaluate')}
+                          >
+                            <History className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            title="Analyze changes only"
+                            disabled={actioningId === p.id}
+                            onClick={() => runAction(p.id, 'changes')}
+                          >
+                            <GitCompare className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      )}
+                    </TableCell>
                   </TableRow>
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center text-gray-400 py-10">
+                  <TableCell colSpan={6} className="text-center text-gray-400 py-10">
                     {projects.isLoading ? 'Loading…' : 'No project audits yet.'}
                   </TableCell>
                 </TableRow>

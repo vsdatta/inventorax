@@ -1,6 +1,8 @@
-import { Link } from 'wouter';
+import { useState } from 'react';
+import { Link, useLocation } from 'wouter';
 import {
   useListSources,
+  useListProjects,
   useListCandidates,
   useListInventions,
   useGetReconciliation,
@@ -8,10 +10,18 @@ import {
   useListConflicts,
   useListResearchGaps,
   useListPublicationCandidates,
+  useCreateProject,
+  useAnalyzeProjectChanges,
 } from '@workspace/api-client-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
+import { AnalyzeWizard, type WizardIntent } from '@/components/analyze-wizard';
+import { useToast } from '@/hooks/use-toast';
+import { statusTone } from '@/lib/format';
+import { CloudCog, Upload, Search, RotateCcw, Sparkles, Loader2 } from 'lucide-react';
 
 function StatCard({
   label,
@@ -40,8 +50,53 @@ function StatCard({
   );
 }
 
+const QUICK_ACTIONS: { intent: WizardIntent; label: string; description: string; icon: typeof CloudCog }[] = [
+  { intent: 'cloud', label: 'Connect Cloud Folder', description: 'Import files already shared with this app from Drive', icon: CloudCog },
+  { intent: 'upload', label: 'Upload Files or Archive', description: 'Add a document, dataset, or ZIP archive', icon: Upload },
+  { intent: 'analyze', label: 'Analyze Project or Repository', description: 'Run a forensic audit on an ingested ZIP', icon: Search },
+  { intent: 'reaudit', label: 'Re-Audit Existing Source', description: 'Re-run, re-evaluate, or diff a prior analysis', icon: RotateCcw },
+];
+
+function RunningProjectsPanel() {
+  const projects = useListProjects({
+    query: {
+      queryKey: ['dashboard-projects'],
+      refetchInterval: (query) => (query.state.data?.some((p: { status: string }) => p.status === 'running') ? 2000 : false),
+    },
+  });
+  const running = (projects.data ?? []).filter((p) => p.status === 'running');
+  if (running.length === 0) return null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>In progress</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {running.map((p) => {
+          const pct = p.totalBatches ? Math.round((p.completedBatches / p.totalBatches) * 100) : 10;
+          return (
+            <Link key={p.id} href={`/projects/${p.id}`}>
+              <div className="cursor-pointer">
+                <div className="flex items-center justify-between text-sm mb-1.5">
+                  <span className="font-medium text-gray-900">{p.name}</span>
+                  <span className="text-gray-500">{p.currentPhase ?? 'starting…'}</span>
+                </div>
+                <Progress value={pct} />
+              </div>
+            </Link>
+          );
+        })}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function DashboardPage() {
+  const [, navigate] = useLocation();
+  const { toast } = useToast();
   const sources = useListSources();
+  const projects = useListProjects();
   const candidates = useListCandidates({ status: 'pending' });
   const inventions = useListInventions();
   const reconciliation = useGetReconciliation();
@@ -49,6 +104,10 @@ export function DashboardPage() {
   const conflicts = useListConflicts();
   const gaps = useListResearchGaps();
   const publications = useListPublicationCandidates();
+  const createProject = useCreateProject();
+  const analyzeChanges = useAnalyzeProjectChanges();
+  const [wizardIntent, setWizardIntent] = useState<WizardIntent | null>(null);
+  const [isAnalyzingAll, setIsAnalyzingAll] = useState(false);
 
   const pendingReview = candidates.data?.length ?? 0;
   const verified = inventions.data?.filter((i) => i.status === 'VERIFIED').length ?? 0;
@@ -56,14 +115,98 @@ export function DashboardPage() {
   const openGaps = gaps.data?.filter((g) => g.status === 'open').length ?? 0;
   const readyPublications = publications.data?.filter((p) => p.approvalStatus === 'founder_approved').length ?? 0;
 
+  async function analyzeEverything() {
+    setIsAnalyzingAll(true);
+    try {
+      const allSources = sources.data ?? [];
+      const allProjects = projects.data ?? [];
+      const zipSourcesWithoutProject = allSources.filter(
+        (s) => s.sourceType === 'zip' && !allProjects.some((p) => p.sourceId === s.id),
+      );
+      const staleProjects = allProjects.filter((p) => {
+        const src = allSources.find((s) => s.id === p.sourceId);
+        return (
+          src &&
+          !src.rawDeletedAt &&
+          p.sourceHashAtAnalysis &&
+          p.sourceHashAtAnalysis !== src.sha256 &&
+          ['completed', 'completed_with_warnings', 'failed'].includes(p.status)
+        );
+      });
+
+      if (zipSourcesWithoutProject.length === 0 && staleProjects.length === 0) {
+        toast({ title: 'Nothing to analyze', description: 'Every ingested archive is already up to date.' });
+        return;
+      }
+
+      for (const source of zipSourcesWithoutProject) {
+        await createProject.mutateAsync({ data: { sourceId: source.id, name: source.filename.replace(/\.zip$/i, '') } });
+      }
+      for (const project of staleProjects) {
+        await analyzeChanges.mutateAsync({ id: project.id });
+      }
+      toast({
+        title: 'Analysis started',
+        description: `Started ${zipSourcesWithoutProject.length + staleProjects.length} analysis run(s). Track progress below.`,
+      });
+      projects.refetch();
+    } catch (error) {
+      toast({
+        title: 'Could not start "Analyze Everything"',
+        description: error instanceof Error ? error.message : 'Unknown error',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsAnalyzingAll(false);
+    }
+  }
+
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold text-gray-900">Executive Dashboard</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          A single source of truth for the complete body of inventive work.
-        </p>
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-semibold text-gray-900">Analyze &amp; Build</h1>
+          <p className="mt-1 text-sm text-gray-500">
+            Bring in a source, run a forensic audit, and review findings — all from one place.
+          </p>
+        </div>
+        <Button onClick={analyzeEverything} disabled={isAnalyzingAll || sources.isLoading || projects.isLoading}>
+          {isAnalyzingAll ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Sparkles className="h-4 w-4 mr-2" />}
+          Analyze Everything
+        </Button>
       </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {QUICK_ACTIONS.map((action) => (
+          <Card
+            key={action.intent}
+            className="cursor-pointer hover:border-gray-300 transition-colors"
+            onClick={() => setWizardIntent(action.intent)}
+          >
+            <CardContent className="pt-6">
+              <action.icon className="h-5 w-5 text-gray-700" />
+              <div className="mt-3 text-sm font-semibold text-gray-900">{action.label}</div>
+              <p className="mt-1 text-xs text-gray-500">{action.description}</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <RunningProjectsPanel />
+
+      {wizardIntent && (
+        <AnalyzeWizard
+          open={Boolean(wizardIntent)}
+          intent={wizardIntent}
+          onOpenChange={(open) => {
+            if (!open) setWizardIntent(null);
+          }}
+          onCompleted={() => {
+            sources.refetch();
+            projects.refetch();
+          }}
+        />
+      )}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <StatCard label="Sources ingested" value={sources.data?.length ?? 0} href="/sources" loading={sources.isLoading} />

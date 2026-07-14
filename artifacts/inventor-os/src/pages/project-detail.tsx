@@ -1,10 +1,21 @@
 import { useParams, Link } from 'wouter';
-import { useGetProject, useListCandidates } from '@workspace/api-client-react';
+import {
+  useGetProject,
+  useListCandidates,
+  useListProjectBatches,
+  useReauditProject,
+  useReevaluateProject,
+  useAnalyzeProjectChanges,
+  useGetSource,
+} from '@workspace/api-client-react';
 import type { Project, InventionCandidate } from '@workspace/api-client-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
+import { useToast } from '@/hooks/use-toast';
 import { formatBytes, formatDate, statusTone } from '@/lib/format';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, RotateCcw, History, GitCompare, AlertTriangle } from 'lucide-react';
 
 function JsonBlock({ value }: { value: unknown }) {
   if (value === null || value === undefined) {
@@ -32,15 +43,41 @@ function JsonBlock({ value }: { value: unknown }) {
   );
 }
 
+function friendlyErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : 'An unexpected error occurred.';
+  if (message.toLowerCase().includes('re-upload')) {
+    return `${message} Go to Project Audits and upload the archive again to start a fresh version.`;
+  }
+  return message;
+}
+
 export function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const { toast } = useToast();
   const project = useGetProject<Project>(id ?? '', {
-    query: { enabled: Boolean(id), queryKey: ['project', id] },
+    query: {
+      enabled: Boolean(id),
+      queryKey: ['project', id],
+      refetchInterval: (query) => (query.state.data?.status === 'running' ? 2000 : false),
+    },
   });
   const candidates = useListCandidates<InventionCandidate[]>(
     { projectId: id },
     { query: { enabled: Boolean(id), queryKey: ['project-candidates', id] } },
   );
+  const batches = useListProjectBatches(id ?? '', {
+    query: {
+      enabled: Boolean(id) && project.data?.status === 'running',
+      queryKey: ['project-batches', id],
+      refetchInterval: (query) => (project.data?.status === 'running' ? 2000 : false),
+    },
+  });
+  const source = useGetSource(project.data?.sourceId ?? '', {
+    query: { enabled: Boolean(project.data?.sourceId), queryKey: ['project-source', project.data?.sourceId] },
+  });
+  const reaudit = useReauditProject();
+  const reevaluate = useReevaluateProject();
+  const analyzeChanges = useAnalyzeProjectChanges();
 
   if (project.isLoading) return <p className="text-gray-500">Loading…</p>;
   if (!project.data) return <p className="text-gray-500">Project not found.</p>;
@@ -49,6 +86,24 @@ export function ProjectDetailPage() {
   const securityFindings = Array.isArray(p.securityFindings) ? p.securityFindings as Array<{ severity: string; file: string; description: string }> : [];
   const missingEvidence = Array.isArray(p.missingEvidence) ? p.missingEvidence as string[] : [];
   const duplicateMatches = Array.isArray(p.duplicateMatches) ? p.duplicateMatches as Array<{ candidateTitle: string; inventionId: string; similarity: number }> : [];
+  const rawGone = Boolean(source.data?.rawDeletedAt);
+  const hasRetained = Boolean((p as Project & { retainedIntelligence?: unknown }).retainedIntelligence);
+  const isRunning = p.status === 'running';
+
+  async function runAction(action: 'reaudit' | 'reevaluate' | 'changes') {
+    try {
+      const mutation = action === 'reaudit' ? reaudit : action === 'reevaluate' ? reevaluate : analyzeChanges;
+      await mutation.mutateAsync({ id: p.id });
+      toast({ title: 'Started', description: 'A new analysis run was created for this project.' });
+      project.refetch();
+    } catch (error) {
+      toast({
+        title: action === 'reaudit' ? 'Re-Audit failed to start' : action === 'reevaluate' ? 'Re-Evaluate failed to start' : 'Analyze Changes Only failed to start',
+        description: friendlyErrorMessage(error),
+        variant: 'destructive',
+      });
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -56,19 +111,74 @@ export function ProjectDetailPage() {
         <ArrowLeft className="h-4 w-4" /> Back to project audits
       </Link>
 
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-gray-900">{p.name}</h1>
           <p className="mt-1 text-sm text-gray-500">
-            {p.fileCount ?? 0} files · {formatBytes(p.totalSizeBytes)} · started {formatDate(p.createdAt)}
+            {p.fileCount ?? 0} files · {formatBytes(p.totalSizeBytes)} · version {p.versionNumber} · started {formatDate(p.createdAt)}
           </p>
         </div>
-        <Badge variant={statusTone(p.status)}>{p.status}</Badge>
+        <div className="flex items-center gap-2">
+          <Badge variant={statusTone(p.status)}>{p.status}</Badge>
+          {!isRunning && (
+            <>
+              <Button size="sm" variant="outline" disabled={rawGone} title="Full re-audit from the raw archive" onClick={() => runAction('reaudit')}>
+                <RotateCcw className="h-3.5 w-3.5 mr-1.5" /> Re-Audit
+              </Button>
+              <Button size="sm" variant="outline" disabled={!hasRetained} title="Re-evaluate using retained intelligence" onClick={() => runAction('reevaluate')}>
+                <History className="h-3.5 w-3.5 mr-1.5" /> Re-Evaluate
+              </Button>
+              <Button size="sm" variant="outline" disabled={rawGone} title="Analyze changes only" onClick={() => runAction('changes')}>
+                <GitCompare className="h-3.5 w-3.5 mr-1.5" /> Analyze Changes Only
+              </Button>
+            </>
+          )}
+        </div>
       </div>
+
+      {isRunning && (
+        <Card>
+          <CardHeader><CardTitle>Live progress</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex items-center justify-between text-sm">
+              <span className="font-medium text-gray-900">{p.currentPhase ?? 'starting…'}</span>
+              <span className="text-gray-500">{p.completedBatches} / {p.totalBatches ?? '—'} batches</span>
+            </div>
+            <Progress value={p.totalBatches ? Math.round((p.completedBatches / p.totalBatches) * 100) : 10} />
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs text-gray-600">
+              <div>Warnings: {p.warningCount}</div>
+              <div>Failures: {p.failureCount}</div>
+              <div>Evidence: {p.evidenceCount}</div>
+              <div>Candidates: {p.candidateCount}</div>
+            </div>
+            {(batches.data?.length ?? 0) > 0 && (
+              <div className="pt-2 border-t border-gray-100 space-y-1">
+                {batches.data!.slice(-6).map((b) => (
+                  <div key={b.id} className="flex items-center justify-between text-xs text-gray-500">
+                    <span>{b.phase} · batch {b.batchIndex}</span>
+                    <Badge variant={statusTone(b.status)}>{b.status}</Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {p.error && (
         <Card className="border-red-200 bg-red-50">
-          <CardContent className="pt-6 text-sm text-red-700">{p.error}</CardContent>
+          <CardContent className="pt-6 text-sm text-red-700 flex items-start gap-2">
+            <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+            <div>
+              <p>{p.error}</p>
+              {rawGone && p.status === 'failed' && (
+                <p className="mt-1 text-xs">
+                  The raw archive is no longer available (ephemeral retention). Re-upload it via Project Audits to
+                  start a fresh version.
+                </p>
+              )}
+            </div>
+          </CardContent>
         </Card>
       )}
 
