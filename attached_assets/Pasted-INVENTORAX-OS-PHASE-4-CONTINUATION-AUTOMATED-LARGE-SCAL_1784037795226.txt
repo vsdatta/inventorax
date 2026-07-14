@@ -1,0 +1,785 @@
+INVENTORAX OS — PHASE 4 CONTINUATION
+AUTOMATED LARGE-SCALE SOURCE INGESTION, EPHEMERAL ANALYSIS, RE-AUDIT, AND SINGLE-DASHBOARD EXPERIENCE
+
+Continue automatically from the current checkpoint.
+
+Do not ask routine clarification questions.
+
+Use the permanent execution policy:
+
+AUDIT
+→ PLAN
+→ BUILD
+→ VERIFY
+→ FIX
+→ RETEST
+→ REPORT
+
+Proceed automatically with the best recommended action unless an action:
+
+- incurs cost,
+- requires a new external credential,
+- materially expands permissions,
+- publishes private data,
+- deletes user data irreversibly,
+- or cannot be completed safely without founder input.
+
+OFFICIAL IDENTITY
+
+Platform:
+InventoraX OS
+
+Parent company:
+VND TECH LLC
+
+PRIMARY OBJECTIVE
+
+Transform InventoraX OS into a truly automated, single-interface research and invention intelligence platform.
+
+The user should only need to:
+
+1. paste a supported cloud-folder link,
+2. connect an approved cloud folder,
+3. upload files,
+4. upload a large Replit or source-code ZIP,
+5. or provide a repository link.
+
+The platform must then automatically:
+
+- inspect the source,
+- inventory it,
+- process it safely,
+- extract useful evidence,
+- identify projects and mechanisms,
+- detect invention candidates,
+- reconcile them with existing inventions,
+- generate reports,
+- show completion status,
+- preserve useful extracted knowledge,
+- avoid retaining unnecessary raw files,
+- and allow the user to re-audit or re-evaluate at any time.
+
+==================================================
+PRIORITY ZERO — REDEPLOY SECURITY FIXES NOW
+==================================================
+
+Before any additional work:
+
+1. Verify the security fixes from the previous session are present in the current source tree.
+2. Run:
+   - typecheck,
+   - all 25 automated tests,
+   - storage authorization regression test,
+   - unauthenticated API checks,
+   - CORS checks,
+   - robots/noindex checks.
+3. Redeploy the production application so the public deployment no longer runs the vulnerable version.
+4. After deployment, externally verify:
+   - private storage objects return 401 without authentication,
+   - authenticated unauthorized users receive 403 or 404,
+   - no stack traces are exposed,
+   - API responses use no-store,
+   - X-Robots-Tag is present,
+   - robots.txt blocks indexing,
+   - restricted CORS is active.
+
+Do not proceed with private corpus ingestion until production security verification passes.
+
+Record deployment version, date, commit/checkpoint, and verification results in the audit log.
+
+==================================================
+1. SINGLE AUTOMATED DASHBOARD
+==================================================
+
+Create one primary Founder Dashboard called:
+
+“Analyze & Build Intelligence”
+
+This must be the main entry point.
+
+The user should not need to move through many disconnected pages.
+
+The dashboard must provide four primary actions:
+
+1. Connect Cloud Folder
+2. Upload Files or Archive
+3. Analyze Project or Repository
+4. Re-Audit Existing Source
+
+Provide a unified guided workflow:
+
+Step 1 — Select source
+Step 2 — Preview scope
+Step 3 — Choose analysis mode
+Step 4 — Run analysis
+Step 5 — Review findings
+Step 6 — Approve invention and research outputs
+Step 7 — Export results
+
+Analysis modes:
+
+- Quick Inventory
+- Standard Analysis
+- Deep Research Audit
+- Invention Discovery
+- Full Project Forensic Audit
+- Corpus Reconciliation
+- Re-Audit Changed Content Only
+- Complete Re-Evaluation
+
+Default to the best recommended mode based on the source type and size.
+
+The dashboard must show:
+
+- current progress,
+- files discovered,
+- files processed,
+- files skipped,
+- extraction failures,
+- source changes,
+- mechanisms found,
+- candidates found,
+- duplicates found,
+- evidence created,
+- current analysis phase,
+- estimated remaining work,
+- last successful checkpoint.
+
+==================================================
+2. REMOVE THE 20,000-FILE HARD FAILURE
+==================================================
+
+The current 20,000-file project limit must not cause an entire audit to fail.
+
+Replace the hard failure with a safe scalable architecture.
+
+There must be no arbitrary product-level file-count ceiling.
+
+Safety limits may still exist internally for:
+
+- per-batch processing,
+- decompression protection,
+- memory,
+- CPU,
+- execution time,
+- concurrent jobs,
+- and malicious archives.
+
+But large legitimate projects must be processed using:
+
+- streaming ZIP inspection,
+- incremental extraction,
+- batching,
+- prioritization,
+- pagination,
+- resumable jobs,
+- background workers,
+- checkpointing,
+- and selective retention.
+
+Required behavior for a project with more than 20,000 files:
+
+1. Read the ZIP central directory without loading the full archive into memory.
+2. Count and classify entries.
+3. Reject only if the archive is malicious or exceeds a configurable safety threshold based on compressed-to-expanded ratio, path traversal, total expanded size, or infrastructure capacity.
+4. Do not reject merely because it contains more than 20,000 legitimate files.
+5. Process files in batches.
+6. Save progress after every batch.
+7. Resume after interruption.
+8. Allow partial results to remain available.
+9. Show the user exactly what was processed and what remains.
+10. Never restart from zero unless explicitly requested.
+
+Use configurable environment variables rather than hardcoded limits.
+
+Suggested environment names:
+
+- INGEST_BATCH_SIZE
+- INGEST_MAX_CONCURRENT_JOBS
+- INGEST_MAX_EXPANDED_BYTES
+- INGEST_MAX_ARCHIVE_RATIO
+- INGEST_MAX_SINGLE_FILE_BYTES
+- INGEST_JOB_TIMEOUT_SECONDS
+- INGEST_TEMP_RETENTION_HOURS
+- INGEST_MAX_NESTED_ARCHIVE_DEPTH
+- INGEST_PARSEABLE_FILE_LIMIT_PER_BATCH
+
+Do not display internal safety values as arbitrary user limits.
+
+==================================================
+3. EPHEMERAL RAW-FILE PROCESSING
+==================================================
+
+The user does not want InventoraX to permanently store every uploaded project file.
+
+Implement two storage modes:
+
+A. EPHEMERAL ANALYSIS — default for project audits
+B. RETAINED SOURCE — optional and explicitly selected
+
+EPHEMERAL ANALYSIS workflow:
+
+1. Receive upload through secure temporary storage.
+2. Calculate archive hash.
+3. Inventory files.
+4. Stream or temporarily extract only the current processing batch.
+5. Parse useful information.
+6. Create normalized retained intelligence:
+   - file manifest,
+   - hashes,
+   - paths,
+   - language/framework metadata,
+   - symbols,
+   - mechanisms,
+   - citations,
+   - evidence excerpts,
+   - architecture relationships,
+   - invention candidates,
+   - audit results.
+7. Store only excerpts and evidence necessary to support conclusions.
+8. Delete raw extracted temporary files after successful processing.
+9. Delete the original archive after the retention window unless the user chose to retain it.
+10. Record deletion receipt and hash in the audit log.
+
+The source record must continue to show:
+
+- original filename,
+- archive hash,
+- source type,
+- upload date,
+- analysis date,
+- analysis version,
+- file count,
+- processing results,
+- retained intelligence,
+- retention mode,
+- raw-file deletion status,
+- re-audit availability.
+
+Never claim a raw source can be reprocessed if it has been deleted and cannot be reacquired.
+
+If raw content is not retained, re-audit options should be:
+
+- Re-upload and Re-Audit
+- Reconnect Source and Re-Audit
+- Re-Evaluate Existing Extracted Intelligence
+- Re-run Candidate Comparison
+- Re-run Research Classification
+
+==================================================
+4. SOURCE ANALYSIS STATUS
+==================================================
+
+Every source must visibly show one of these statuses:
+
+- NOT_ANALYZED
+- QUEUED
+- INVENTORY_RUNNING
+- EXTRACTION_RUNNING
+- CODE_ANALYSIS_RUNNING
+- MECHANISM_ANALYSIS_RUNNING
+- INVENTION_COMPARISON_RUNNING
+- REPORT_GENERATION_RUNNING
+- ANALYZED
+- ANALYZED_WITH_WARNINGS
+- PARTIALLY_ANALYZED
+- FAILED
+- SOURCE_CHANGED
+- REAUDIT_RECOMMENDED
+- ARCHIVED
+- RAW_SOURCE_DELETED
+
+Display:
+
+- last analyzed date,
+- analysis engine version,
+- source version/hash,
+- completion percentage,
+- warning count,
+- failure count,
+- evidence count,
+- invention candidate count,
+- unresolved issue count.
+
+==================================================
+5. RE-AUDIT AND RE-EVALUATE
+==================================================
+
+Every analyzed source must have these actions:
+
+- View Analysis
+- Re-Audit
+- Re-Evaluate
+- Analyze Changes Only
+- Full Rebuild
+- Compare With Previous Audit
+- Export Report
+- Reconnect Source
+- Re-upload Source
+- Archive Record
+- Delete Raw File
+- Delete Entire Record, subject to authorization and confirmation
+
+Definitions:
+
+Re-Audit:
+Reacquire or reread the original source and perform the full source-analysis pipeline again.
+
+Re-Evaluate:
+Use already extracted intelligence and run newer comparison, classification, contribution, and candidate models without requiring the raw files.
+
+Analyze Changes Only:
+Compare source hash, revision, manifest, or repository commit and process changed files only.
+
+Full Rebuild:
+Discard derived analysis after preserving audit history, then rebuild derived intelligence from the current source.
+
+Every run must create a new immutable analysis version.
+
+Do not overwrite prior findings.
+
+==================================================
+6. CLOUD FOLDER LINK WORKFLOW
+==================================================
+
+Support a simple “Paste Cloud Folder Link” input.
+
+Initial supported sources:
+
+- Google Drive folder link
+- Google Drive file link
+- GitHub repository URL
+- Git repository URL
+- Replit project export/upload
+- generic ZIP upload
+
+For Google Drive:
+
+- resolve the folder or file,
+- show what the current OAuth scope can access,
+- list accessible files,
+- show inaccessible items clearly,
+- allow folder allowlisting,
+- provide dry-run preview,
+- estimate file count and size,
+- import metadata and approved content,
+- preserve Drive IDs and revision times,
+- process incrementally,
+- mark previously analyzed files,
+- detect modified files,
+- allow re-audit.
+
+Do not request broader Drive scopes automatically.
+
+If a folder link requires broader access, show:
+
+- current permission,
+- required permission,
+- reason,
+- exact impact,
+- privacy implications,
+- revoke instructions,
+- explicit approval button.
+
+==================================================
+7. SMART FILE PRIORITIZATION
+==================================================
+
+For very large projects, prioritize useful files automatically.
+
+High-priority:
+
+- README
+- project documentation
+- architecture documents
+- package manifests
+- lockfiles
+- database schemas
+- route definitions
+- service layers
+- middleware
+- policy engines
+- security controls
+- governance logic
+- AI orchestration
+- tests
+- deployment files
+- invention registries
+- patent documents
+- research documents
+
+Lower-priority or skipped by default:
+
+- node_modules
+- vendor dependencies
+- build outputs
+- coverage folders
+- caches
+- binaries
+- generated bundles
+- minified files
+- media unrelated to evidence
+- duplicate files
+- lockfile-internal package contents
+- framework caches
+- temporary files
+
+Do not confuse skipping generated or vendor content with failing to analyze the project.
+
+Display exclusions and allow an advanced user to override them.
+
+==================================================
+8. LARGE-PROJECT PROCESSING ARCHITECTURE
+==================================================
+
+Implement a durable job system supporting:
+
+- job queue,
+- worker leases,
+- retries,
+- exponential backoff,
+- idempotency,
+- checkpoints,
+- heartbeats,
+- cancellation,
+- pause/resume,
+- partial completion,
+- job dependency chains,
+- priority,
+- dead-letter state,
+- processing receipts.
+
+Suggested phases:
+
+1. ARCHIVE_INVENTORY
+2. FILE_CLASSIFICATION
+3. HIGH_PRIORITY_EXTRACTION
+4. CODE_SYMBOL_EXTRACTION
+5. ARCHITECTURE_MAPPING
+6. MECHANISM_EXTRACTION
+7. INVENTION_COMPARISON
+8. RESEARCH_MAPPING
+9. REPORT_GENERATION
+10. CLEANUP
+11. COMPLETE
+
+A failed file must not fail the entire project unless it prevents safe processing.
+
+==================================================
+9. USEFUL INTELLIGENCE RETENTION
+==================================================
+
+After ephemeral processing, retain only useful normalized outputs:
+
+- source manifest
+- file paths and hashes
+- classification metadata
+- code symbols
+- architecture nodes and edges
+- API routes
+- database entities
+- security controls
+- governance controls
+- technical mechanisms
+- grounded excerpts
+- evidence records
+- citations
+- timeline events
+- invention candidates
+- duplicate comparisons
+- research contributions
+- reports
+- analysis receipts
+- audit history
+
+For every retained excerpt, preserve:
+
+- source hash
+- file path
+- line or locator
+- excerpt text
+- extraction version
+- confidence
+
+Do not retain secrets or full sensitive configuration values.
+
+Redact secret-like values while preserving the fact that a secret reference existed.
+
+==================================================
+10. SOURCE VAULT EXPERIENCE
+==================================================
+
+Upgrade Source Vault into a complete source lifecycle interface.
+
+Each source card or row must show:
+
+- source name
+- source type
+- project
+- connected location
+- retention mode
+- raw-file status
+- analysis status
+- analysis date
+- source hash
+- file count
+- evidence count
+- invention candidate count
+- warnings
+- changes detected
+- latest report
+- actions
+
+Required filters:
+
+- analyzed
+- not analyzed
+- failed
+- changed
+- re-audit recommended
+- raw source deleted
+- retained source
+- ephemeral source
+- project
+- cloud source
+- upload
+- repository
+
+==================================================
+11. ONE-CLICK COMPLETE ANALYSIS
+==================================================
+
+Add one primary button:
+
+“Analyze Everything”
+
+When clicked, the system must:
+
+1. detect source type,
+2. choose recommended processing mode,
+3. inventory safely,
+4. prioritize relevant files,
+5. process in batches,
+6. extract architecture and mechanisms,
+7. compare against invention registry,
+8. create evidence and citations,
+9. generate candidates,
+10. update corpus reconciliation,
+11. produce reports,
+12. clean up temporary files,
+13. show results in the Founder Dashboard.
+
+Do not require the user to manually run each engine.
+
+Advanced users may expand and adjust options.
+
+==================================================
+12. ERROR HANDLING
+==================================================
+
+Replace technical limit messages such as:
+
+“Archive exceeds 20,000 files”
+
+with useful messages.
+
+Example:
+
+“This project contains 48,231 files. InventoraX will analyze it in secure batches and prioritize source code, architecture, governance, testing, and research materials. Generated dependencies and build artifacts will be excluded unless you choose otherwise.”
+
+If analysis cannot continue, state the actual reason:
+
+- expanded archive too large for current infrastructure,
+- malicious compression ratio,
+- corrupt archive,
+- unsupported encryption,
+- access denied,
+- temporary worker capacity,
+- source unavailable.
+
+Always provide a recovery action.
+
+==================================================
+13. COST AND RESOURCE PROTECTION
+==================================================
+
+No user-facing arbitrary limit does not mean uncontrolled infrastructure use.
+
+Implement:
+
+- batching,
+- quotas by processing resources rather than file count,
+- concurrency limits,
+- pause/resume,
+- dry-run estimates,
+- source prioritization,
+- deduplication,
+- content hashing,
+- cached results,
+- change-only processing,
+- optional AI-depth controls,
+- processing receipts.
+
+Before high-cost AI analysis, show an estimate based on:
+
+- relevant file count,
+- extracted text size,
+- analysis depth,
+- expected processing stages.
+
+Do not expose sensitive provider cost internals.
+
+For the founder workspace, default to the deepest feasible analysis while still using deduplication and caching.
+
+==================================================
+14. PRIVACY AND SECURITY
+==================================================
+
+Preserve all Priority Zero security work.
+
+Verify:
+
+- storage downloads require authentication,
+- object ownership is checked,
+- temporary uploads are private,
+- temporary URLs expire,
+- raw temporary files are deleted,
+- deletion receipts are logged,
+- unauthorized users cannot access reports,
+- role permissions are enforced,
+- CORS remains restricted,
+- noindex remains active,
+- API responses remain no-store,
+- no stack traces are returned,
+- archives are never executed,
+- symlinks and path traversal are blocked.
+
+==================================================
+15. AUTOMATED TESTS
+==================================================
+
+Extend the existing 25-test suite.
+
+Add tests for:
+
+- archive over 20,000 files does not fail solely due to file count,
+- large manifest batching,
+- pause/resume,
+- checkpoint recovery,
+- partial file failure,
+- ephemeral cleanup,
+- raw archive deletion receipt,
+- retained intelligence after raw deletion,
+- source status transitions,
+- re-audit,
+- re-evaluate,
+- change-only analysis,
+- duplicate source import,
+- re-upload matching prior hash,
+- cloud-source revision change,
+- Analyze Everything workflow,
+- unauthorized re-audit,
+- unauthorized raw-file deletion,
+- founder-only destructive actions.
+
+Add Playwright coverage for:
+
+1. authenticated founder enters dashboard,
+2. uploads a large synthetic archive,
+3. sees scope preview,
+4. starts Analyze Everything,
+5. watches progress,
+6. sees completed analysis,
+7. sees raw source deleted under ephemeral mode,
+8. opens retained findings,
+9. runs Re-Evaluate,
+10. views previous and current analysis versions,
+11. exports report,
+12. verifies unauthorized access denial.
+
+Use synthetic test archives only.
+
+==================================================
+16. PHASE 4 FEATURE CONTINUATION
+==================================================
+
+After completing the scalable ingestion and single-dashboard work, continue the remaining Phase 4 requirements:
+
+- code intelligence,
+- architecture mapping,
+- technical mechanism extraction,
+- invention discovery,
+- corpus reconciliation,
+- runtime evidence,
+- forensic reports,
+- invention disclosures,
+- project comparison,
+- invention family explorer,
+- commercialization readiness,
+- founder review command center,
+- extraction tracker.
+
+Do not declare Phase 4 complete until the requirement matrix confirms each item.
+
+==================================================
+17. FINAL ACCEPTANCE CRITERIA
+==================================================
+
+This continuation is complete only when:
+
+- security fixes are redeployed and externally verified,
+- large projects no longer fail solely because they exceed 20,000 files,
+- processing is streaming or batched,
+- jobs resume after interruption,
+- ephemeral analysis works,
+- raw-file cleanup works,
+- useful intelligence remains after cleanup,
+- Source Vault shows analysis status,
+- Re-Audit works,
+- Re-Evaluate works,
+- Analyze Changes Only works,
+- analysis versions are preserved,
+- one-click Analyze Everything works,
+- the unified dashboard works,
+- cloud-folder link flow works within available permissions,
+- tests pass,
+- typecheck passes,
+- workflows restart cleanly,
+- existing features remain functional,
+- no private raw files are exposed,
+- no unsupported claims are generated.
+
+==================================================
+18. FINAL REPORT
+==================================================
+
+Provide:
+
+1. Current-state audit
+2. Production redeployment status
+3. External security verification
+4. Root cause of prior 20,000-file failure
+5. New large-project architecture
+6. Ephemeral-storage design
+7. Retained-intelligence design
+8. Source lifecycle/status model
+9. Re-Audit and Re-Evaluate behavior
+10. Unified dashboard implementation
+11. Cloud-link workflow
+12. Database changes
+13. API changes
+14. Frontend changes
+15. Background-job changes
+16. Test results
+17. Playwright results
+18. Upload-security results
+19. Known infrastructure constraints
+20. Phase 4 completion matrix
+21. Exact next recommended phase
+22. Checkpoint summary
+
+Proceed automatically now.
+
+First redeploy and verify the security fixes.
+
+Then remove the large-project failure, build the automated source lifecycle, complete the single-dashboard experience, verify everything, and continue through all feasible remaining Phase 4 work.
