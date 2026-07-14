@@ -2,3 +2,4 @@
 - [pdf-parse v2 API shape](pdf-parse-v2-class-api.md) — v2 exports a `PDFParse` class, not a default extraction function.
 - [Founder-gated invention promotion](founder-gated-invention-promotion.md) — only one review endpoint may create/mutate invention rows; a durable architectural rule.
 - [Orval hook generic + queryKey quirk](orval-hook-enabled-querykey.md) — passing bare `{ query: { enabled } }` to generated single-item hooks fails typecheck; needs explicit generic + queryKey.
+- [Google Drive connector scope limitation](google-drive-file-scope.md) — grant is drive.file only, not drive.readonly/drive; no arbitrary recursive folder scan is possible, only files explicitly opened/shared with the app.

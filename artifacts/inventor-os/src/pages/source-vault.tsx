@@ -3,10 +3,12 @@ import {
   useListSources,
   useCreateSource,
   useRequestUploadUrl,
+  useListDriveFiles,
+  useImportDriveFile,
 } from '@workspace/api-client-react';
 import type { SourceInputSourceType } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import {
   Table,
@@ -18,7 +20,70 @@ import {
 } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import { formatBytes, formatDate, statusTone, sourceTypeFromFilename, sha256Hex } from '@/lib/format';
-import { Upload, Loader2 } from 'lucide-react';
+import { Upload, Loader2, HardDriveDownload } from 'lucide-react';
+
+function DriveImportPanel({ onImported }: { onImported: () => void }) {
+  const driveFiles = useListDriveFiles();
+  const importFile = useImportDriveFile();
+  const { toast } = useToast();
+
+  async function handleImport(fileId: string, name: string) {
+    try {
+      await importFile.mutateAsync({ data: { fileId } });
+      toast({ title: 'Imported from Drive', description: name });
+      onImported();
+      driveFiles.refetch();
+    } catch (error) {
+      toast({
+        title: 'Drive import failed',
+        description: error instanceof Error ? error.message : 'Unknown error',
+        variant: 'destructive',
+      });
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <HardDriveDownload className="h-4 w-4" /> Google Drive
+        </CardTitle>
+        <p className="text-sm text-gray-500">
+          Only files you've explicitly opened or shared with this app are listed —
+          the connection uses a scoped grant, not a recursive scan of your whole Drive.
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {driveFiles.isLoading && <p className="text-sm text-gray-400">Loading Drive files…</p>}
+        {driveFiles.isError && (
+          <p className="text-sm text-red-600">
+            Could not reach Google Drive. Open or share a file with this app from Drive, then retry.
+          </p>
+        )}
+        {driveFiles.data?.length === 0 && (
+          <p className="text-sm text-gray-400">
+            No accessible Drive files yet. Open a file with this app from Google Drive to grant access.
+          </p>
+        )}
+        {driveFiles.data?.map((f) => (
+          <div key={f.id} className="flex items-center justify-between rounded-md border border-gray-100 px-3 py-2">
+            <div className="min-w-0">
+              <div className="truncate text-sm font-medium text-gray-900">{f.name}</div>
+              <div className="text-xs text-gray-500">{f.mimeType}</div>
+            </div>
+            {f.alreadyImported ? (
+              <Badge variant="secondary">Imported</Badge>
+            ) : (
+              <Button size="sm" variant="outline" onClick={() => handleImport(f.id, f.name)} disabled={importFile.isPending}>
+                Import
+              </Button>
+            )}
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
 
 export function SourceVaultPage() {
   const sources = useListSources();
@@ -130,6 +195,8 @@ export function SourceVaultPage() {
           </Table>
         </CardContent>
       </Card>
+
+      <DriveImportPanel onImported={() => sources.refetch()} />
     </div>
   );
 }

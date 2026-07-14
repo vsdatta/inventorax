@@ -10,6 +10,8 @@ import evidenceRouter from "./evidence";
 import reconciliationRouter from "./reconciliation";
 import auditEventsRouter from "./auditEvents";
 import exportsRouter from "./exports";
+import knowledgeGraphRouter from "./knowledgeGraph";
+import driveRouter from "./drive";
 
 const router: IRouter = Router();
 
@@ -24,5 +26,7 @@ router.use(evidenceRouter);
 router.use(reconciliationRouter);
 router.use(auditEventsRouter);
 router.use(exportsRouter);
+router.use(knowledgeGraphRouter);
+router.use(driveRouter);
 
 export default router;

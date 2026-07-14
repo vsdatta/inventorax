@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { InventionUpdateAiAssistanceUsed } from './inventionUpdateAiAssistanceUsed';
+import type { InventionUpdatePatentLabel } from './inventionUpdatePatentLabel';
 
 export interface InventionUpdate {
   /** @minLength 1 */
@@ -16,5 +17,6 @@ export interface InventionUpdate {
   aiAssistanceUsed?: InventionUpdateAiAssistanceUsed;
   aiAssistanceNotes?: string;
   familyId?: string;
+  patentLabel?: InventionUpdatePatentLabel;
   locked?: boolean;
 }

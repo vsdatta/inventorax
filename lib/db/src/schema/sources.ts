@@ -1,4 +1,4 @@
-import { bigint, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { usersTable } from "./users";
@@ -17,10 +17,15 @@ export const sourcesTable = pgTable("sources", {
   sha256: text("sha256").notNull(),
   objectPath: text("object_path").notNull(), // path in object storage
   sourceType: text("source_type").notNull(), // markdown|csv|txt|json|yaml|docx|pdf|zip|code|other
-  // canonical | registry_import | csv_ledger_import | upload
+  // canonical | registry_import | csv_ledger_import | upload | google_drive
   origin: text("origin").notNull().default("upload"),
   status: text("status").notNull().default("uploaded"), // uploaded|processing|processed|failed
   ingestNotes: text("ingest_notes"),
+  // Provenance receipt for sources pulled from an external corpus (currently
+  // Google Drive). Null for direct uploads. Shape:
+  // { provider: "google_drive", fileId, webViewLink, md5Checksum,
+  //   modifiedTime, syncedAt }
+  driveMetadata: jsonb("drive_metadata"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

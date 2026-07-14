@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useParams, Link } from 'wouter';
 import { useGetInvention, useUpdateInvention } from '@workspace/api-client-react';
 import type { InventionDetail } from '@workspace/api-client-react';
-import type { InventionUpdateAiAssistanceUsed } from '@workspace/api-client-react';
+import type { InventionUpdateAiAssistanceUsed, InventionUpdatePatentLabel } from '@workspace/api-client-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -45,6 +45,16 @@ export function InventionDetailPage() {
     }
   }
 
+  async function setPatentLabel(value: InventionUpdatePatentLabel) {
+    try {
+      await update.mutateAsync({ id: id!, data: { patentLabel: value } });
+      toast({ title: 'Patent label updated' });
+      invention.refetch();
+    } catch (error) {
+      toast({ title: 'Update failed', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+    }
+  }
+
   async function lockInvention() {
     try {
       await update.mutateAsync({ id: id!, data: { locked: true } });
@@ -75,6 +85,29 @@ export function InventionDetailPage() {
       <Card>
         <CardHeader><CardTitle>Description</CardTitle></CardHeader>
         <CardContent><p className="text-sm text-gray-700 whitespace-pre-wrap">{inv.description}</p></CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Patent support label</CardTitle></CardHeader>
+        <CardContent className="space-y-2">
+          <p className="text-sm text-gray-500">
+            This label supports patent preparation only — it is never a patentability
+            determination, and never overrides patent counsel.
+          </p>
+          <Select
+            value={inv.patentLabel}
+            onValueChange={(v) => setPatentLabel(v as InventionUpdatePatentLabel)}
+            disabled={locked || update.isPending}
+          >
+            <SelectTrigger className="w-64"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">None</SelectItem>
+              <SelectItem value="invention_candidate">Invention candidate</SelectItem>
+              <SelectItem value="requires_prior_art_review">Requires prior-art review</SelectItem>
+              <SelectItem value="requires_patent_counsel">Requires patent counsel</SelectItem>
+            </SelectContent>
+          </Select>
+        </CardContent>
       </Card>
 
       <Card>

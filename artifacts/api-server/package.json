@@ -13,6 +13,7 @@
     "@clerk/express": "^2.1.40",
     "@clerk/shared": "^4.25.2",
     "@google-cloud/storage": "^7.21.0",
+    "@replit/connectors-sdk": "^0.4.1",
     "@workspace/api-zod": "workspace:*",
     "@workspace/db": "workspace:*",
     "@workspace/integrations-openai-ai-server": "workspace:*",

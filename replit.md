@@ -1,4 +1,4 @@
-# VND Inventor Intelligence OS
+# VND Inventor Intelligence OS ("InventraX")
 
 The permanent research, invention-discovery, evidence-management, and
 forensic-audit platform for Vikas Datta's (VND TECH LLC) full body of
@@ -7,6 +7,14 @@ project archives. It ingests raw source material, uses grounded AI to propose
 invention candidates, and only ever promotes a candidate to a registered
 invention through an explicit founder review decision, with an immutable
 audit trail behind every action.
+
+Governed by `docs/CONSTITUTION.md` (the InventraX Master Execution
+Constitution v2.0, supplied by the user) — read it before making any
+architectural decision on this project. It supersedes prior scope docs unless
+a higher-priority rule says otherwise, and its execution policy is: proceed
+autonomously on any reversible, no-new-credential, no-cost, non-legal-ownership
+action; only stop for irreversible/costly/external-publishing/ownership
+changes or things that need real human authorization.
 
 ## Run & Operate
 
@@ -22,7 +30,7 @@ audit trail behind every action.
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
 - API: Express 5, auth via Clerk (`@clerk/express`), JIT-provisioned local `users` row per Clerk identity
-- DB: PostgreSQL + Drizzle ORM (8 tables: users, sources, extractionJobs, projects, inventions, inventionCandidates, evidence, reviewDecisions, auditEvents, exports)
+- DB: PostgreSQL + Drizzle ORM (users, sources, extractionJobs, projects, inventions, inventionCandidates, evidence, reviewDecisions, auditEvents, exports, entityLinks — the generic knowledge-graph edge table)
 - Frontend: React + Vite, wouter routing, TanStack Query, shadcn/ui, Tailwind v4, `@clerk/react`
 - API contracts: OpenAPI spec (`lib/api-spec/openapi.yaml`) → Orval-generated Zod schemas + React Query hooks (`lib/api-client-react`)
 - File parsing: `pdf-parse` (v2, class-based `PDFParse` API — not a default function), `mammoth` (docx), `adm-zip` (project audits), `yaml`
@@ -46,7 +54,10 @@ audit trail behind every action.
 - **No embeddings API is available** through the Replit AI Integrations OpenAI proxy — semantic search/dedup uses grounded chat-completion calls (candidate proposal requires a verbatim excerpt + chunk index, or the model must return nothing) plus Jaccard title-similarity for duplicate detection, instead of vector search.
 - **ZIP ingestion is static-analysis only** — uploaded project archives are never executed. The audit pipeline hard-limits decompression ratio, file count, and per-file size, and rejects path-traversal entries before touching disk.
 - **DOCX export intentionally throws "not yet implemented"** rather than silently degrading; CSV/JSON/MD exports are real and read from the live DB.
-- **Trimmed Phase-1 schema**: the full enterprise data model was intentionally reduced to 8 core tables for Phase 1; expand deliberately rather than resurrecting the larger draft schema.
+- **Trimmed Phase-1 schema**: the full enterprise data model was intentionally reduced to a small core table set for Phase 1; expand deliberately rather than resurrecting the larger draft schema.
+- **Knowledge graph is one generic edge table (`entityLinks`), not one table per node type.** The constitution's node taxonomy (projects/repositories/files/classes/functions/mechanisms/inventions/research/books/patent families/publications/dissertation chapters/products) is satisfied by letting `sourceType`/`targetType` reference any stable string id, including ids from node types that don't have a dedicated table yet — avoids a migration per new node type.
+- **Patent labels are workflow labels, never a patentability determination.** `inventions.patentLabel` only ever takes `none | invention_candidate | requires_prior_art_review | requires_patent_counsel`; nothing in the system may claim an invention "is patentable" — that judgment is reserved for patent counsel.
+- **Google Drive is connected with the `drive.file` OAuth scope only** — it exposes files the user has explicitly opened/shared with this app, not a full recursive scan of their Drive. `/drive/files` + `/drive/import` are real (not mocked) but scoped to that grant; the UI discloses this rather than implying full-Drive sync.
 
 ## Product
 
@@ -56,10 +67,13 @@ audit trail behind every action.
 - Invention Registry holds the permanent, evidence-linked record, with a lockable inventorship/AI-assistance disclosure per invention.
 - Reconciliation dashboard tracks registered/verified counts against the declared 340+ total and flags discrepancies.
 - Immutable audit log of every mutating action; export center generates real CSV/JSON/MD exports of the registry, project audits, and evidence bundles.
+- Knowledge Graph page: manually connect any two entities (invention, source, project, book, patent family, publication, dissertation chapter, etc.) with a typed relation; every invention carries a patent-support label (invention candidate / requires prior-art review / requires patent counsel).
+- Source Vault includes a Google Drive import panel (real API calls against the connected Drive account, scoped to `drive.file`-granted files) alongside direct upload.
 
 ## User preferences
 
 - Proceed autonomously through the full non-negotiable Phase 1 scope without further scoping questions; deliver one complete report at the end covering architecture, features, security, tests, deferrals, and setup/deploy instructions.
+- Same autonomy rule applies under the `docs/CONSTITUTION.md` execution policy for all later phases: do not ask routine implementation questions, keep executing Audit → Plan → Build → Verify → Fix → Retest → Report until the phase is done.
 
 ## Gotchas
 
@@ -70,3 +84,4 @@ audit trail behind every action.
 ## Pointers
 
 - See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- `docs/CONSTITUTION.md` — the governing product/engineering constitution; consult before adding features or reinterpreting scope

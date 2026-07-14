@@ -27,6 +27,7 @@ import { ProjectDetailPage } from '@/pages/project-detail';
 import { CandidateReviewPage } from '@/pages/candidate-review';
 import { InventionRegistryPage } from '@/pages/invention-registry';
 import { InventionDetailPage } from '@/pages/invention-detail';
+import { KnowledgeGraphPage } from '@/pages/knowledge-graph';
 import { ReconciliationPage } from '@/pages/reconciliation';
 import { AuditLogPage } from '@/pages/audit-log';
 import { ExportsPage } from '@/pages/exports';
@@ -156,6 +157,7 @@ function AuthenticatedApp() {
         <Route path="/candidates" component={CandidateReviewPage} />
         <Route path="/inventions" component={InventionRegistryPage} />
         <Route path="/inventions/:id" component={InventionDetailPage} />
+        <Route path="/knowledge-graph" component={KnowledgeGraphPage} />
         <Route path="/reconciliation" component={ReconciliationPage} />
         <Route path="/audit-log" component={AuditLogPage} />
         <Route path="/exports" component={ExportsPage} />

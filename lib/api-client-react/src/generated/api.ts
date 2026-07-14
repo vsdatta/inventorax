@@ -22,6 +22,10 @@ import type {
 import type {
   AuditEvent,
   CandidateReviewInput,
+  DriveFile,
+  DriveImportInput,
+  EntityLink,
+  EntityLinkInput,
   EvidenceItem,
   Export,
   ExportInput,
@@ -34,6 +38,7 @@ import type {
   InventionUpdate,
   ListAuditEventsParams,
   ListCandidatesParams,
+  ListEntityLinksParams,
   ListEvidenceParams,
   ListInventionsParams,
   ListSourcesParams,
@@ -1769,6 +1774,381 @@ export function useGetExport<TData = Awaited<ReturnType<typeof getExport>>, TErr
 
 
 
+
+export const getListEntityLinksUrl = (params?: ListEntityLinksParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/entity-links?${stringifiedParams}` : `/api/entity-links`
+}
+
+/**
+ * @summary List knowledge-graph edges, optionally scoped to one entity
+ */
+export const listEntityLinks = async (params?: ListEntityLinksParams, options?: RequestInit): Promise<EntityLink[]> => {
+
+  return customFetch<EntityLink[]>(getListEntityLinksUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListEntityLinksQueryKey = (params?: ListEntityLinksParams,) => {
+    return [
+    `/api/entity-links`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListEntityLinksQueryOptions = <TData = Awaited<ReturnType<typeof listEntityLinks>>, TError = ErrorType<unknown>>(params?: ListEntityLinksParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listEntityLinks>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListEntityLinksQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listEntityLinks>>> = ({ signal }) => listEntityLinks(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listEntityLinks>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListEntityLinksQueryResult = NonNullable<Awaited<ReturnType<typeof listEntityLinks>>>
+export type ListEntityLinksQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List knowledge-graph edges, optionally scoped to one entity
+ */
+
+export function useListEntityLinks<TData = Awaited<ReturnType<typeof listEntityLinks>>, TError = ErrorType<unknown>>(
+ params?: ListEntityLinksParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listEntityLinks>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListEntityLinksQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateEntityLinkUrl = () => {
+
+
+
+
+  return `/api/entity-links`
+}
+
+/**
+ * @summary Connect two nodes in the knowledge graph
+ */
+export const createEntityLink = async (entityLinkInput: EntityLinkInput, options?: RequestInit): Promise<EntityLink> => {
+
+  return customFetch<EntityLink>(getCreateEntityLinkUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(entityLinkInput)
+  }
+);}
+
+
+
+
+
+export const getCreateEntityLinkMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEntityLink>>, TError,{data: BodyType<EntityLinkInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createEntityLink>>, TError,{data: BodyType<EntityLinkInput>}, TContext> => {
+
+const mutationKey = ['createEntityLink'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createEntityLink>>, {data: BodyType<EntityLinkInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createEntityLink(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateEntityLinkMutationResult = NonNullable<Awaited<ReturnType<typeof createEntityLink>>>
+    export type CreateEntityLinkMutationBody = BodyType<EntityLinkInput>
+    export type CreateEntityLinkMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Connect two nodes in the knowledge graph
+ */
+export const useCreateEntityLink = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEntityLink>>, TError,{data: BodyType<EntityLinkInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createEntityLink>>,
+        TError,
+        {data: BodyType<EntityLinkInput>},
+        TContext
+      > => {
+      return useMutation(getCreateEntityLinkMutationOptions(options));
+    }
+
+export const getDeleteEntityLinkUrl = (id: string,) => {
+
+
+
+
+  return `/api/entity-links/${id}`
+}
+
+/**
+ * @summary Remove a knowledge-graph edge
+ */
+export const deleteEntityLink = async (id: string, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteEntityLinkUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteEntityLinkMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteEntityLink>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteEntityLink>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['deleteEntityLink'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteEntityLink>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteEntityLink(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteEntityLinkMutationResult = NonNullable<Awaited<ReturnType<typeof deleteEntityLink>>>
+
+    export type DeleteEntityLinkMutationError = ErrorType<void>
+
+    /**
+ * @summary Remove a knowledge-graph edge
+ */
+export const useDeleteEntityLink = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteEntityLink>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteEntityLink>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getDeleteEntityLinkMutationOptions(options));
+    }
+
+export const getListDriveFilesUrl = () => {
+
+
+
+
+  return `/api/drive/files`
+}
+
+/**
+ * Uses the drive.file OAuth scope, which only exposes files the user has explicitly opened or shared with this app (not an arbitrary recursive folder scan). Use the Drive picker/share flow in Google Drive to grant access to additional files, then re-list.
+ * @summary List Google Drive files this connection has been granted access to
+ */
+export const listDriveFiles = async ( options?: RequestInit): Promise<DriveFile[]> => {
+
+  return customFetch<DriveFile[]>(getListDriveFilesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListDriveFilesQueryKey = () => {
+    return [
+    `/api/drive/files`
+    ] as const;
+    }
+
+
+export const getListDriveFilesQueryOptions = <TData = Awaited<ReturnType<typeof listDriveFiles>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDriveFiles>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListDriveFilesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDriveFiles>>> = ({ signal }) => listDriveFiles({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDriveFiles>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListDriveFilesQueryResult = NonNullable<Awaited<ReturnType<typeof listDriveFiles>>>
+export type ListDriveFilesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List Google Drive files this connection has been granted access to
+ */
+
+export function useListDriveFiles<TData = Awaited<ReturnType<typeof listDriveFiles>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDriveFiles>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListDriveFilesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getImportDriveFileUrl = () => {
+
+
+
+
+  return `/api/drive/import`
+}
+
+/**
+ * @summary Import a Google Drive file into the source vault with full provenance
+ */
+export const importDriveFile = async (driveImportInput: DriveImportInput, options?: RequestInit): Promise<Source> => {
+
+  return customFetch<Source>(getImportDriveFileUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(driveImportInput)
+  }
+);}
+
+
+
+
+
+export const getImportDriveFileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importDriveFile>>, TError,{data: BodyType<DriveImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importDriveFile>>, TError,{data: BodyType<DriveImportInput>}, TContext> => {
+
+const mutationKey = ['importDriveFile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importDriveFile>>, {data: BodyType<DriveImportInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  importDriveFile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportDriveFileMutationResult = NonNullable<Awaited<ReturnType<typeof importDriveFile>>>
+    export type ImportDriveFileMutationBody = BodyType<DriveImportInput>
+    export type ImportDriveFileMutationError = ErrorType<void>
+
+    /**
+ * @summary Import a Google Drive file into the source vault with full provenance
+ */
+export const useImportDriveFile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importDriveFile>>, TError,{data: BodyType<DriveImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof importDriveFile>>,
+        TError,
+        {data: BodyType<DriveImportInput>},
+        TContext
+      > => {
+      return useMutation(getImportDriveFileMutationOptions(options));
+    }
 
 export const getRequestUploadUrlUrl = () => {
 

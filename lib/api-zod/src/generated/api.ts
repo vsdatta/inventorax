@@ -49,6 +49,7 @@ export const ListSourcesResponseItem = zod.object({
   "origin": zod.string(),
   "status": zod.string(),
   "ingestNotes": zod.string().nullish(),
+  "driveMetadata": zod.unknown().optional(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -85,6 +86,7 @@ export const CreateSourceResponse = zod.object({
   "origin": zod.string(),
   "status": zod.string(),
   "ingestNotes": zod.string().nullish(),
+  "driveMetadata": zod.unknown().optional(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -109,6 +111,7 @@ export const GetSourceResponse = zod.object({
   "origin": zod.string(),
   "status": zod.string(),
   "ingestNotes": zod.string().nullish(),
+  "driveMetadata": zod.unknown().optional(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -248,6 +251,7 @@ export const ListInventionsResponseItem = zod.object({
   "description": zod.string(),
   "status": zod.string(),
   "familyId": zod.string().nullish(),
+  "patentLabel": zod.enum(['none', 'invention_candidate', 'requires_prior_art_review', 'requires_patent_counsel']),
   "inventorshipDisclosure": zod.string().nullish(),
   "aiAssistanceUsed": zod.string(),
   "aiAssistanceNotes": zod.string().nullish(),
@@ -272,6 +276,7 @@ export const GetInventionResponse = zod.object({
   "description": zod.string(),
   "status": zod.string(),
   "familyId": zod.string().nullish(),
+  "patentLabel": zod.enum(['none', 'invention_candidate', 'requires_prior_art_review', 'requires_patent_counsel']),
   "inventorshipDisclosure": zod.string().nullish(),
   "aiAssistanceUsed": zod.string(),
   "aiAssistanceNotes": zod.string().nullish(),
@@ -311,6 +316,7 @@ export const UpdateInventionBody = zod.object({
   "aiAssistanceUsed": zod.enum(['yes', 'no', 'unknown']).optional(),
   "aiAssistanceNotes": zod.string().optional(),
   "familyId": zod.string().optional(),
+  "patentLabel": zod.enum(['none', 'invention_candidate', 'requires_prior_art_review', 'requires_patent_counsel']).optional(),
   "locked": zod.boolean().optional()
 })
 
@@ -320,6 +326,7 @@ export const UpdateInventionResponse = zod.object({
   "description": zod.string(),
   "status": zod.string(),
   "familyId": zod.string().nullish(),
+  "patentLabel": zod.enum(['none', 'invention_candidate', 'requires_prior_art_review', 'requires_patent_counsel']),
   "inventorshipDisclosure": zod.string().nullish(),
   "aiAssistanceUsed": zod.string(),
   "aiAssistanceNotes": zod.string().nullish(),
@@ -536,6 +543,112 @@ export const GetExportResponse = zod.object({
   "objectPath": zod.string().nullish(),
   "error": zod.string().nullish(),
   "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List knowledge-graph edges, optionally scoped to one entity
+ */
+export const ListEntityLinksQueryParams = zod.object({
+  "entityType": zod.coerce.string().optional(),
+  "entityId": zod.coerce.string().optional()
+})
+
+export const ListEntityLinksResponseItem = zod.object({
+  "id": zod.string(),
+  "sourceType": zod.string(),
+  "sourceId": zod.string(),
+  "targetType": zod.string(),
+  "targetId": zod.string(),
+  "relation": zod.string(),
+  "notes": zod.string().nullish(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListEntityLinksResponse = zod.array(ListEntityLinksResponseItem)
+
+
+/**
+ * @summary Connect two nodes in the knowledge graph
+ */
+
+
+
+
+export const CreateEntityLinkBody = zod.object({
+  "sourceType": zod.enum(['project', 'repository', 'file', 'class', 'function', 'mechanism', 'invention', 'candidate', 'research_contribution', 'book', 'patent_family', 'publication', 'dissertation_chapter', 'commercial_product', 'source']),
+  "sourceId": zod.string().min(1),
+  "targetType": zod.enum(['project', 'repository', 'file', 'class', 'function', 'mechanism', 'invention', 'candidate', 'research_contribution', 'book', 'patent_family', 'publication', 'dissertation_chapter', 'commercial_product', 'source']),
+  "targetId": zod.string().min(1),
+  "relation": zod.enum(['contains', 'implements', 'derived_from', 'evidences', 'cites', 'part_of', 'supersedes', 'duplicates', 'related_to']),
+  "notes": zod.string().optional()
+})
+
+export const CreateEntityLinkResponse = zod.object({
+  "id": zod.string(),
+  "sourceType": zod.string(),
+  "sourceId": zod.string(),
+  "targetType": zod.string(),
+  "targetId": zod.string(),
+  "relation": zod.string(),
+  "notes": zod.string().nullish(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Remove a knowledge-graph edge
+ */
+export const DeleteEntityLinkParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const DeleteEntityLinkResponse = zod.void()
+
+
+/**
+ * Uses the drive.file OAuth scope, which only exposes files the user has explicitly opened or shared with this app (not an arbitrary recursive folder scan). Use the Drive picker/share flow in Google Drive to grant access to additional files, then re-list.
+ * @summary List Google Drive files this connection has been granted access to
+ */
+export const ListDriveFilesResponseItem = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "mimeType": zod.string(),
+  "webViewLink": zod.string().nullish(),
+  "modifiedTime": zod.string().nullish(),
+  "md5Checksum": zod.string().nullish(),
+  "size": zod.string().nullish(),
+  "alreadyImported": zod.boolean().optional()
+})
+export const ListDriveFilesResponse = zod.array(ListDriveFilesResponseItem)
+
+
+/**
+ * @summary Import a Google Drive file into the source vault with full provenance
+ */
+
+
+
+export const ImportDriveFileBody = zod.object({
+  "fileId": zod.string().min(1)
+})
+
+export const ImportDriveFileResponse = zod.object({
+  "id": zod.string(),
+  "uploadedBy": zod.string(),
+  "filename": zod.string(),
+  "mimeType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "objectPath": zod.string(),
+  "sourceType": zod.string(),
+  "origin": zod.string(),
+  "status": zod.string(),
+  "ingestNotes": zod.string().nullish(),
+  "driveMetadata": zod.unknown().optional(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
 })
 
 

@@ -6,3 +6,4 @@ export * from "./inventions";
 export * from "./evidence";
 export * from "./audit";
 export * from "./exports";
+export * from "./knowledgeGraph";

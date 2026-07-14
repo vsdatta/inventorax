@@ -10,6 +10,7 @@ import {
   Scale,
   ScrollText,
   DownloadCloud,
+  Share2,
   LogOut,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -22,6 +23,7 @@ const NAV_ITEMS = [
   { href: '/projects', label: 'Project Audits', icon: FileSearch2 },
   { href: '/candidates', label: 'Review Queue', icon: ListChecks },
   { href: '/inventions', label: 'Invention Registry', icon: BookMarked },
+  { href: '/knowledge-graph', label: 'Knowledge Graph', icon: Share2 },
   { href: '/reconciliation', label: 'Reconciliation', icon: Scale },
   { href: '/audit-log', label: 'Audit Log', icon: ScrollText },
   { href: '/exports', label: 'Exports', icon: DownloadCloud },

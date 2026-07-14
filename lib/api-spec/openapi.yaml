@@ -30,6 +30,10 @@ tags:
     description: Export center
   - name: storage
     description: Object storage
+  - name: knowledge-graph
+    description: Entity relationship graph (projects/files/mechanisms/inventions/publications/etc.)
+  - name: drive
+    description: Google Drive corpus import
 paths:
   /healthz:
     get:
@@ -426,6 +430,96 @@ paths:
         "404":
           description: Not found
 
+  /entity-links:
+    get:
+      operationId: listEntityLinks
+      tags: [knowledge-graph]
+      summary: List knowledge-graph edges, optionally scoped to one entity
+      parameters:
+        - name: entityType
+          in: query
+          schema: { type: string }
+        - name: entityId
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Entity links
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/EntityLink" }
+    post:
+      operationId: createEntityLink
+      tags: [knowledge-graph]
+      summary: Connect two nodes in the knowledge graph
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntityLinkInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EntityLink" }
+
+  /entity-links/{id}:
+    delete:
+      operationId: deleteEntityLink
+      tags: [knowledge-graph]
+      summary: Remove a knowledge-graph edge
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+
+  /drive/files:
+    get:
+      operationId: listDriveFiles
+      tags: [drive]
+      summary: List Google Drive files this connection has been granted access to
+      description: >
+        Uses the drive.file OAuth scope, which only exposes files the user has
+        explicitly opened or shared with this app (not an arbitrary recursive
+        folder scan). Use the Drive picker/share flow in Google Drive to grant
+        access to additional files, then re-list.
+      responses:
+        "200":
+          description: Drive files
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/DriveFile" }
+
+  /drive/import:
+    post:
+      operationId: importDriveFile
+      tags: [drive]
+      summary: Import a Google Drive file into the source vault with full provenance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DriveImportInput" }
+      responses:
+        "201":
+          description: Imported as a source
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Source" }
+        "404":
+          description: Drive file not found or not accessible
+
   /storage/uploads/request-url:
     post:
       operationId: requestUploadUrl
@@ -478,6 +572,7 @@ components:
         origin: { type: string }
         status: { type: string }
         ingestNotes: { type: ["string", "null"] }
+        driveMetadata: {}
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
@@ -536,13 +631,14 @@ components:
 
     Invention:
       type: object
-      required: [id, title, description, status, aiAssistanceUsed, createdAt, updatedAt]
+      required: [id, title, description, status, patentLabel, aiAssistanceUsed, createdAt, updatedAt]
       properties:
         id: { type: string }
         title: { type: string }
         description: { type: string }
         status: { type: string }
         familyId: { type: ["string", "null"] }
+        patentLabel: { type: string, enum: [none, invention_candidate, requires_prior_art_review, requires_patent_counsel] }
         inventorshipDisclosure: { type: ["string", "null"] }
         aiAssistanceUsed: { type: string }
         aiAssistanceNotes: { type: ["string", "null"] }
@@ -570,6 +666,7 @@ components:
         aiAssistanceUsed: { type: string, enum: [yes, no, unknown] }
         aiAssistanceNotes: { type: string }
         familyId: { type: string }
+        patentLabel: { type: string, enum: [none, invention_candidate, requires_prior_art_review, requires_patent_counsel] }
         locked: { type: boolean }
 
     InventionCandidate:
@@ -698,3 +795,53 @@ components:
       properties:
         uploadURL: { type: string }
         objectPath: { type: string }
+
+    EntityLink:
+      type: object
+      required: [id, sourceType, sourceId, targetType, targetId, relation, createdAt]
+      properties:
+        id: { type: string }
+        sourceType: { type: string }
+        sourceId: { type: string }
+        targetType: { type: string }
+        targetId: { type: string }
+        relation: { type: string }
+        notes: { type: ["string", "null"] }
+        createdBy: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+
+    EntityLinkInput:
+      type: object
+      required: [sourceType, sourceId, targetType, targetId, relation]
+      properties:
+        sourceType:
+          type: string
+          enum: [project, repository, file, class, function, mechanism, invention, candidate, research_contribution, book, patent_family, publication, dissertation_chapter, commercial_product, source]
+        sourceId: { type: string, minLength: 1 }
+        targetType:
+          type: string
+          enum: [project, repository, file, class, function, mechanism, invention, candidate, research_contribution, book, patent_family, publication, dissertation_chapter, commercial_product, source]
+        targetId: { type: string, minLength: 1 }
+        relation:
+          type: string
+          enum: [contains, implements, derived_from, evidences, cites, part_of, supersedes, duplicates, related_to]
+        notes: { type: string }
+
+    DriveFile:
+      type: object
+      required: [id, name, mimeType]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        mimeType: { type: string }
+        webViewLink: { type: ["string", "null"] }
+        modifiedTime: { type: ["string", "null"] }
+        md5Checksum: { type: ["string", "null"] }
+        size: { type: ["string", "null"] }
+        alreadyImported: { type: boolean }
+
+    DriveImportInput:
+      type: object
+      required: [fileId]
+      properties:
+        fileId: { type: string, minLength: 1 }

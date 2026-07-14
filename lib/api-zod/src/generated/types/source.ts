@@ -19,6 +19,7 @@ export interface Source {
   status: string;
   /** @nullable */
   ingestNotes?: string | null;
+  driveMetadata?: unknown;
   createdAt: Date;
   updatedAt: Date;
 }

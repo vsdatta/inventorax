@@ -83,11 +83,12 @@ router.patch(
       return;
     }
 
-    const { locked, ...rest } = body.data;
+    const { locked, patentLabel, ...rest } = body.data;
     const [updated] = await db
       .update(inventionsTable)
       .set({
         ...rest,
+        patentLabel: patentLabel ?? existing.patentLabel,
         status: rest.aiAssistanceUsed !== undefined || rest.title
           ? existing.status === "DECLARED_UNVERIFIED"
             ? "EVIDENCE_LINKED"
@@ -102,9 +103,16 @@ router.patch(
       id: newId("rev"),
       targetType: "invention",
       targetId: existing.id,
-      action: locked ? "lock" : "update",
+      action: locked
+        ? "lock"
+        : patentLabel && patentLabel !== existing.patentLabel
+          ? "set_patent_label"
+          : "update",
       actorUserId: req.userId as string,
-      notes: null,
+      notes:
+        patentLabel && patentLabel !== existing.patentLabel
+          ? `patentLabel: ${existing.patentLabel} -> ${patentLabel}`
+          : null,
       previousStatus: existing.status,
       newStatus: updated.status,
     });

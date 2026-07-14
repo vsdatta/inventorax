@@ -17,6 +17,16 @@ export const INVENTION_STATUSES = [
   "LOCKED",
 ] as const;
 
+// Patent-support labels only — never a patentability determination. The
+// system must never claim an invention "is patentable"; it may only flag
+// where it stands in the patent-preparation workflow.
+export const PATENT_LABELS = [
+  "none",
+  "invention_candidate",
+  "requires_prior_art_review",
+  "requires_patent_counsel",
+] as const;
+
 // Founder-facing, verified/registered inventions. Rows here are only ever
 // created via an explicit review decision (see reviewDecisions) — never by
 // automated extraction directly.
@@ -26,6 +36,7 @@ export const inventionsTable = pgTable("inventions", {
   description: text("description").notNull(),
   status: text("status").notNull().default("DECLARED_UNVERIFIED"),
   familyId: text("family_id"), // groups duplicates/variations/improvements
+  patentLabel: text("patent_label").notNull().default("invention_candidate"),
   inventorshipDisclosure: text("inventorship_disclosure"),
   aiAssistanceUsed: text("ai_assistance_used").notNull().default("unknown"), // yes|no|unknown
   aiAssistanceNotes: text("ai_assistance_notes"),

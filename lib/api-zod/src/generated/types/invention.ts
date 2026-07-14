@@ -5,6 +5,7 @@
  * VND Inventor Intelligence OS API
  * OpenAPI spec version: 0.1.0
  */
+import type { InventionPatentLabel } from './inventionPatentLabel';
 
 export interface Invention {
   id: string;
@@ -13,6 +14,7 @@ export interface Invention {
   status: string;
   /** @nullable */
   familyId?: string | null;
+  patentLabel: InventionPatentLabel;
   /** @nullable */
   inventorshipDisclosure?: string | null;
   aiAssistanceUsed: string;

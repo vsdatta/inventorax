@@ -31,6 +31,7 @@ export interface Source {
   status: string;
   /** @nullable */
   ingestNotes?: string | null;
+  driveMetadata?: unknown;
   createdAt: string;
   updatedAt: string;
 }
@@ -115,6 +116,16 @@ export interface ProjectInput {
   name: string;
 }
 
+export type InventionPatentLabel = typeof InventionPatentLabel[keyof typeof InventionPatentLabel];
+
+
+export const InventionPatentLabel = {
+  none: 'none',
+  invention_candidate: 'invention_candidate',
+  requires_prior_art_review: 'requires_prior_art_review',
+  requires_patent_counsel: 'requires_patent_counsel',
+} as const;
+
 export interface Invention {
   id: string;
   title: string;
@@ -122,6 +133,7 @@ export interface Invention {
   status: string;
   /** @nullable */
   familyId?: string | null;
+  patentLabel: InventionPatentLabel;
   /** @nullable */
   inventorshipDisclosure?: string | null;
   aiAssistanceUsed: string;
@@ -161,6 +173,16 @@ export const InventionUpdateAiAssistanceUsed = {
   unknown: 'unknown',
 } as const;
 
+export type InventionUpdatePatentLabel = typeof InventionUpdatePatentLabel[keyof typeof InventionUpdatePatentLabel];
+
+
+export const InventionUpdatePatentLabel = {
+  none: 'none',
+  invention_candidate: 'invention_candidate',
+  requires_prior_art_review: 'requires_prior_art_review',
+  requires_patent_counsel: 'requires_patent_counsel',
+} as const;
+
 export interface InventionUpdate {
   /** @minLength 1 */
   title?: string;
@@ -170,6 +192,7 @@ export interface InventionUpdate {
   aiAssistanceUsed?: InventionUpdateAiAssistanceUsed;
   aiAssistanceNotes?: string;
   familyId?: string;
+  patentLabel?: InventionUpdatePatentLabel;
   locked?: boolean;
 }
 
@@ -312,6 +335,108 @@ export interface RequestUploadUrlResult {
   objectPath: string;
 }
 
+export interface EntityLink {
+  id: string;
+  sourceType: string;
+  sourceId: string;
+  targetType: string;
+  targetId: string;
+  relation: string;
+  /** @nullable */
+  notes?: string | null;
+  /** @nullable */
+  createdBy?: string | null;
+  createdAt: string;
+}
+
+export type EntityLinkInputSourceType = typeof EntityLinkInputSourceType[keyof typeof EntityLinkInputSourceType];
+
+
+export const EntityLinkInputSourceType = {
+  project: 'project',
+  repository: 'repository',
+  file: 'file',
+  class: 'class',
+  function: 'function',
+  mechanism: 'mechanism',
+  invention: 'invention',
+  candidate: 'candidate',
+  research_contribution: 'research_contribution',
+  book: 'book',
+  patent_family: 'patent_family',
+  publication: 'publication',
+  dissertation_chapter: 'dissertation_chapter',
+  commercial_product: 'commercial_product',
+  source: 'source',
+} as const;
+
+export type EntityLinkInputTargetType = typeof EntityLinkInputTargetType[keyof typeof EntityLinkInputTargetType];
+
+
+export const EntityLinkInputTargetType = {
+  project: 'project',
+  repository: 'repository',
+  file: 'file',
+  class: 'class',
+  function: 'function',
+  mechanism: 'mechanism',
+  invention: 'invention',
+  candidate: 'candidate',
+  research_contribution: 'research_contribution',
+  book: 'book',
+  patent_family: 'patent_family',
+  publication: 'publication',
+  dissertation_chapter: 'dissertation_chapter',
+  commercial_product: 'commercial_product',
+  source: 'source',
+} as const;
+
+export type EntityLinkInputRelation = typeof EntityLinkInputRelation[keyof typeof EntityLinkInputRelation];
+
+
+export const EntityLinkInputRelation = {
+  contains: 'contains',
+  implements: 'implements',
+  derived_from: 'derived_from',
+  evidences: 'evidences',
+  cites: 'cites',
+  part_of: 'part_of',
+  supersedes: 'supersedes',
+  duplicates: 'duplicates',
+  related_to: 'related_to',
+} as const;
+
+export interface EntityLinkInput {
+  sourceType: EntityLinkInputSourceType;
+  /** @minLength 1 */
+  sourceId: string;
+  targetType: EntityLinkInputTargetType;
+  /** @minLength 1 */
+  targetId: string;
+  relation: EntityLinkInputRelation;
+  notes?: string;
+}
+
+export interface DriveFile {
+  id: string;
+  name: string;
+  mimeType: string;
+  /** @nullable */
+  webViewLink?: string | null;
+  /** @nullable */
+  modifiedTime?: string | null;
+  /** @nullable */
+  md5Checksum?: string | null;
+  /** @nullable */
+  size?: string | null;
+  alreadyImported?: boolean;
+}
+
+export interface DriveImportInput {
+  /** @minLength 1 */
+  fileId: string;
+}
+
 export type ListSourcesParams = {
 status?: string;
 sourceType?: string;
@@ -336,5 +461,10 @@ export type ListAuditEventsParams = {
 entityType?: string;
 entityId?: string;
 limit?: number;
+};
+
+export type ListEntityLinksParams = {
+entityType?: string;
+entityId?: string;
 };
 
