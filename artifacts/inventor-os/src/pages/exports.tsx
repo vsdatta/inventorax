@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useListExports, useCreateExport, useGenerateDocxExport, useListInventions } from '@workspace/api-client-react';
+import { useListExports, useCreateExport, useGenerateDocxExport, useListInventions, useListProjects } from '@workspace/api-client-react';
 import type { ExportInputExportType, ExportInputScope, DocxExportInputReportType } from '@workspace/api-client-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -30,6 +30,7 @@ const DOCX_REPORT_TYPES: { value: DocxExportInputReportType; label: string }[] =
 export function ExportsPage() {
   const exportsList = useListExports();
   const inventions = useListInventions();
+  const projects = useListProjects();
   const createExport = useCreateExport();
   const generateDocx = useGenerateDocxExport();
   const { toast } = useToast();
@@ -38,13 +39,23 @@ export function ExportsPage() {
   const [scopeId, setScopeId] = useState<string>('');
   const [docxReportType, setDocxReportType] = useState<DocxExportInputReportType>('invention_disclosure');
 
+  function handleScopeChange(v: ExportInputScope) {
+    setScope(v);
+    setScopeId('');
+  }
+
   async function generate() {
+    if (scope === 'project_audit' && !scopeId) {
+      toast({ title: 'Select a project', description: 'Project audit exports require a project.', variant: 'destructive' });
+      return;
+    }
     try {
       const result = await createExport.mutateAsync({
         data: {
           exportType,
           scope,
           ...(scope === 'evidence_bundle' && scopeId ? { scopeId } : {}),
+          ...(scope === 'project_audit' && scopeId ? { scopeId } : {}),
         },
       });
       if (result.status === 'failed') {
@@ -86,7 +97,7 @@ export function ExportsPage() {
         <CardContent className="pt-6 flex flex-wrap items-end gap-3">
           <div>
             <label className="text-sm font-medium text-gray-700">Scope</label>
-            <Select value={scope} onValueChange={(v) => setScope(v as ExportInputScope)}>
+            <Select value={scope} onValueChange={(v) => handleScopeChange(v as ExportInputScope)}>
               <SelectTrigger className="mt-1 w-56"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="invention_registry">Invention registry</SelectItem>
@@ -95,6 +106,19 @@ export function ExportsPage() {
               </SelectContent>
             </Select>
           </div>
+          {scope === 'project_audit' && (
+            <div>
+              <label className="text-sm font-medium text-gray-700">Project</label>
+              <Select value={scopeId} onValueChange={(v) => setScopeId(v)}>
+                <SelectTrigger className="mt-1 w-56"><SelectValue placeholder="Select a project" /></SelectTrigger>
+                <SelectContent>
+                  {projects.data?.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           {scope === 'evidence_bundle' && (
             <div>
               <label className="text-sm font-medium text-gray-700">Invention (optional)</label>
@@ -121,7 +145,12 @@ export function ExportsPage() {
               </SelectContent>
             </Select>
           </div>
-          <Button onClick={generate} disabled={createExport.isPending}>Generate export</Button>
+          <Button
+            onClick={generate}
+            disabled={createExport.isPending || (scope === 'project_audit' && !scopeId)}
+          >
+            Generate export
+          </Button>
         </CardContent>
       </Card>
 
