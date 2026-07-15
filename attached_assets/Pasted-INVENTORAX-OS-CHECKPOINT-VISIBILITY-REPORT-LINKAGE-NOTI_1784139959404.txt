@@ -1,0 +1,431 @@
+INVENTORAX OS — CHECKPOINT VISIBILITY, REPORT LINKAGE, NOTIFICATION DETAIL, AND TEST HARDENING
+
+Continue from the latest checkpoint.
+
+Do not rebuild:
+
+- job_checkpoints
+- project_batches
+- withCheckpoint
+- granular mechanism checkpoints
+- candidate checkpoints
+- cascade checkpoints
+- job-run ownership
+- pause/resume/retry/cancel
+- My Jobs / Workspace Jobs
+- notifications
+- diagnostic export
+- existing checkpoint tests
+- existing Playwright flow
+
+Proceed automatically.
+
+MANDATORY LOOP
+
+AUDIT
+→ REUSE
+→ REPAIR
+→ BUILD
+→ VERIFY
+→ FIX
+→ RETEST
+→ REVIEW
+→ REPORT
+
+PRIMARY OBJECTIVE
+
+Complete the founder-facing operational layer around granular checkpoints.
+
+Close these four verified gaps together:
+
+1. Stabilize the remaining slow ingestion tests.
+2. Surface report-generation checkpoints in job history.
+3. Show failed-unit and retry availability inside notifications.
+4. Show reused-vs-redone progress for resumed/retried runs.
+
+==================================================
+1. AUDIT CURRENT IMPLEMENTATION
+==================================================
+
+Inspect:
+
+- job_checkpoints
+- job_runs
+- project_batches
+- DOCX export checkpoint identity
+- notification payload
+- notification-center UI
+- Jobs page
+- Checkpoints dialog
+- resume/retry checkpointMetrics
+- ingestion test timing
+- existing Playwright checkpoint-resume test
+
+Prevent duplicate work.
+
+Write:
+
+docs/CHECKPOINT_VISIBILITY_AUDIT.md
+
+==================================================
+2. INGESTION TEST HARDENING
+==================================================
+
+Fix the remaining timing risk in storage-lifecycle ingestion tests.
+
+Requirements:
+
+- increase timeout only for the specific real-storage tests that genuinely need it
+- use terminal-state polling
+- no arbitrary sleep
+- no global timeout increase
+- no weakening of assertions
+- no skipped tests
+- run each affected test at least 5 times
+- run under concurrent test load
+- document measured duration range
+
+Target:
+
+- stable under normal and concurrent suite execution
+- no false timeout from AI/object-storage contention
+
+==================================================
+3. REPORT CHECKPOINT LINKAGE
+==================================================
+
+Associate project-scoped report generation with the initiating job run where one exists.
+
+Required behavior:
+
+- project forensic report checkpoint links to jobRunId
+- project-scoped invention/evidence/report exports link to jobRunId where invoked from a project workflow
+- portfolio-wide exports may remain projectId=null
+- report checkpoints appear in View Checkpoints
+- job diagnostic includes report checkpoints
+- report completion appears in measured job progress
+- cached valid reports are reused
+- changed input invalidates only the affected report checkpoint
+- incomplete reports never appear as completed
+
+Do not force portfolio-wide reports into a fake project relationship.
+
+==================================================
+4. CHECKPOINT PROGRESS MODEL
+==================================================
+
+Add measured progress fields:
+
+- unitsTotal
+- unitsSucceeded
+- unitsFailed
+- unitsPending
+- unitsReused
+- unitsRetried
+- aiCallsMade
+- aiCallsAvoided
+- progressPercent
+- reusePercent
+- retryableFailedUnits
+- checkpointHealth
+
+Checkpoint health:
+
+- HEALTHY
+- PARTIAL_FAILURE
+- RETRY_AVAILABLE
+- FULL_REBUILD_RECOMMENDED
+- INCOMPATIBLE
+- COMPLETE
+
+All values must derive from persisted checkpoints.
+
+No estimated or fabricated values.
+
+==================================================
+5. JOBS UI
+==================================================
+
+Extend My Jobs / Workspace Jobs.
+
+Show:
+
+- work completed
+- work reused
+- work remaining
+- failed units
+- AI calls avoided
+- retry availability
+- checkpoint health
+
+Add segmented progress visualization:
+
+- reused
+- newly completed
+- failed
+- remaining
+
+Do not use decorative placeholder segments.
+
+Actions:
+
+- View Checkpoints
+- Retry Failed Units
+- Resume
+- Full Rebuild
+- Export Diagnostic
+- Open Generated Reports
+
+==================================================
+6. CHECKPOINT DIALOG
+==================================================
+
+Extend View Checkpoints with:
+
+- phase grouping
+- unit type
+- unit key
+- attempt number
+- input hash
+- output hash
+- reused/carried-forward indicator
+- failure message
+- retryable state
+- source job-run lineage
+- generated report link where applicable
+
+Filters:
+
+- phase
+- status
+- reused
+- failed
+- retryable
+- report checkpoints
+
+==================================================
+7. NOTIFICATION DETAIL
+==================================================
+
+Render existing notification fields:
+
+- failedUnitCount
+- unitsSucceeded
+- unitsRemaining
+- retryFailedUnitsAvailable
+
+Add:
+
+- unitsReused
+- aiCallsAvoided
+- checkpointHealth
+- failed phase
+- resumable
+- full-rebuild recommendation
+
+Notification actions:
+
+- Retry Failed Units
+- Resume
+- Open Checkpoints
+- Open Results
+- Full Rebuild
+
+Only show actions supported by the job state.
+
+==================================================
+8. COMPLETION SUMMARY
+==================================================
+
+When a job completes, show measured summary:
+
+- total duration
+- files processed
+- files reused
+- checkpoint units completed
+- checkpoint units reused
+- failed units
+- AI calls avoided
+- reports generated
+- reports reused
+- review items created
+
+Link directly to:
+
+- project
+- job
+- checkpoints
+- reports
+- Revision Inbox
+- audit trail
+
+==================================================
+9. AUTHORIZATION
+==================================================
+
+FOUNDER / ADMIN:
+- view all workspace checkpoint diagnostics
+- control authorized jobs
+
+CONTRIBUTOR:
+- view and control own jobs only
+
+REVIEWERS:
+- read relevant jobs
+- no operational mutation unless already authorized
+
+VIEWER:
+- read-only where permitted
+
+Protect:
+
+- report links
+- diagnostic exports
+- checkpoint details
+- audit history
+
+No cross-user leakage.
+
+==================================================
+10. API
+==================================================
+
+Extend existing endpoints rather than creating duplicates.
+
+Likely surfaces:
+
+- GET /job-runs/:id
+- GET /job-runs/:id/checkpoints
+- GET /job-runs/:id/diagnostic
+- GET /notifications
+- report-generation routes
+
+Return:
+
+- checkpoint summary
+- report checkpoint summary
+- reuse metrics
+- retry metrics
+- health state
+- available actions
+
+Regenerate OpenAPI clients.
+
+==================================================
+11. TESTING
+==================================================
+
+Add deterministic tests for:
+
+- project report checkpoint linked to job run
+- portfolio report remains unscoped
+- cached report reuse
+- changed report input invalidation
+- checkpoint summary accuracy
+- reuse percent
+- retryable failed units
+- health-state classification
+- notification failed-unit rendering data
+- notification retry availability
+- contributor own-job access
+- cross-user denial
+- report-link authorization
+- diagnostic export completeness
+- empty checkpoint state
+- ingestion timing stability
+
+Run affected ingestion tests 5 times.
+
+Add Playwright:
+
+1. start real audit
+2. pause
+3. resume
+4. inspect reused progress segment
+5. generate project report
+6. confirm report checkpoint appears
+7. force one failed unit
+8. inspect notification details
+9. retry failed unit
+10. open checkpoints
+11. verify completion summary
+12. verify contributor restrictions
+
+==================================================
+12. PERFORMANCE VERIFICATION
+==================================================
+
+Measure:
+
+- full-run duration
+- resumed duration
+- units reused
+- AI calls avoided
+- report generation duration
+- cached report reuse duration
+- failed-unit retry duration
+- database query time for checkpoint summary
+
+Do not claim improvement without measured results.
+
+==================================================
+13. FINAL VERIFICATION
+==================================================
+
+Run:
+
+- DB/schema validation
+- codegen
+- backend typecheck
+- frontend typecheck
+- checkpoint tests
+- report tests
+- notification tests
+- authorization tests
+- ingestion tests
+- full regression suite in safe batches
+- Playwright
+- workflow restart
+- visual verification
+
+Confirm:
+
+- checkpoint metrics are accurate
+- report checkpoints appear in jobs
+- notification actions match real state
+- reused work is visible
+- failed units are retryable
+- ingestion tests are stable
+- no cross-user leakage
+- existing job controls remain functional
+
+==================================================
+FINAL REPORT
+==================================================
+
+Generate:
+
+docs/CHECKPOINT_VISIBILITY_AND_HARDENING_REPORT.md
+
+Include:
+
+1. Existing-state audit
+2. Ingestion test stabilization
+3. Report checkpoint linkage
+4. Progress model
+5. Jobs UI
+6. Checkpoint dialog
+7. Notification changes
+8. Authorization
+9. Test results
+10. Playwright results
+11. Performance measurements
+12. Known limitations
+13. Production readiness
+14. Exact next recommended task
+
+Proceed now.
+
+Do not stop after planning.
+Do not stop after typecheck.
+Loop until all four gaps are built, tested, and visibly verified.
