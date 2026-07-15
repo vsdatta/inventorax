@@ -20,3 +20,4 @@
 - [Change-set as reused audit event](change-set-reused-audit-event.md) — model a new "immutable change record" feature as a row in the existing generic audit_events log, not a new table.
 - [Scoping sprawling autonomous directives](scoping-sprawling-directives.md) — when a mega-prompt lists 10+ requirements, audit existing infra first and ship the highest-value slice, deferring the rest as named, explained follow-ups.
 - [Incremental code-symbol/architecture extraction](incremental-code-symbol-extraction.md) — carry-forward symbols by re-inserting under new project id + resolve architecture by symbol name, not row id.
+- [Entity-links graph already exists](entity-links-graph-exists.md) — a generic typed graph table (entity_links) predates any "build a dependency graph" ask; extend it, don't create a parallel one.

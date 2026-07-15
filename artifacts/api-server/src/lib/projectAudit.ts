@@ -37,6 +37,7 @@ import { newId } from "./ids";
 import { recordAuditEvent } from "./audit";
 import { logger } from "./logger";
 import { sweepStaleReadinessScores } from "./commercialization";
+import { backfillProjectImpactGraph } from "./impactGraph";
 
 const storageService = new ObjectStorageService();
 
@@ -848,6 +849,13 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       .set({ lastAnalyzedAt: new Date() })
       .where(eq(sourcesTable.id, source.id));
 
+    // Impact/dependency graph: idempotent, safe to run on every audit —
+    // turns this run's denormalized id arrays (architecture components'
+    // evidenceSymbolIds, candidates' similarInventionIds, etc.) into real
+    // entity_links edges so "what does this file change affect" is a graph
+    // query, not a fresh AI guess, on the next incremental run.
+    await backfillProjectImpactGraph(projectId);
+
     const finalStatus = failureCount > 0 ? "completed_with_warnings" : "completed";
     await db
       .update(projectsTable)
@@ -1009,6 +1017,8 @@ async function runReEvaluate(project: Project, source: Source): Promise<void> {
       evidenceCount++;
     }
   }
+
+  await backfillProjectImpactGraph(project.id);
 
   await db
     .update(projectsTable)

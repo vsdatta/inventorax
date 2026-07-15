@@ -1,0 +1,545 @@
+INVENTORAX OS — IMPACT & DEPENDENCY GRAPH MASTER BUILD PROMPT
+
+Continue from the latest checkpoint.
+
+Do not rebuild:
+- file-level change detection
+- immutable source_change_detected events
+- incremental code-symbol extraction
+- incremental architecture reuse
+- codeIntelStats
+- existing change-set dialog
+- current post-audit cascades
+
+Proceed automatically with the best recommended engineering action.
+
+Execution loop:
+
+AUDIT
+→ REUSE
+→ REPAIR
+→ BUILD
+→ VERIFY
+→ FIX
+→ RETEST
+→ REVIEW
+→ REPORT
+
+PRIMARY OBJECTIVE
+
+Build the foundational impact/dependency graph that connects:
+
+File
+→ Code Symbol
+→ Architecture Component
+→ Technical Mechanism
+→ Evidence
+→ Invention Candidate
+→ Registered Invention
+→ Research Contribution
+→ Commercialization Readiness
+→ Publication Candidate
+→ Dissertation / Doctoral Plan
+
+The graph must make it possible to determine exactly which downstream entities are affected by a specific source change.
+
+Do not build decorative UI before the underlying graph and invalidation logic are real.
+
+==================================================
+1. AUDIT EXISTING RELATIONSHIPS
+==================================================
+
+Inspect:
+
+- entity_links
+- code_symbols
+- architecture components and relationships
+- mechanisms
+- evidence
+- invention candidates
+- inventions
+- research contributions
+- commercialization readiness
+- publication candidates
+- academic plans
+- citations
+- audit events
+- project/source/version lineage
+
+Identify:
+- relationships already represented
+- missing relationships
+- duplicate relationship models
+- relationships stored only inside JSON
+- relationships inferred but not persisted
+- data that must be backfilled
+- risks of adding another parallel graph
+
+Write:
+
+docs/IMPACT_GRAPH_CURRENT_STATE_AUDIT.md
+
+==================================================
+2. GRAPH DATA MODEL
+==================================================
+
+Use the existing generic graph model where possible.
+
+Extend it only where necessary.
+
+Every edge must include:
+
+- immutable edge ID
+- source entity type
+- source entity ID
+- target entity type
+- target entity ID
+- relationship type
+- project ID
+- source/version context
+- confidence
+- evidence IDs
+- citation IDs
+- extraction method
+- active/inactive state
+- created date
+- invalidated date
+- review status
+- analysis version
+- audit metadata
+
+Required relationship types:
+
+- CONTAINS
+- DEFINES
+- REFERENCES
+- CALLS
+- DEPENDS_ON
+- IMPLEMENTS
+- SUPPORTS
+- EVIDENCES
+- VALIDATES
+- CONTRADICTS
+- DERIVED_FROM
+- IMPACTS
+- AFFECTS
+- CONTRIBUTES_TO
+- MATCHES
+- DUPLICATE_OF
+- VARIATION_OF
+- IMPROVES
+- SUBCOMPONENT_OF
+- PARENT_OF
+- COMMERCIALIZES
+- GENERATES
+- CITED_BY
+- DESCRIBED_IN
+- USED_BY
+- INVALIDATES
+- SUPERSEDES
+
+Do not create duplicate edges for the same source, target, relation, and analysis version.
+
+==================================================
+3. IMPACT PROPAGATION ENGINE
+==================================================
+
+Given a changed file, compute impacted downstream entities.
+
+Required behavior:
+
+Modified file:
+- identify changed symbols
+- identify dependent symbols
+- identify affected architecture components
+- identify affected mechanisms
+- identify affected evidence
+- identify affected candidates
+- identify affected inventions
+- identify affected contributions
+- mark dependent readiness scores stale
+- identify publication candidates requiring regeneration
+- identify doctoral sections requiring recalculation
+
+Added file:
+- create new graph nodes and edges
+- detect newly introduced symbols/mechanisms/candidates
+
+Removed file:
+- deactivate dependent graph edges
+- retire symbols
+- mark evidence unsupported where appropriate
+- flag mechanisms with missing support
+- flag invention claims with weakened support
+- preserve historical versions
+
+Renamed file:
+- preserve node and evidence lineage
+- update locators
+- do not create duplicate entities
+
+Unchanged file:
+- no graph mutation
+- no downstream invalidation
+
+==================================================
+4. INCREMENTAL INVALIDATION RULES
+==================================================
+
+Create deterministic invalidation rules.
+
+Examples:
+
+File changed
+→ symbols stale
+
+Symbol changed
+→ dependent architecture stale
+
+Architecture changed
+→ linked mechanisms stale
+
+Mechanism changed
+→ linked candidate comparisons stale
+
+Evidence removed
+→ linked invention confidence stale
+
+Candidate changed
+→ related readiness/publication outputs stale
+
+Contribution changed
+→ linked publication/dissertation plans stale
+
+Every invalidation must record:
+
+- cause
+- affected entity
+- prior state
+- new state
+- source revision
+- analysis version
+- timestamp
+- audit event
+
+No silent invalidation.
+
+==================================================
+5. GRAPH BACKFILL
+==================================================
+
+Backfill graph edges from existing data.
+
+Backfill:
+
+- project → files
+- files → code symbols
+- symbols → architecture components
+- architecture components → mechanisms
+- mechanisms → evidence
+- mechanisms → candidates
+- candidates → nearest inventions
+- inventions → contributions
+- inventions → readiness scores
+- contributions → publication candidates
+- contributions → dissertation/academic plans
+
+Rules:
+
+- never invent missing relationships
+- mark inferred edges clearly
+- include confidence and extraction method
+- preserve existing IDs
+- use idempotent backfill
+- produce backfill summary
+
+==================================================
+6. TRUE INCREMENTAL DOWNSTREAM PROCESSING
+==================================================
+
+Use the graph to make these stages incremental:
+
+- candidate extraction
+- invention comparison
+- readiness-score recomputation
+- publication-candidate regeneration
+- doctoral-readiness recalculation
+
+Required behavior:
+
+Only affected candidates are re-extracted.
+
+Only affected inventions are re-compared.
+
+Only impacted readiness scores are marked stale or recomputed.
+
+Only impacted publication candidates are regenerated.
+
+Only impacted dissertation/doctoral sections are recalculated.
+
+Unaffected records must be reused.
+
+==================================================
+7. STATUS OVERLAY MODEL
+==================================================
+
+Add a separate change-analysis overlay.
+
+Statuses:
+
+- UP_TO_DATE
+- CHANGES_DETECTED
+- IMPACT_ANALYSIS_QUEUED
+- IMPACT_ANALYSIS_RUNNING
+- IMPACT_ANALYSIS_COMPLETE
+- IMPACT_ANALYSIS_FAILED
+- FULL_REBUILD_RECOMMENDED
+- REVIEW_REQUIRED
+
+Do not overload the existing source lifecycle status.
+
+Show both:
+- source lifecycle status
+- change-analysis status
+
+==================================================
+8. FULL REBUILD RECOMMENDATION
+==================================================
+
+Recommend full rebuild only when:
+
+- graph is incomplete
+- project root changed
+- package topology changed materially
+- retained inventory is incompatible
+- schema migration invalidates lineage
+- dependency graph confidence is too low
+- too many inactive/orphaned nodes exist
+- founder explicitly requests it
+
+Every recommendation must explain why.
+
+Do not trigger full rebuild automatically.
+
+==================================================
+9. FOUNDER ACTIONS
+==================================================
+
+Add real actions backed by graph data:
+
+- Analyze Changes Now
+- View Impacted Entities
+- Compare Before/After
+- Mark Change Reviewed
+- Ignore Change
+- Mark Source Canonical
+- Revert Derived Analysis
+- Full Rebuild
+
+Rules:
+
+Ignore Change:
+- suppress repeated alerts for the same revision
+- preserve audit history
+
+Mark Source Canonical:
+- founder-only
+- records canonical revision
+- immutable audit event
+
+Revert Derived Analysis:
+- founder-only
+- restores prior derived state
+- preserves source/version history
+- requires confirmation
+
+==================================================
+10. CHANGE INTELLIGENCE DASHBOARD
+==================================================
+
+Add a dashboard panel showing:
+
+- changed sources
+- files added
+- files modified
+- files removed
+- files renamed
+- impacted symbols
+- impacted architecture components
+- impacted mechanisms
+- impacted evidence
+- impacted candidates
+- impacted inventions
+- impacted readiness scores
+- impacted publications
+- impacted dissertation sections
+- queued jobs
+- running jobs
+- failed jobs
+- founder review items
+
+Every count must navigate to the actual impacted records.
+
+==================================================
+11. PERFORMANCE
+==================================================
+
+Add measurable statistics:
+
+- files reparsed
+- files reused
+- symbols recalculated
+- graph edges updated
+- mechanisms reprocessed
+- candidates reprocessed
+- inventions re-compared
+- scores recomputed
+- publications regenerated
+- doctoral sections recalculated
+- AI calls made
+- AI calls avoided
+- full-run duration estimate
+- incremental-run duration
+
+Do not claim savings without measured data.
+
+==================================================
+12. AUTHORIZATION
+==================================================
+
+Enforce:
+
+FOUNDER:
+- canonicalization
+- revert
+- full rebuild
+- final review
+
+ADMIN:
+- operational execution
+- no silent founder override
+
+REVIEWERS:
+- view and comment
+- limited review actions
+
+CONTRIBUTOR:
+- upload and suggest
+- no canonical actions
+
+VIEWER:
+- read-only
+
+Test all role boundaries.
+
+==================================================
+13. TESTING
+==================================================
+
+Add deterministic tests for:
+
+- file → symbol edges
+- symbol → architecture edges
+- architecture → mechanism edges
+- mechanism → candidate edges
+- candidate → invention edges
+- invention → readiness edges
+- contribution → publication edges
+- contribution → doctoral-plan edges
+- modified file propagation
+- added file propagation
+- removed file deactivation
+- renamed file lineage
+- unchanged file no-op
+- duplicate edge prevention
+- retry idempotency
+- failed impact stage recovery
+- partial graph recovery
+- stale score scoping
+- publication regeneration scoping
+- doctoral recalculation scoping
+- full rebuild recommendation
+- Ignore Change
+- Mark Source Canonical
+- Revert Derived Analysis
+- authorization
+- audit-history preservation
+
+Add browser Playwright flow:
+
+1. import revision 1
+2. complete analysis
+3. import revision 2
+4. inspect change set
+5. inspect impacted entities
+6. run Analyze Changes
+7. verify only impacted records update
+8. compare before/after
+9. mark reviewed
+10. verify audit history
+11. verify viewer restrictions
+
+==================================================
+14. FINAL VERIFICATION
+==================================================
+
+Run:
+
+- typecheck
+- schema validation
+- migration validation
+- unit tests
+- integration tests
+- authorization tests
+- graph tests
+- incremental tests
+- Playwright
+- workflow restart
+- browser verification
+
+Verify:
+
+- graph is queryable
+- graph backfill is idempotent
+- unchanged entities are not reprocessed
+- removed evidence weakens dependent claims correctly
+- renamed files preserve lineage
+- downstream invalidation is scoped
+- founder authority is preserved
+- prior versions remain available
+- no decorative or fake UI exists
+
+==================================================
+FINAL REPORT
+==================================================
+
+Generate:
+
+docs/IMPACT_DEPENDENCY_GRAPH_REPORT.md
+
+Include:
+
+1. Current-state audit
+2. Graph schema
+3. Relationship taxonomy
+4. Backfill results
+5. Impact propagation logic
+6. Invalidation rules
+7. Incremental downstream processing
+8. Status overlay
+9. Founder actions
+10. Dashboard changes
+11. Authorization
+12. Test results
+13. Playwright results
+14. Performance measurements
+15. Known limitations
+16. Production readiness
+17. Exact next recommended task
+
+Proceed now.
+
+Do not stop after planning.
+Do not stop after schema work.
+Do not stop after typecheck.
+Loop until the graph, incremental propagation, tests, and founder-facing behavior are verified.

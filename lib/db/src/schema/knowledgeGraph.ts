@@ -47,6 +47,10 @@ export const KNOWLEDGE_GRAPH_ENTITY_TYPES = [
   "test",
   "decision",
   "timeline_event",
+  // Impact/dependency graph (Phase 4): architecture components had no node
+  // type of their own before, even though code_symbol -> architecture ->
+  // mechanism -> ... is the backbone of "what does this file change affect".
+  "architecture_component",
   // legacy Phase-2 aliases kept for backward compatibility with existing rows
   "file",
   "class",
@@ -87,6 +91,14 @@ export const GRAPH_RELATIONSHIP_TYPES = [
   "GENERATED_FROM",
   "REQUIRES_EVIDENCE",
   "REQUIRES_REVIEW",
+  // Impact/dependency graph (Phase 4) additions — every other required
+  // relationship in the build prompt maps onto an existing type above
+  // (e.g. EVIDENCES/VALIDATES/CONTRADICTS -> SUPPORTED_BY/VALIDATED_BY/
+  // CONTRADICTED_BY, AFFECTS/IMPACTS are computed at query time rather than
+  // persisted, SUBCOMPONENT_OF -> PART_OF, CITED_BY/DESCRIBED_IN already
+  // exist as CITED_IN/DESCRIBED_IN). Only two are genuinely new concepts:
+  "CONTAINS", // e.g. a source file CONTAINS a code symbol
+  "MATCHES", // a candidate's nearest-match to an existing invention, pre-review
 ] as const;
 
 // Legacy lowercase relations from Phase 2 — still accepted so existing rows
@@ -127,6 +139,19 @@ export const entityLinksTable = pgTable("entity_links", {
   reviewStatus: text("review_status").notNull().default("unreviewed"), // unreviewed|reviewed|rejected
   version: integer("version").notNull().default(1),
   active: boolean("active").notNull().default(true),
+  // Impact/dependency graph (Phase 4): scopes an edge to the project/version
+  // it was derived from (nullable — most knowledge-graph edges aren't
+  // project-scoped), records how it was produced so a founder/reviewer can
+  // tell a deterministic backfill apart from an AI-extracted guess, which
+  // analysis run produced it (so a later re-analysis can tell "this edge is
+  // from an old version" without deleting history), and when it was
+  // invalidated (distinct from `active`: invalidatedAt records *why/when* a
+  // source change stopped supporting this edge, `active` is the resulting
+  // boolean gate most reads should filter on).
+  projectId: text("project_id"),
+  extractionMethod: text("extraction_method").notNull().default("manual"), // manual|ai_extracted|backfill_deterministic
+  analysisVersion: text("analysis_version"),
+  invalidatedAt: timestamp("invalidated_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

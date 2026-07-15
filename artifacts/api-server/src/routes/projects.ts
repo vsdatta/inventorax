@@ -1,11 +1,20 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { desc, eq, inArray, sql } from "drizzle-orm";
-import { db, projectsTable, sourcesTable, projectBatchesTable, codeSymbolsTable, type Project } from "@workspace/db";
+import { desc, eq, inArray, sql, and } from "drizzle-orm";
+import {
+  db,
+  projectsTable,
+  sourcesTable,
+  projectBatchesTable,
+  codeSymbolsTable,
+  auditEventsTable,
+  type Project,
+} from "@workspace/db";
 import { CreateProjectBody, GetProjectParams } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
 import { newId } from "../lib/ids";
 import { recordAuditEvent } from "../lib/audit";
 import { runProjectAudit } from "../lib/projectAudit";
+import { computeImpactedEntities } from "../lib/impactGraph";
 
 const router: IRouter = Router();
 
@@ -132,6 +141,72 @@ router.get(
       .where(eq(projectBatchesTable.projectId, params.data.id))
       .orderBy(projectBatchesTable.batchIndex);
     res.json(rows);
+  },
+);
+
+// Impact/dependency graph (Phase 4): "View Impacted Entities" for this
+// project's most recent detected change set — real graph/foreign-key
+// traversal, not a re-run of AI extraction. Returns the latest
+// source_change_detected event's file diff alongside what it provably
+// impacts downstream, plus any schema gaps that made part of the chain
+// uncomputable (see lib/impactGraph.ts).
+router.get(
+  "/projects/:id/impacted-entities",
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    const params = GetProjectParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const [project] = await db
+      .select()
+      .from(projectsTable)
+      .where(eq(projectsTable.id, params.data.id));
+    if (!project) {
+      res.status(404).json({ error: "Project not found" });
+      return;
+    }
+
+    const [changeEvent] = await db
+      .select()
+      .from(auditEventsTable)
+      .where(
+        and(
+          eq(auditEventsTable.entityType, "project"),
+          eq(auditEventsTable.entityId, project.id),
+          eq(auditEventsTable.action, "source_change_detected"),
+        ),
+      )
+      .orderBy(desc(auditEventsTable.createdAt))
+      .limit(1);
+
+    if (!changeEvent) {
+      res.json({
+        changeSet: null,
+        impact: null,
+        message: "No change-detection event recorded for this project version yet.",
+      });
+      return;
+    }
+
+    const metadata = changeEvent.metadata as {
+      filesAdded: string[];
+      filesModified: string[];
+      filesRemoved: string[];
+      filesRenamed: Array<{ from: string; to: string }>;
+    };
+    const changedFilePaths = [
+      ...metadata.filesAdded,
+      ...metadata.filesModified,
+      ...metadata.filesRenamed.map((r) => r.to),
+    ];
+
+    const impact = await computeImpactedEntities(project.id, changedFilePaths);
+    res.json({
+      changeSet: metadata,
+      impact,
+    });
   },
 );
 
