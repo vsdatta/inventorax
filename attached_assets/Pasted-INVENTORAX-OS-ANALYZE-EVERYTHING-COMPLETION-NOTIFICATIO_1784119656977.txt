@@ -1,0 +1,394 @@
+INVENTORAX OS — ANALYZE EVERYTHING COMPLETION NOTIFICATIONS
+
+Continue from the latest checkpoint.
+
+Do not rebuild:
+
+- Analyze Everything orchestration
+- job-status APIs
+- live dashboard job panel
+- Global Revision Inbox
+- invalidation engine
+- audit events
+- role middleware
+- existing toast system
+- existing polling hooks
+
+Proceed automatically.
+
+Execution loop:
+
+AUDIT
+→ REUSE
+→ REPAIR
+→ BUILD
+→ VERIFY
+→ FIX
+→ RETEST
+→ REPORT
+
+PRIMARY OBJECTIVE
+
+Ensure founders always know when a long-running Analyze Everything job:
+
+- completes successfully
+- completes with warnings
+- fails
+- pauses
+- is cancelled
+- requires founder review
+
+Today users can see that a job starts, but completion may go unnoticed unless they remain on the relevant page.
+
+==================================================
+1. AUDIT CURRENT JOB VISIBILITY
+==================================================
+
+Inspect:
+
+- Analyze Everything start flow
+- job tables
+- project audit jobs
+- extraction jobs
+- batch jobs
+- live dashboard polling
+- job statuses
+- audit events
+- existing toast logic
+- navigation badges
+- browser refresh behavior
+- cross-page state behavior
+
+Identify:
+
+- which jobs have durable status
+- which completion events are only visible transiently
+- which completion states lack founder-facing messaging
+- duplicate notification mechanisms to avoid
+
+Write:
+
+docs/ANALYZE_COMPLETION_NOTIFICATION_AUDIT.md
+
+==================================================
+2. COMPLETION EVENT MODEL
+==================================================
+
+Use existing job state and audit-event data where possible.
+
+Do not introduce a notifications table unless durable seen/unseen state cannot be implemented safely without one.
+
+Completion event types:
+
+- ANALYSIS_COMPLETED
+- ANALYSIS_COMPLETED_WITH_WARNINGS
+- ANALYSIS_FAILED
+- ANALYSIS_CANCELLED
+- ANALYSIS_PAUSED
+- FOUNDER_REVIEW_REQUIRED
+
+Each event must include:
+
+- job ID
+- project ID
+- source ID where applicable
+- analysis mode
+- final status
+- start time
+- completion time
+- duration
+- files processed
+- files skipped
+- failures
+- candidates found
+- evidence created
+- revisions proposed
+- founder-review count
+- report links
+- audit-event reference
+
+==================================================
+3. DURABLE SEEN/UNSEEN STATE
+==================================================
+
+A completion alert must survive:
+
+- page navigation
+- browser refresh
+- signing out and back in
+- closing and reopening the app
+
+Implement minimal durable state:
+
+- recipient user ID
+- event ID
+- seenAt
+- dismissedAt
+- createdAt
+
+Do not duplicate full job data inside the notification record.
+
+Reference the canonical job or audit event.
+
+==================================================
+4. COMPLETION NOTIFICATION UI
+==================================================
+
+Add:
+
+- completion toast while the user is active
+- persistent notification badge in navigation
+- notification panel or dropdown
+- dashboard completion card
+- direct link to results
+
+Messages must clearly distinguish:
+
+Success:
+“Analysis completed successfully.”
+
+Warnings:
+“Analysis completed with warnings. Review 4 skipped files and 2 evidence gaps.”
+
+Failure:
+“Analysis failed during architecture mapping. Resume from the last checkpoint.”
+
+Review required:
+“Analysis completed. 6 founder decisions require review.”
+
+Do not use vague messages such as “Done” or “Something went wrong.”
+
+==================================================
+5. RESULT SUMMARY
+==================================================
+
+Each completion notification must show:
+
+- source/project
+- analysis mode
+- duration
+- files processed
+- files reused
+- files skipped
+- failures
+- evidence records created
+- invention candidates created
+- duplicate matches
+- readiness scores updated
+- publication revisions proposed
+- founder-review items
+- link to project results
+- link to audit log
+
+Use real measured values only.
+
+==================================================
+6. RECOVERY ACTIONS
+==================================================
+
+For failed or paused jobs provide:
+
+- Resume
+- Retry failed stage
+- View error details
+- Open last checkpoint
+- Cancel
+- Full rebuild, only where recommended
+
+Do not restart from zero when a resumable checkpoint exists.
+
+==================================================
+7. NOTIFICATION RULES
+==================================================
+
+Notify only for meaningful state transitions.
+
+Do not create duplicates when:
+
+- polling repeats
+- the browser reconnects
+- the same job status is fetched twice
+- a worker retries internally
+- the app reloads
+
+Use deterministic idempotency based on:
+
+user + job + final transition
+
+==================================================
+8. ROLE AND OWNERSHIP
+==================================================
+
+Only authorized workspace users may see job notifications.
+
+FOUNDER:
+- sees all workspace completion events
+
+ADMIN:
+- sees operational completion/failure events
+
+CONTRIBUTOR:
+- sees jobs they initiated or are authorized to access
+
+REVIEWERS:
+- see review-required events relevant to their role
+
+VIEWER:
+- read-only access only where the underlying project is visible
+
+No cross-workspace leakage.
+
+==================================================
+9. GLOBAL NOTIFICATION CENTER
+==================================================
+
+Add a top-level notification surface showing:
+
+- unread
+- completed
+- warnings
+- failed
+- review required
+- dismissed
+
+Actions:
+
+- Open results
+- Mark read
+- Mark all read
+- Dismiss
+- Reopen dismissed
+- Filter by project
+- Filter by event type
+- Filter by date
+
+Do not mix ordinary audit-log events into the user notification feed unless they map to a meaningful founder-facing event.
+
+==================================================
+10. REVISION INBOX INTEGRATION
+==================================================
+
+When analysis produces contribution or publication revisions:
+
+- notification links directly to Revision Inbox
+- show revision count
+- show critical/high urgency count
+- do not duplicate each revision as a separate completion notification
+
+One analysis completion event may summarize all resulting revisions.
+
+==================================================
+11. EXPORTS AND REPORTS
+==================================================
+
+If an analysis generates reports or exports:
+
+- show available report links
+- verify authorization before download
+- do not expose raw object-storage paths
+- handle expired signed links by generating a new authorized link
+
+==================================================
+12. TESTING
+==================================================
+
+Add deterministic tests for:
+
+- successful completion notification
+- completion with warnings
+- failed job notification
+- paused job notification
+- cancelled job notification
+- founder-review-required notification
+- idempotent polling
+- duplicate worker retry
+- durable unread state
+- mark read
+- mark all read
+- dismiss
+- reopen
+- role visibility
+- cross-workspace isolation
+- result-link authorization
+- revision inbox summary link
+- resume action
+- retry action
+- empty notification center
+
+Add browser Playwright flow:
+
+1. sign in as founder
+2. start Analyze Everything
+3. navigate away
+4. wait for completion
+5. observe nav badge
+6. open notification center
+7. inspect measured summary
+8. open project results
+9. open Revision Inbox when review is required
+10. mark notification read
+11. refresh browser
+12. verify read state persists
+13. verify viewer restrictions
+
+==================================================
+13. FINAL VERIFICATION
+==================================================
+
+Run:
+
+- database migration validation
+- API codegen
+- backend typecheck
+- frontend typecheck
+- unit tests
+- API tests
+- authorization tests
+- notification tests
+- regression tests
+- Playwright
+- workflow restart
+- visual verification
+
+Confirm:
+
+- every meaningful final job state creates one notification
+- duplicate notifications are impossible
+- completion alerts survive refresh
+- measured result summaries are accurate
+- failure recovery actions work
+- permissions are enforced
+- Revision Inbox integration works
+- existing live job status remains functional
+
+==================================================
+FINAL REPORT
+==================================================
+
+Generate:
+
+docs/ANALYZE_COMPLETION_NOTIFICATION_REPORT.md
+
+Include:
+
+1. Existing-state audit
+2. Event model
+3. Seen/unseen design
+4. UI behavior
+5. Result summaries
+6. Recovery actions
+7. Idempotency
+8. Authorization
+9. Revision Inbox integration
+10. Test results
+11. Playwright results
+12. Known limitations
+13. Production readiness
+14. Exact next recommended task
+
+Proceed now.
+
+Do not stop after planning.
+Do not stop after schema work.
+Do not stop after typecheck.
+Loop until completion notifications, persistence, recovery actions, permissions, and tests are verified.
