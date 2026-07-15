@@ -11,6 +11,7 @@ import {
   evidenceItemsTable,
   codeSymbolsTable,
   architectureComponentsTable,
+  auditEventsTable,
   type Project,
   type Source,
   type BatchItemResult,
@@ -110,6 +111,111 @@ interface RetainedIntelligence {
   textSamples: TextSample[];
   dbApiSignals: string[];
   totalUncompressedBytes: number;
+}
+
+/**
+ * Diffs the current inventory against the previous version's retained
+ * inventory and records an immutable "source_change_detected" audit event
+ * (entityType "project", entityId = this project's id) — the change set a
+ * founder can inspect via "View Change Set" without re-reading the archive.
+ * Renames are detected heuristically: a path that disappeared and a path
+ * that appeared with the same crc32+size are treated as one rename rather
+ * than a remove+add pair. Idempotent per project id: a resumed run that
+ * re-executes Phase 1 after a crash will not create a duplicate event.
+ */
+async function recordSourceChangeEvent(params: {
+  project: Project;
+  source: Source;
+  inventory: FileInventoryEntry[];
+  previousEntryByPath: Map<string, FileInventoryEntry>;
+}): Promise<void> {
+  const { project, source, inventory, previousEntryByPath } = params;
+
+  const [existing] = await db
+    .select({ id: auditEventsTable.id })
+    .from(auditEventsTable)
+    .where(
+      and(
+        eq(auditEventsTable.entityType, "project"),
+        eq(auditEventsTable.entityId, project.id),
+        eq(auditEventsTable.action, "source_change_detected"),
+      ),
+    )
+    .limit(1);
+  if (existing) return;
+
+  const currentEntryByPath = new Map(inventory.map((entry) => [entry.path, entry]));
+
+  const filesAdded: string[] = [];
+  const filesModified: string[] = [];
+  for (const entry of inventory) {
+    const previousEntry = previousEntryByPath.get(entry.path);
+    if (!previousEntry) filesAdded.push(entry.path);
+    else if (!entry.unchanged) filesModified.push(entry.path);
+  }
+
+  const filesRemoved: string[] = [];
+  for (const previousPath of previousEntryByPath.keys()) {
+    if (!currentEntryByPath.has(previousPath)) filesRemoved.push(previousPath);
+  }
+
+  // Pair added/removed entries that share identical content (crc32+size) —
+  // that's a rename/move, not an independent add and remove.
+  const removedPathByContentKey = new Map<string, string>();
+  for (const removedPath of filesRemoved) {
+    const entry = previousEntryByPath.get(removedPath);
+    if (entry?.crc32 === undefined) continue;
+    removedPathByContentKey.set(`${entry.crc32}:${entry.sizeBytes}`, removedPath);
+  }
+  const filesRenamed: Array<{ from: string; to: string }> = [];
+  const netAdded: string[] = [];
+  for (const addedPath of filesAdded) {
+    const entry = currentEntryByPath.get(addedPath);
+    const key = entry?.crc32 !== undefined ? `${entry.crc32}:${entry.sizeBytes}` : undefined;
+    const fromPath = key ? removedPathByContentKey.get(key) : undefined;
+    if (fromPath) {
+      filesRenamed.push({ from: fromPath, to: addedPath });
+      removedPathByContentKey.delete(key!);
+    } else {
+      netAdded.push(addedPath);
+    }
+  }
+  const renamedFromPaths = new Set(filesRenamed.map((r) => r.from));
+  const netRemoved = filesRemoved.filter((p) => !renamedFromPaths.has(p));
+
+  const previousProject = project.previousVersionId
+    ? (
+        await db
+          .select({ sourceHashAtAnalysis: projectsTable.sourceHashAtAnalysis })
+          .from(projectsTable)
+          .where(eq(projectsTable.id, project.previousVersionId))
+      )[0]
+    : undefined;
+
+  const originMetadata = source.originMetadata as { commitSha?: string } | null;
+
+  await recordAuditEvent({
+    action: "source_change_detected",
+    entityType: "project",
+    entityId: project.id,
+    metadata: {
+      sourceId: source.id,
+      previousProjectId: project.previousVersionId,
+      previousSourceHash: previousProject?.sourceHashAtAnalysis ?? null,
+      currentSourceHash: source.sha256,
+      revisionId: originMetadata?.commitSha ?? null,
+      filesAdded: netAdded,
+      filesModified,
+      filesRemoved: netRemoved,
+      filesRenamed,
+      counts: {
+        added: netAdded.length,
+        modified: filesModified.length,
+        removed: netRemoved.length,
+        renamed: filesRenamed.length,
+      },
+    },
+  });
 }
 
 /**
@@ -281,6 +387,15 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       label: c.label,
       count: excludedCountById.get(c.id) ?? 0,
     })).filter((c) => c.count > 0);
+
+    if (project.analysisMode === "changes_only" && project.previousVersionId && previousRetained) {
+      await recordSourceChangeEvent({
+        project,
+        source,
+        inventory,
+        previousEntryByPath,
+      });
+    }
 
     await db
       .update(projectsTable)

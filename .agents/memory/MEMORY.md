@@ -17,3 +17,5 @@
 - [Re-Evaluate backfills code intelligence](re-evaluate-backfills-code-intel.md) — existing Re-Evaluate endpoint already runs Phase-4 extraction for old projects; no new backend pathway needed to backfill.
 - [Bounded bulk endpoints](bounded-bulk-endpoints.md) — pattern for turning an unbounded per-row sweep into limit/offset batches + a client warning dialog, instead of a new job queue.
 - [Ingestion exclude-list vs content-skip in tests](ingestion-exclude-list-test-fixtures.md) — node_modules-style fixtures no longer count as "cheap"; use size-based content-skip override instead, watch the envInt() positive-only gotcha.
+- [Change-set as reused audit event](change-set-reused-audit-event.md) — model a new "immutable change record" feature as a row in the existing generic audit_events log, not a new table.
+- [Scoping sprawling autonomous directives](scoping-sprawling-directives.md) — when a mega-prompt lists 10+ requirements, audit existing infra first and ship the highest-value slice, deferring the rest as named, explained follow-ups.

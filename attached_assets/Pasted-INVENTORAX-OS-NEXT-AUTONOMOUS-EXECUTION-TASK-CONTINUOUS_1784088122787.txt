@@ -1,0 +1,137 @@
+INVENTORAX OS — NEXT AUTONOMOUS EXECUTION TASK
+CONTINUOUS SOURCE CHANGE DETECTION + AUTOMATIC RE-ANALYSIS
+
+Continue from the latest checkpoint.
+
+Do not rebuild completed work.
+Do not ask routine questions.
+Proceed automatically with the best recommended engineering action.
+
+Objective:
+
+Make InventoraX OS continuously detect source changes and automatically re-run only the affected analysis stages.
+
+Required behavior:
+
+1. For every connected source, repository, cloud folder, uploaded archive, and retained source:
+   - preserve current source hash
+   - preserve previous source hash
+   - preserve revision ID or commit SHA where available
+   - detect changed, added, removed, and renamed files
+   - create a change set
+   - create an immutable source-change event
+
+2. Add automatic incremental re-analysis:
+   - classify affected files
+   - re-run code intelligence only for changed code
+   - re-run architecture extraction only for affected components
+   - re-run mechanism extraction only for impacted mechanisms
+   - re-run invention comparison only for affected candidates
+   - mark dependent commercialization scores stale
+   - regenerate affected publication candidates
+   - update doctoral-readiness calculations
+   - preserve unchanged results
+
+3. Do not trigger a full project rebuild unless:
+   - project identity changed
+   - architecture root changed materially
+   - schema compatibility is broken
+   - source history is unavailable
+   - founder explicitly requests Full Rebuild
+
+4. Add source states:
+   - UP_TO_DATE
+   - CHANGES_DETECTED
+   - CHANGE_ANALYSIS_QUEUED
+   - CHANGE_ANALYSIS_RUNNING
+   - CHANGE_ANALYSIS_COMPLETE
+   - CHANGE_ANALYSIS_FAILED
+   - FULL_REBUILD_RECOMMENDED
+
+5. Add dashboard visibility:
+   - sources changed
+   - files added
+   - files modified
+   - files removed
+   - analyses queued
+   - analyses completed
+   - dependent inventions affected
+   - evidence changed
+   - publications affected
+   - doctoral readiness affected
+
+6. Add automatic cascade:
+   Source Change
+   → Change Inventory
+   → Incremental Extraction
+   → Evidence Update
+   → Graph Update
+   → Mechanism Update
+   → Candidate Comparison
+   → Commercialization Refresh
+   → Publication Refresh
+   → Doctoral Readiness Refresh
+   → Founder Notification
+
+7. Preserve founder authority:
+   - do not auto-approve inventions
+   - do not auto-merge families
+   - do not auto-approve publications
+   - do not change canonical corpus counts without founder review
+
+8. Add actions:
+   - Analyze Changes Now
+   - View Change Set
+   - Compare Before/After
+   - Revert Derived Analysis
+   - Full Rebuild
+   - Ignore Change
+   - Mark Source Canonical
+
+9. Add tests for:
+   - modified file
+   - added file
+   - removed file
+   - renamed file
+   - unchanged source
+   - duplicate sync event
+   - failed incremental analysis
+   - retry
+   - idempotency
+   - stale commercialization propagation
+   - publication regeneration
+   - graph edge update
+   - unauthorized source-change access
+   - founder-only canonical override
+
+10. Run:
+   - typecheck
+   - affected unit tests
+   - full API test suite
+   - browser E2E for changed-source workflow
+   - workflow restart
+   - visual verification
+
+11. Before reporting completion:
+   - verify the complete incremental path with a real synthetic repository revision
+   - confirm unchanged files are not reprocessed
+   - confirm affected downstream outputs update
+   - confirm audit history preserves both versions
+   - confirm no founder-authority decision is automated
+
+Create:
+docs/AUTOMATIC_CHANGE_DETECTION_REPORT.md
+
+Proceed now:
+
+AUDIT
+→ REUSE
+→ REPAIR
+→ BUILD
+→ VERIFY
+→ FIX
+→ RETEST
+→ REPORT
+
+Do not stop after typecheck.
+Do not report completion without runtime evidence.

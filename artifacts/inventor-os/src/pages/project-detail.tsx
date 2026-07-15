@@ -8,6 +8,7 @@ import {
   useReevaluateProject,
   useAnalyzeProjectChanges,
   useGetSource,
+  useListAuditEvents,
 } from '@workspace/api-client-react';
 import type { Project, InventionCandidate } from '@workspace/api-client-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,9 +17,92 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { formatBytes, formatDate, statusTone, humanizeLifecycleStatus } from '@/lib/format';
-import { ArrowLeft, RotateCcw, History, GitCompare, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, RotateCcw, History, GitCompare, AlertTriangle, FileDiff } from 'lucide-react';
+
+type SourceChangeSet = {
+  previousSourceHash?: string | null;
+  currentSourceHash?: string | null;
+  revisionId?: string | null;
+  filesAdded?: string[];
+  filesModified?: string[];
+  filesRemoved?: string[];
+  filesRenamed?: Array<{ from: string; to: string }>;
+};
+
+function ChangeSetDialog({ projectId, open, onOpenChange }: { projectId: string; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const events = useListAuditEvents(
+    { entityType: 'project', entityId: projectId, limit: 50 },
+    { query: { enabled: open, queryKey: ['change-set', projectId] } },
+  );
+  const changeEvent = events.data?.find((e) => e.action === 'source_change_detected');
+  const changeSet = changeEvent?.metadata as SourceChangeSet | undefined;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Change set</DialogTitle>
+          <DialogDescription>
+            Exactly what changed in this source since the previous version, detected before any reprocessing began.
+          </DialogDescription>
+        </DialogHeader>
+        {events.isLoading ? (
+          <p className="text-sm text-gray-500">Loading…</p>
+        ) : !changeSet ? (
+          <p className="text-sm text-gray-500">
+            No change set was recorded for this version — it wasn't created by an Analyze Changes Only run with a
+            prior version to compare against.
+          </p>
+        ) : (
+          <div className="space-y-3 text-sm max-h-96 overflow-y-auto">
+            {changeSet.revisionId && (
+              <p className="text-xs text-gray-500">Revision: <span className="font-mono">{changeSet.revisionId}</span></p>
+            )}
+            <ChangeSetGroup label="Added" tone="text-green-700" paths={changeSet.filesAdded} />
+            <ChangeSetGroup label="Modified" tone="text-amber-700" paths={changeSet.filesModified} />
+            <ChangeSetGroup label="Removed" tone="text-red-700" paths={changeSet.filesRemoved} />
+            {changeSet.filesRenamed && changeSet.filesRenamed.length > 0 && (
+              <div>
+                <p className="font-medium text-gray-900 mb-1">Renamed ({changeSet.filesRenamed.length})</p>
+                <ul className="space-y-0.5 text-xs font-mono text-blue-700">
+                  {changeSet.filesRenamed.map((r, i) => (
+                    <li key={i}>{r.from} → {r.to}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {!changeSet.filesAdded?.length && !changeSet.filesModified?.length && !changeSet.filesRemoved?.length && !changeSet.filesRenamed?.length && (
+              <p className="text-gray-500">No file differences were detected.</p>
+            )}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ChangeSetGroup({ label, tone, paths }: { label: string; tone: string; paths?: string[] }) {
+  if (!paths || paths.length === 0) return null;
+  return (
+    <div>
+      <p className={`font-medium mb-1 ${tone}`}>{label} ({paths.length})</p>
+      <ul className="space-y-0.5 text-xs font-mono text-gray-600">
+        {paths.map((p) => (
+          <li key={p}>{p}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 import { ProjectCodeIntelligenceSection } from './project-code-intelligence';
 
 function JsonBlock({ value }: { value: unknown }) {
@@ -83,6 +167,7 @@ export function ProjectDetailPage() {
   const reevaluate = useReevaluateProject();
   const analyzeChanges = useAnalyzeProjectChanges();
   const [includeExcludedPaths, setIncludeExcludedPaths] = useState(false);
+  const [changeSetOpen, setChangeSetOpen] = useState(false);
 
   if (project.isLoading) return <p className="text-gray-500">Loading…</p>;
   if (!project.data) return <p className="text-gray-500">Project not found.</p>;
@@ -138,7 +223,14 @@ export function ProjectDetailPage() {
           {isChangesOnly && isCompleted && inventoryEntries.length > 0 && (
             <p className="mt-1 text-xs text-gray-500">
               Analyze Changes Only: {changedFileCount} file{changedFileCount === 1 ? '' : 's'} reprocessed,{' '}
-              {unchangedFileCount} unchanged and reused from the previous version.
+              {unchangedFileCount} unchanged and reused from the previous version.{' '}
+              <button
+                type="button"
+                onClick={() => setChangeSetOpen(true)}
+                className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 underline underline-offset-2"
+              >
+                <FileDiff className="h-3 w-3" /> View change set
+              </button>
             </p>
           )}
           {excludedFileSummary.length > 0 && (
@@ -331,6 +423,8 @@ export function ProjectDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      <ChangeSetDialog projectId={p.id} open={changeSetOpen} onOpenChange={setChangeSetOpen} />
     </div>
   );
 }
