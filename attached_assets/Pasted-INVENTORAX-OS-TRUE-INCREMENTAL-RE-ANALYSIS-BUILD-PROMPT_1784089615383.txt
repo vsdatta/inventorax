@@ -1,0 +1,392 @@
+INVENTORAX OS — TRUE INCREMENTAL RE-ANALYSIS BUILD PROMPT
+
+Continue from the latest checkpoint.
+
+Do not rebuild completed change-detection work.
+Do not ask routine questions.
+Proceed automatically with the best recommended engineering action.
+
+Use this loop:
+
+AUDIT
+→ REUSE EXISTING WORK
+→ REPAIR
+→ BUILD
+→ VERIFY
+→ FIX
+→ RETEST
+→ REPORT
+
+PRIMARY OBJECTIVE
+
+Upgrade “Analyze Changes Only” from file-level skipping into true dependency-aware incremental re-analysis.
+
+The system must reprocess only the files, symbols, architecture nodes, mechanisms, candidates, evidence, scores, publications, and doctoral-readiness outputs affected by the detected change set.
+
+Preserve founder authority:
+- no auto-approval of inventions
+- no auto-merging of families
+- no automatic canonical-count changes
+- no auto-approval of publications
+
+==================================================
+1. AUDIT THE EXISTING CHANGE PIPELINE
+==================================================
+
+Inspect and document:
+
+- source hashing
+- project version lineage
+- retained inventory
+- audit_events source_change_detected records
+- Analyze Changes Only behavior
+- code-symbol extraction
+- architecture extraction
+- mechanism extraction
+- invention comparison
+- commercialization cascade
+- publication-candidate cascade
+- doctoral-readiness calculations
+- graph updates
+- evidence updates
+
+Identify exactly which stages still process the entire project.
+
+Write:
+
+docs/TRUE_INCREMENTAL_REANALYSIS_AUDIT.md
+
+==================================================
+2. BUILD AN IMPACT GRAPH
+==================================================
+
+For every changed file, determine affected:
+
+- code symbols
+- modules
+- packages
+- API routes
+- database schemas
+- architecture nodes
+- architecture edges
+- technical mechanisms
+- evidence records
+- invention candidates
+- registered inventions
+- research contributions
+- commercialization scores
+- publication candidates
+- dissertation chapters
+- doctoral-readiness metrics
+
+Create a persistent or reproducible dependency map.
+
+Every impact relationship must include:
+
+- source entity
+- target entity
+- relationship type
+- reason
+- evidence
+- confidence
+- analysis version
+
+==================================================
+3. PER-STAGE INCREMENTAL EXECUTION
+==================================================
+
+Implement stage-level incremental processing.
+
+Required behavior:
+
+Changed code file
+→ reparse only that file
+→ replace only affected code symbols
+→ identify impacted architecture nodes
+→ update only impacted architecture edges
+→ re-evaluate only linked mechanisms
+→ compare only affected candidates
+→ mark only dependent scores stale
+→ regenerate only affected publication candidates
+→ recalculate only affected doctoral-readiness outputs
+
+Removed file:
+- retire dependent symbols
+- mark impacted evidence inactive
+- flag orphaned mechanisms
+- flag unsupported invention claims
+- preserve historical records
+
+Renamed file:
+- preserve lineage
+- update locators
+- do not duplicate symbols or evidence
+
+Unchanged files:
+- do not reparse
+- do not regenerate
+- reuse prior results
+
+==================================================
+4. INCREMENTAL STATUS MODEL
+==================================================
+
+Keep pipeline status separate from source-change state.
+
+Add a derived or persisted change-analysis model supporting:
+
+- UP_TO_DATE
+- CHANGES_DETECTED
+- CHANGE_ANALYSIS_QUEUED
+- CHANGE_ANALYSIS_RUNNING
+- CHANGE_ANALYSIS_COMPLETE
+- CHANGE_ANALYSIS_FAILED
+- FULL_REBUILD_RECOMMENDED
+
+Do not overload the existing source lifecycle enum if a separate overlay model is safer.
+
+Show both:
+
+- source lifecycle status
+- change-analysis status
+
+==================================================
+5. FULL REBUILD RECOMMENDATION ENGINE
+==================================================
+
+Recommend a full rebuild only when:
+
+- project root changed
+- package structure changed materially
+- database schema changed incompatibly
+- architecture graph confidence drops below threshold
+- retained inventory is incomplete
+- prior analysis version is incompatible
+- dependency graph becomes inconsistent
+- founder explicitly requests it
+
+Explain exactly why a full rebuild is recommended.
+
+Do not trigger it automatically.
+
+==================================================
+6. NEW FOUNDER ACTIONS
+==================================================
+
+Add:
+
+- Analyze Changes Now
+- View Change Set
+- View Impacted Entities
+- Compare Before/After
+- Ignore Change
+- Mark Change Reviewed
+- Mark Source Canonical
+- Revert Derived Analysis
+- Full Rebuild
+
+Rules:
+
+Ignore Change:
+- records founder decision
+- suppresses repeated alerts for the same source revision
+- does not erase the event
+
+Mark Source Canonical:
+- founder-only
+- establishes the current revision as canonical
+- creates immutable audit record
+
+Revert Derived Analysis:
+- restores the previous derived-analysis version
+- never deletes source history
+- founder-only
+- requires confirmation
+
+==================================================
+7. DASHBOARD EXPERIENCE
+==================================================
+
+Add a live Change Intelligence panel showing:
+
+- sources changed
+- files added
+- files modified
+- files removed
+- files renamed
+- impacted symbols
+- impacted mechanisms
+- impacted inventions
+- impacted scores
+- impacted publications
+- impacted dissertation sections
+- queued work
+- running work
+- failed work
+- founder actions required
+
+Provide direct navigation from each impact count to the affected records.
+
+==================================================
+8. CASCADE RULES
+==================================================
+
+Automatic cascade:
+
+Source Change
+→ Change Inventory
+→ Dependency Impact Analysis
+→ Incremental Code Extraction
+→ Incremental Architecture Update
+→ Incremental Mechanism Update
+→ Incremental Evidence Update
+→ Incremental Candidate Comparison
+→ Mark Dependent Scores Stale
+→ Regenerate Affected Publication Candidates
+→ Recalculate Affected Doctoral Readiness
+→ Notify Founder
+
+Do not rerun unaffected downstream stages.
+
+==================================================
+9. DATA INTEGRITY
+==================================================
+
+Preserve:
+
+- prior source versions
+- prior code-symbol versions
+- prior architecture versions
+- prior mechanism versions
+- prior candidate comparisons
+- prior evidence
+- prior scores
+- prior publication candidates
+- prior doctoral-readiness calculations
+- prior founder decisions
+
+No destructive overwrite.
+
+Every re-analysis must create a new version or immutable lineage record.
+
+==================================================
+10. TESTING
+==================================================
+
+Add tests for:
+
+- one modified code file
+- one added route
+- one removed schema file
+- one renamed file
+- unchanged source
+- duplicate sync event
+- retry idempotency
+- failed incremental stage
+- partial recovery
+- symbol retirement
+- architecture edge update
+- mechanism re-evaluation
+- candidate re-comparison
+- stale score propagation
+- publication regeneration
+- doctoral-readiness recalculation
+- Ignore Change
+- Mark Source Canonical
+- Revert Derived Analysis
+- Full Rebuild recommendation
+- unauthorized action
+- founder-only actions
+- no processing of unaffected files
+
+Add browser-driven Playwright flow:
+
+1. import project revision 1
+2. complete analysis
+3. import revision 2 with added/modified/removed/renamed files
+4. inspect change set
+5. inspect impacted entities
+6. run Analyze Changes Now
+7. verify unchanged files were reused
+8. verify affected outputs updated
+9. compare before/after
+10. mark change reviewed
+11. verify audit history
+12. verify viewer cannot perform founder actions
+
+==================================================
+11. PERFORMANCE VERIFICATION
+==================================================
+
+Measure:
+
+- full analysis duration
+- incremental analysis duration
+- files reparsed
+- files reused
+- symbols updated
+- graph nodes updated
+- mechanisms updated
+- candidates re-compared
+- AI calls avoided
+
+The incremental run must demonstrate measurable work reduction versus a full rebuild.
+
+Do not claim success without comparative metrics.
+
+==================================================
+12. FINAL VERIFICATION
+==================================================
+
+Run:
+
+- typecheck
+- unit tests
+- API integration tests
+- authorization tests
+- incremental-analysis tests
+- Playwright
+- workflow restart
+- browser verification
+
+Before completion, verify:
+
+- unchanged files are not reprocessed
+- renamed files preserve lineage
+- removed files retire dependent intelligence safely
+- only impacted downstream outputs update
+- prior versions remain available
+- founder authority is preserved
+- audit history is complete
+- full rebuild is only recommended, not automatic
+
+==================================================
+FINAL REPORT
+==================================================
+
+Generate:
+
+docs/TRUE_INCREMENTAL_REANALYSIS_REPORT.md
+
+Include:
+
+1. Existing pipeline audit
+2. Dependency model
+3. Impact-analysis design
+4. Incremental execution behavior
+5. Status model
+6. Founder actions
+7. Dashboard changes
+8. Data-versioning behavior
+9. Test results
+10. Playwright results
+11. Performance comparison
+12. Known limitations
+13. Production readiness
+14. Exact next recommended task
+
+Proceed now.
+
+Do not stop after planning.
+Do not stop after typecheck.
+Do not report complete without runtime and performance evidence.

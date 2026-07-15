@@ -113,37 +113,25 @@ interface RetainedIntelligence {
   totalUncompressedBytes: number;
 }
 
+interface FileChangeSet {
+  filesAdded: string[];
+  filesModified: string[];
+  filesRemoved: string[];
+  filesRenamed: Array<{ from: string; to: string }>;
+}
+
 /**
- * Diffs the current inventory against the previous version's retained
- * inventory and records an immutable "source_change_detected" audit event
- * (entityType "project", entityId = this project's id) — the change set a
- * founder can inspect via "View Change Set" without re-reading the archive.
- * Renames are detected heuristically: a path that disappeared and a path
- * that appeared with the same crc32+size are treated as one rename rather
- * than a remove+add pair. Idempotent per project id: a resumed run that
- * re-executes Phase 1 after a crash will not create a duplicate event.
+ * Pure file-level diff between the current inventory and the previous
+ * version's inventory. Renames are detected heuristically: a path that
+ * disappeared and a path that appeared with identical crc32+size are paired
+ * as one rename rather than reported as an independent remove and add. Used
+ * both to record the founder-facing change-set audit event and to drive
+ * incremental (changed-files-only) re-analysis downstream.
  */
-async function recordSourceChangeEvent(params: {
-  project: Project;
-  source: Source;
-  inventory: FileInventoryEntry[];
-  previousEntryByPath: Map<string, FileInventoryEntry>;
-}): Promise<void> {
-  const { project, source, inventory, previousEntryByPath } = params;
-
-  const [existing] = await db
-    .select({ id: auditEventsTable.id })
-    .from(auditEventsTable)
-    .where(
-      and(
-        eq(auditEventsTable.entityType, "project"),
-        eq(auditEventsTable.entityId, project.id),
-        eq(auditEventsTable.action, "source_change_detected"),
-      ),
-    )
-    .limit(1);
-  if (existing) return;
-
+function computeFileChangeSet(
+  inventory: FileInventoryEntry[],
+  previousEntryByPath: Map<string, FileInventoryEntry>,
+): FileChangeSet {
   const currentEntryByPath = new Map(inventory.map((entry) => [entry.path, entry]));
 
   const filesAdded: string[] = [];
@@ -183,6 +171,39 @@ async function recordSourceChangeEvent(params: {
   const renamedFromPaths = new Set(filesRenamed.map((r) => r.from));
   const netRemoved = filesRemoved.filter((p) => !renamedFromPaths.has(p));
 
+  return { filesAdded: netAdded, filesModified, filesRemoved: netRemoved, filesRenamed };
+}
+
+/**
+ * Records an immutable "source_change_detected" audit event (entityType
+ * "project", entityId = this project's id) — the change set a founder can
+ * inspect via "View Change Set" without re-reading the archive. Also
+ * carries the incremental-reanalysis stats (files reparsed vs. reused) so
+ * the work-reduction claim is auditable, not asserted. Idempotent per
+ * project id: a resumed run that re-executes Phase 1 after a crash will not
+ * create a duplicate event.
+ */
+async function recordSourceChangeEvent(params: {
+  project: Project;
+  source: Source;
+  changeSet: FileChangeSet;
+  codeIntelStats?: { filesReparsed: number; filesReused: number; aiCallsAvoided: boolean };
+}): Promise<void> {
+  const { project, source, changeSet, codeIntelStats } = params;
+
+  const [existing] = await db
+    .select({ id: auditEventsTable.id })
+    .from(auditEventsTable)
+    .where(
+      and(
+        eq(auditEventsTable.entityType, "project"),
+        eq(auditEventsTable.entityId, project.id),
+        eq(auditEventsTable.action, "source_change_detected"),
+      ),
+    )
+    .limit(1);
+  if (existing) return;
+
   const previousProject = project.previousVersionId
     ? (
         await db
@@ -204,18 +225,106 @@ async function recordSourceChangeEvent(params: {
       previousSourceHash: previousProject?.sourceHashAtAnalysis ?? null,
       currentSourceHash: source.sha256,
       revisionId: originMetadata?.commitSha ?? null,
-      filesAdded: netAdded,
-      filesModified,
-      filesRemoved: netRemoved,
-      filesRenamed,
+      filesAdded: changeSet.filesAdded,
+      filesModified: changeSet.filesModified,
+      filesRemoved: changeSet.filesRemoved,
+      filesRenamed: changeSet.filesRenamed,
       counts: {
-        added: netAdded.length,
-        modified: filesModified.length,
-        removed: netRemoved.length,
-        renamed: filesRenamed.length,
+        added: changeSet.filesAdded.length,
+        modified: changeSet.filesModified.length,
+        removed: changeSet.filesRemoved.length,
+        renamed: changeSet.filesRenamed.length,
       },
+      codeIntelStats,
     },
   });
+}
+
+/**
+ * True incremental re-analysis for code symbols + architecture components:
+ * only the changed/added files' text is ever sent to the AI extractor.
+ * Unchanged files' symbols are carried forward verbatim from the previous
+ * version (new row ids, identical content — no re-parse, no AI call).
+ * Renamed files carry their previous symbols forward under the new path
+ * (lineage preserved, no duplicate). Removed files' symbols are retired by
+ * simply not being carried forward. Architecture components are rebuilt
+ * from the merged symbol set only when something was actually reparsed;
+ * when a run has zero changed files, the previous version's components are
+ * carried forward the same way, skipping that AI call entirely too.
+ */
+async function extractCodeIntelligenceIncremental(params: {
+  projectName: string;
+  previousProjectId: string;
+  textSamples: TextSample[];
+  changeSet: FileChangeSet;
+  unchangedPaths: Set<string>;
+}): Promise<{
+  symbols: ProposedCodeSymbol[];
+  components: ProposedArchitectureComponent[];
+  stats: { filesReparsed: number; filesReused: number; aiCallsAvoided: boolean };
+}> {
+  const { projectName, previousProjectId, textSamples, changeSet, unchangedPaths } = params;
+
+  const renameByTo = new Map(changeSet.filesRenamed.map((r) => [r.to, r.from]));
+  const carryForwardPaths = new Set<string>([...unchangedPaths, ...renameByTo.values()]);
+  const pathRemap = new Map<string, string>(changeSet.filesRenamed.map((r) => [r.from, r.to]));
+  const excludeFromAi = new Set<string>([...unchangedPaths, ...renameByTo.keys()]);
+
+  const previousSymbolRows = await db
+    .select()
+    .from(codeSymbolsTable)
+    .where(eq(codeSymbolsTable.projectId, previousProjectId));
+
+  const carriedForwardSymbols: ProposedCodeSymbol[] = previousSymbolRows
+    .filter((row) => carryForwardPaths.has(row.filePath))
+    .map((row) => ({
+      file: pathRemap.get(row.filePath) ?? row.filePath,
+      symbolType: row.symbolType,
+      name: row.name,
+      description: row.description,
+      excerpt: row.excerpt,
+    }));
+
+  const changedTextSamples = textSamples.filter((s) => !excludeFromAi.has(s.file));
+  const newSymbols =
+    changedTextSamples.length > 0
+      ? await extractCodeSymbols({ projectName, textSamples: changedTextSamples })
+      : [];
+
+  const symbols = [...carriedForwardSymbols, ...newSymbols];
+
+  let components: ProposedArchitectureComponent[];
+  if (newSymbols.length === 0) {
+    // Nothing new to group — carry the previous architecture components
+    // forward verbatim (resolved by symbol name, which every carried-forward
+    // symbol keeps, so no id remap is needed) instead of paying for another
+    // grouping call over an unchanged symbol set.
+    const oldIdToName = new Map(previousSymbolRows.map((row) => [row.id, row.name]));
+    const previousComponents = await db
+      .select()
+      .from(architectureComponentsTable)
+      .where(eq(architectureComponentsTable.projectId, previousProjectId));
+    components = previousComponents.map((c) => ({
+      layer: c.layer,
+      name: c.name,
+      description: c.description,
+      evidenceSymbolNames: (c.evidenceSymbolIds ?? [])
+        .map((id) => oldIdToName.get(id))
+        .filter((name): name is string => Boolean(name)),
+    }));
+  } else {
+    components = await mapArchitectureComponents({ projectName, symbols });
+  }
+
+  return {
+    symbols,
+    components,
+    stats: {
+      filesReparsed: changedTextSamples.length,
+      filesReused: carriedForwardSymbols.length > 0 ? textSamples.length - changedTextSamples.length : 0,
+      aiCallsAvoided: newSymbols.length === 0,
+    },
+  };
 }
 
 /**
@@ -388,14 +497,10 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       count: excludedCountById.get(c.id) ?? 0,
     })).filter((c) => c.count > 0);
 
-    if (project.analysisMode === "changes_only" && project.previousVersionId && previousRetained) {
-      await recordSourceChangeEvent({
-        project,
-        source,
-        inventory,
-        previousEntryByPath,
-      });
-    }
+    const changeSet: FileChangeSet | undefined =
+      project.analysisMode === "changes_only" && project.previousVersionId && previousRetained
+        ? computeFileChangeSet(inventory, previousEntryByPath)
+        : undefined;
 
     await db
       .update(projectsTable)
@@ -619,20 +724,41 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       textSamples,
     });
 
-    const codeSymbols = await extractCodeSymbols({
-      projectName: project.name,
-      textSamples,
-    });
-    const architectureComponents = await mapArchitectureComponents({
-      projectName: project.name,
-      symbols: codeSymbols,
-    });
+    let codeSymbols: ProposedCodeSymbol[];
+    let architectureComponents: ProposedArchitectureComponent[];
+    let codeIntelStats: { filesReparsed: number; filesReused: number; aiCallsAvoided: boolean } | undefined;
+    if (changeSet && project.previousVersionId) {
+      const unchangedPaths = new Set(inventory.filter((e) => e.unchanged).map((e) => e.path));
+      const incremental = await extractCodeIntelligenceIncremental({
+        projectName: project.name,
+        previousProjectId: project.previousVersionId,
+        textSamples,
+        changeSet,
+        unchangedPaths,
+      });
+      codeSymbols = incremental.symbols;
+      architectureComponents = incremental.components;
+      codeIntelStats = incremental.stats;
+    } else {
+      codeSymbols = await extractCodeSymbols({
+        projectName: project.name,
+        textSamples,
+      });
+      architectureComponents = await mapArchitectureComponents({
+        projectName: project.name,
+        symbols: codeSymbols,
+      });
+    }
     await persistCodeIntelligence({
       projectId,
       sourceId: source.id,
       symbols: codeSymbols,
       components: architectureComponents,
     });
+
+    if (changeSet) {
+      await recordSourceChangeEvent({ project, source, changeSet, codeIntelStats });
+    }
 
     const missingEvidence: string[] = [];
     if (textSamples.length === 0) {
