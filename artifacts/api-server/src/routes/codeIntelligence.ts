@@ -13,7 +13,7 @@ import {
   ExportProjectArchitectureMapParams,
 } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
-import { toCsv, toMarkdownTable } from "../lib/exportGenerators";
+import { toCsv, toMarkdownTable, toDot, toMermaid } from "../lib/exportGenerators";
 
 const router: IRouter = Router();
 
@@ -137,6 +137,28 @@ router.get(
       res.setHeader("Content-Type", "text/csv");
       res.setHeader("Content-Disposition", `attachment; filename="${filenameBase}.csv"`);
       res.status(200).send(toCsv(flatRows));
+      return;
+    }
+
+    if (format === "dot" || format === "mermaid") {
+      const nodes = enriched.map((c) => ({ id: c.id, label: c.name, group: c.layer }));
+      const diagramEdges = edges.map((e) => ({
+        from: e.from,
+        to: e.to,
+        label: e.sharedFiles.length === 1 ? e.sharedFiles[0] : `${e.sharedFiles.length} shared files`,
+      }));
+      const title = `Architecture map — project ${id}`;
+
+      if (format === "dot") {
+        res.setHeader("Content-Type", "text/vnd.graphviz");
+        res.setHeader("Content-Disposition", `attachment; filename="${filenameBase}.dot"`);
+        res.status(200).send(toDot({ title, nodes, edges: diagramEdges }));
+        return;
+      }
+
+      res.setHeader("Content-Type", "text/plain");
+      res.setHeader("Content-Disposition", `attachment; filename="${filenameBase}.mmd"`);
+      res.status(200).send(toMermaid({ title, nodes, edges: diagramEdges }));
       return;
     }
 

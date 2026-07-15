@@ -420,11 +420,11 @@ export const GetProjectArchitectureMapResponse = zod.array(GetProjectArchitectur
 
 
 /**
- * @summary Export a project's architecture map (components + derived relationships) as JSON, CSV, or Markdown
+ * @summary Export a project's architecture map (components + derived relationships) as JSON, CSV, Markdown, DOT (Graphviz), or Mermaid
  */
 export const ExportProjectArchitectureMapParams = zod.object({
   "id": zod.coerce.string(),
-  "format": zod.enum(['json', 'csv', 'md'])
+  "format": zod.enum(['json', 'csv', 'md', 'dot', 'mermaid'])
 })
 
 export const ExportProjectArchitectureMapResponse = zod.unknown()

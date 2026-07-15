@@ -1,0 +1,68 @@
+Continue InventoraX OS from the latest checkpoint.
+
+The doctoral submission portfolio is now a separate pending task. Do not work on doctoral document authoring inside this Replit session unless it is required to test InventoraX export generation.
+
+Resume the InventoraX OS Release 1.0 work automatically.
+
+First audit:
+- current repository state
+- active and completed tasks
+- latest checkpoints
+- deployment version
+- production security status
+- test results
+- remaining Release 1.0 gaps
+
+Prevent duplicate rebuilding. Preserve completed work.
+
+Then execute:
+
+AUDIT
+→ REPAIR
+→ BUILD
+→ VERIFY
+→ FIX
+→ RETEST
+→ REVIEW
+→ DEPLOY
+→ VERIFY PRODUCTION
+→ REPORT
+
+Priority order:
+
+1. Verify production contains the latest private-storage authorization fix.
+2. Verify all private sources, exports, reports, and object-storage routes require authentication and ownership authorization.
+3. Complete the unified “Analyze & Build Intelligence” dashboard.
+4. Verify cloud-folder and repository-link ingestion.
+5. Verify large archives no longer fail solely because they exceed 20,000 files.
+6. Verify batching, checkpointing, pause/resume, retries, and partial recovery.
+7. Verify ephemeral analysis and raw-file cleanup receipts.
+8. Verify Source Vault statuses and actions:
+   - View Analysis
+   - Re-Audit
+   - Re-Evaluate
+   - Analyze Changes Only
+   - Full Rebuild
+   - Compare Audits
+9. Complete and verify:
+   - code intelligence
+   - architecture mapping
+   - mechanism extraction
+   - invention candidate detection
+   - duplicate and improvement comparison
+   - invention family explorer
+   - commercialization readiness
+   - stale-score bulk recomputation
+   - founder review command center
+   - corpus reconciliation framework
+10. Run the complete automated test suite and Playwright.
+11. Fix every failure.
+12. Redeploy.
+13. Externally verify production.
+14. Generate the final Release 1.0 requirement matrix and completion report.
+
+Do not report “complete” based only on typechecking or code review.
+
+Every completion claim must include actual evidence from tests, runtime behavior, production verification, or generated artifacts.
+
+Proceed automatically with the best recommended action and do not ask routine questions.

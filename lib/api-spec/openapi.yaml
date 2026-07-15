@@ -305,7 +305,7 @@ paths:
     get:
       operationId: exportProjectArchitectureMap
       tags: [code-intelligence]
-      summary: Export a project's architecture map (components + derived relationships) as JSON, CSV, or Markdown
+      summary: Export a project's architecture map (components + derived relationships) as JSON, CSV, Markdown, DOT (Graphviz), or Mermaid
       parameters:
         - name: id
           in: path
@@ -314,7 +314,7 @@ paths:
         - name: format
           in: path
           required: true
-          schema: { type: string, enum: [json, csv, md] }
+          schema: { type: string, enum: [json, csv, md, dot, mermaid] }
       responses:
         "200":
           description: Architecture map export file
@@ -322,6 +322,8 @@ paths:
             application/json: { schema: {} }
             text/csv: { schema: { type: string } }
             text/markdown: { schema: { type: string } }
+            text/vnd.graphviz: { schema: { type: string } }
+            text/plain: { schema: { type: string } }
 
   /projects/{id}/reaudit:
     post:

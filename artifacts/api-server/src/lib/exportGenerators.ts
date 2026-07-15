@@ -29,6 +29,73 @@ export function toCsv(rows: Record<string, unknown>[]): string {
   return lines.join("\n");
 }
 
+/**
+ * Escapes a label for safe embedding in a DOT quoted string.
+ */
+function escapeDotLabel(label: string): string {
+  return label.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+}
+
+/**
+ * Escapes a label for safe embedding in a Mermaid node/edge label. Mermaid
+ * node text goes inside square brackets, so we strip characters that would
+ * otherwise break the diagram syntax rather than trying to escape them.
+ */
+function sanitizeMermaidLabel(label: string): string {
+  return label.replace(/[[\]"|]/g, "").replace(/\n/g, " ").trim();
+}
+
+/**
+ * Builds a Graphviz DOT diagram grounding each node in a real architecture
+ * component and each edge in a real derived shared-file relationship —
+ * nothing here is invented, it's a 1:1 re-render of the same data the
+ * JSON/CSV/MD exports already contain.
+ */
+export function toDot(params: {
+  title: string;
+  nodes: { id: string; label: string; group?: string }[];
+  edges: { from: string; to: string; label?: string }[];
+}): string {
+  const lines: string[] = [
+    `digraph "${escapeDotLabel(params.title)}" {`,
+    `  rankdir=LR;`,
+    `  node [shape=box, style="rounded,filled", fillcolor="#f8fafc", fontname="Helvetica"];`,
+  ];
+  for (const node of params.nodes) {
+    const label = escapeDotLabel(node.group ? `${node.label}\\n(${node.group})` : node.label);
+    lines.push(`  "${escapeDotLabel(node.id)}" [label="${label}"];`);
+  }
+  for (const edge of params.edges) {
+    const attrs = edge.label ? ` [label="${escapeDotLabel(edge.label)}"]` : "";
+    lines.push(`  "${escapeDotLabel(edge.from)}" -> "${escapeDotLabel(edge.to)}"${attrs} [dir=none];`);
+  }
+  lines.push("}");
+  return lines.join("\n") + "\n";
+}
+
+/**
+ * Builds a Mermaid flowchart diagram from the same grounded node/edge data
+ * as `toDot`, so the two diagram-source exports never drift from each
+ * other or from the JSON/CSV/MD exports.
+ */
+export function toMermaid(params: {
+  title: string;
+  nodes: { id: string; label: string; group?: string }[];
+  edges: { from: string; to: string; label?: string }[];
+}): string {
+  const idFor = (rawId: string) => `n_${rawId.replace(/[^a-zA-Z0-9_]/g, "_")}`;
+  const lines: string[] = [`%% ${sanitizeMermaidLabel(params.title)}`, "flowchart LR"];
+  for (const node of params.nodes) {
+    const label = sanitizeMermaidLabel(node.group ? `${node.label} (${node.group})` : node.label);
+    lines.push(`  ${idFor(node.id)}["${label}"]`);
+  }
+  for (const edge of params.edges) {
+    const label = edge.label ? sanitizeMermaidLabel(edge.label) : "";
+    lines.push(label ? `  ${idFor(edge.from)} ---|${label}| ${idFor(edge.to)}` : `  ${idFor(edge.from)} --- ${idFor(edge.to)}`);
+  }
+  return lines.join("\n") + "\n";
+}
+
 export function toMarkdownTable(rows: Record<string, unknown>[]): string {
   if (rows.length === 0) return "_No records._\n";
   const headers = Object.keys(rows[0]);

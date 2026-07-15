@@ -1207,7 +1207,7 @@ export function useGetProjectArchitectureMap<TData = Awaited<ReturnType<typeof g
 
 
 export const getExportProjectArchitectureMapUrl = (id: string,
-    format: 'json' | 'csv' | 'md',) => {
+    format: 'json' | 'csv' | 'md' | 'dot' | 'mermaid',) => {
 
 
 
@@ -1216,10 +1216,10 @@ export const getExportProjectArchitectureMapUrl = (id: string,
 }
 
 /**
- * @summary Export a project's architecture map (components + derived relationships) as JSON, CSV, or Markdown
+ * @summary Export a project's architecture map (components + derived relationships) as JSON, CSV, Markdown, DOT (Graphviz), or Mermaid
  */
 export const exportProjectArchitectureMap = async (id: string,
-    format: 'json' | 'csv' | 'md', options?: RequestInit): Promise<unknown | string> => {
+    format: 'json' | 'csv' | 'md' | 'dot' | 'mermaid', options?: RequestInit): Promise<unknown | string> => {
 
   return customFetch<unknown | string>(getExportProjectArchitectureMapUrl(id,format),
   {
@@ -1235,7 +1235,7 @@ export const exportProjectArchitectureMap = async (id: string,
 
 
 export const getExportProjectArchitectureMapQueryKey = (id: string,
-    format: 'json' | 'csv' | 'md',) => {
+    format: 'json' | 'csv' | 'md' | 'dot' | 'mermaid',) => {
     return [
     `/api/projects/${id}/architecture-map/export/${format}`
     ] as const;
@@ -1243,7 +1243,7 @@ export const getExportProjectArchitectureMapQueryKey = (id: string,
 
 
 export const getExportProjectArchitectureMapQueryOptions = <TData = Awaited<ReturnType<typeof exportProjectArchitectureMap>>, TError = ErrorType<unknown>>(id: string,
-    format: 'json' | 'csv' | 'md', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportProjectArchitectureMap>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+    format: 'json' | 'csv' | 'md' | 'dot' | 'mermaid', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportProjectArchitectureMap>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1266,12 +1266,12 @@ export type ExportProjectArchitectureMapQueryError = ErrorType<unknown>
 
 
 /**
- * @summary Export a project's architecture map (components + derived relationships) as JSON, CSV, or Markdown
+ * @summary Export a project's architecture map (components + derived relationships) as JSON, CSV, Markdown, DOT (Graphviz), or Mermaid
  */
 
 export function useExportProjectArchitectureMap<TData = Awaited<ReturnType<typeof exportProjectArchitectureMap>>, TError = ErrorType<unknown>>(
  id: string,
-    format: 'json' | 'csv' | 'md', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportProjectArchitectureMap>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+    format: 'json' | 'csv' | 'md' | 'dot' | 'mermaid', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportProjectArchitectureMap>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 

@@ -427,6 +427,32 @@ describe("GET /api/projects/:id/architecture-map/export/:format", () => {
     expect(res.status).toBe(400);
     await cleanupArchitectureMapFixture(fixture);
   });
+
+  it("exports a Graphviz DOT diagram with one node per component and the derived edge", async () => {
+    const fixture = await seedArchitectureMapFixture();
+    const res = await as(app, "test_founder")
+      .get(`/api/projects/${fixture.fakeProjectId}/architecture-map/export/dot`);
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("text/vnd.graphviz");
+    expect(res.text).toContain("digraph");
+    expect(res.text).toContain("Auth API");
+    expect(res.text).toContain("Auth Service");
+    expect(res.text).toContain("->");
+    await cleanupArchitectureMapFixture(fixture);
+  });
+
+  it("exports a Mermaid flowchart diagram with one node per component and the derived edge", async () => {
+    const fixture = await seedArchitectureMapFixture();
+    const res = await as(app, "test_founder")
+      .get(`/api/projects/${fixture.fakeProjectId}/architecture-map/export/mermaid`);
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("text/plain");
+    expect(res.text).toContain("flowchart LR");
+    expect(res.text).toContain("Auth API");
+    expect(res.text).toContain("Auth Service");
+    expect(res.text).toContain("src/routes/auth.ts");
+    await cleanupArchitectureMapFixture(fixture);
+  });
 });
 
 describe("GET /api/projects codeSymbolCount", () => {

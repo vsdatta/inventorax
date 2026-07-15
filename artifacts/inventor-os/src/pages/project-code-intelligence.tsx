@@ -24,7 +24,7 @@ const LAYER_STROKE: Record<string, string> = {
   other: '#4b5563',
 };
 
-function architectureExportUrl(projectId: string, format: 'json' | 'csv' | 'md'): string {
+function architectureExportUrl(projectId: string, format: 'json' | 'csv' | 'md' | 'dot' | 'mermaid'): string {
   const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   return `${base}api/projects/${projectId}/architecture-map/export/${format}`;
 }
@@ -217,12 +217,12 @@ export function ProjectCodeIntelligenceSection({
                   Each component cites the real symbols it was derived from.
                 </p>
               </div>
-              <div className="flex gap-1.5">
-                {(['json', 'csv', 'md'] as const).map((format) => (
+              <div className="flex gap-1.5 flex-wrap">
+                {(['json', 'csv', 'md', 'dot', 'mermaid'] as const).map((format) => (
                   <Button key={format} size="sm" variant="outline" asChild>
                     <a href={architectureExportUrl(projectId, format)} download>
                       <Download className="h-3 w-3 mr-1" />
-                      {format.toUpperCase()}
+                      {format === 'dot' ? 'DOT' : format === 'mermaid' ? 'Mermaid' : format.toUpperCase()}
                     </a>
                   </Button>
                 ))}
