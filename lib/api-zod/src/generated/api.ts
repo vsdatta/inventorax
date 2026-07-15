@@ -598,7 +598,11 @@ export const GetProjectChangeIntelligenceResponse = zod.object({
   "waiting": zod.number(),
   "recomputed": zod.number(),
   "failed": zod.number()
-}))
+})),
+  "revisionsProposed": zod.number().describe('Total contribution + publication revisions ever proposed for this project\'s contributions\/publications.'),
+  "reviewRequired": zod.number().describe('Revisions currently sitting in FOUNDER_REVIEW_REQUIRED status.'),
+  "approvedRevisions": zod.number(),
+  "rejectedRevisions": zod.number()
 })
 
 
@@ -616,11 +620,24 @@ export const ProcessProjectInvalidationsResponse = zod.object({
   "failedCount": zod.number(),
   "entityIds": zod.array(zod.string())
 }),
+  "contributions": zod.object({
+  "recomputedCount": zod.number(),
+  "failedCount": zod.number(),
+  "entityIds": zod.array(zod.string())
+}).and(zod.object({
+  "revisionsProposedCount": zod.number(),
+  "reviewRequiredCount": zod.number(),
+  "revisionIds": zod.array(zod.string())
+})),
   "publications": zod.object({
   "recomputedCount": zod.number(),
   "failedCount": zod.number(),
   "entityIds": zod.array(zod.string())
-}),
+}).and(zod.object({
+  "revisionsProposedCount": zod.number(),
+  "reviewRequiredCount": zod.number(),
+  "revisionIds": zod.array(zod.string())
+})),
   "durationMs": zod.number()
 })
 
@@ -1906,6 +1923,139 @@ export const ReviewResearchContributionResponse = zod.object({
 })
 
 
+/**
+ * @summary List proposed/reviewed revisions for a contribution — the safe recompute/redraft history, never a silent overwrite of the live row.
+ */
+export const ListContributionRevisionsParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ListContributionRevisionsResponseItem = zod.object({
+  "id": zod.string(),
+  "contributionId": zod.string(),
+  "previousVersion": zod.record(zod.string(), zod.unknown()),
+  "proposedVersion": zod.record(zod.string(), zod.unknown()),
+  "sourceAnalysisVersion": zod.string().nullish(),
+  "invalidationRecordId": zod.string().nullish(),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "citationIds": zod.array(zod.string()).nullish(),
+  "changedFields": zod.array(zod.string()),
+  "unchangedFields": zod.array(zod.string()),
+  "rationale": zod.string(),
+  "aiAssistanceDisclosure": zod.string().nullish(),
+  "status": zod.enum(['DRAFT', 'PROPOSED', 'FOUNDER_REVIEW_REQUIRED', 'APPROVED', 'REJECTED', 'SUPERSEDED']),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "reviewedBy": zod.string().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "reviewNotes": zod.string().nullish(),
+  "auditEventId": zod.string().nullish()
+})
+export const ListContributionRevisionsResponse = zod.array(ListContributionRevisionsResponseItem)
+
+
+/**
+ * @summary Founder-only. Copies the revision's proposed changed fields onto the live contribution row.
+ */
+export const ApproveContributionRevisionParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ApproveContributionRevisionBody = zod.object({
+  "reviewNotes": zod.string().optional()
+})
+
+export const ApproveContributionRevisionResponse = zod.object({
+  "id": zod.string(),
+  "contributionId": zod.string(),
+  "previousVersion": zod.record(zod.string(), zod.unknown()),
+  "proposedVersion": zod.record(zod.string(), zod.unknown()),
+  "sourceAnalysisVersion": zod.string().nullish(),
+  "invalidationRecordId": zod.string().nullish(),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "citationIds": zod.array(zod.string()).nullish(),
+  "changedFields": zod.array(zod.string()),
+  "unchangedFields": zod.array(zod.string()),
+  "rationale": zod.string(),
+  "aiAssistanceDisclosure": zod.string().nullish(),
+  "status": zod.enum(['DRAFT', 'PROPOSED', 'FOUNDER_REVIEW_REQUIRED', 'APPROVED', 'REJECTED', 'SUPERSEDED']),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "reviewedBy": zod.string().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "reviewNotes": zod.string().nullish(),
+  "auditEventId": zod.string().nullish()
+})
+
+
+/**
+ * @summary Founder-only. Marks the revision rejected; never touches the live row.
+ */
+export const RejectContributionRevisionParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const RejectContributionRevisionBody = zod.object({
+  "reviewNotes": zod.string().optional()
+})
+
+export const RejectContributionRevisionResponse = zod.object({
+  "id": zod.string(),
+  "contributionId": zod.string(),
+  "previousVersion": zod.record(zod.string(), zod.unknown()),
+  "proposedVersion": zod.record(zod.string(), zod.unknown()),
+  "sourceAnalysisVersion": zod.string().nullish(),
+  "invalidationRecordId": zod.string().nullish(),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "citationIds": zod.array(zod.string()).nullish(),
+  "changedFields": zod.array(zod.string()),
+  "unchangedFields": zod.array(zod.string()),
+  "rationale": zod.string(),
+  "aiAssistanceDisclosure": zod.string().nullish(),
+  "status": zod.enum(['DRAFT', 'PROPOSED', 'FOUNDER_REVIEW_REQUIRED', 'APPROVED', 'REJECTED', 'SUPERSEDED']),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "reviewedBy": zod.string().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "reviewNotes": zod.string().nullish(),
+  "auditEventId": zod.string().nullish()
+})
+
+
+/**
+ * @summary Founder-only. Undoes a previously-approved revision by copying its recorded previousVersion fields back onto the live contribution.
+ */
+export const RestoreContributionRevisionParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const RestoreContributionRevisionBody = zod.object({
+  "reviewNotes": zod.string().optional()
+})
+
+export const RestoreContributionRevisionResponse = zod.object({
+  "id": zod.string(),
+  "contributionId": zod.string(),
+  "previousVersion": zod.record(zod.string(), zod.unknown()),
+  "proposedVersion": zod.record(zod.string(), zod.unknown()),
+  "sourceAnalysisVersion": zod.string().nullish(),
+  "invalidationRecordId": zod.string().nullish(),
+  "evidenceIds": zod.array(zod.string()).nullish(),
+  "citationIds": zod.array(zod.string()).nullish(),
+  "changedFields": zod.array(zod.string()),
+  "unchangedFields": zod.array(zod.string()),
+  "rationale": zod.string(),
+  "aiAssistanceDisclosure": zod.string().nullish(),
+  "status": zod.enum(['DRAFT', 'PROPOSED', 'FOUNDER_REVIEW_REQUIRED', 'APPROVED', 'REJECTED', 'SUPERSEDED']),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "reviewedBy": zod.string().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "reviewNotes": zod.string().nullish(),
+  "auditEventId": zod.string().nullish()
+})
+
+
 export const ListEvidenceAssessmentsQueryParams = zod.object({
   "entityType": zod.coerce.string().optional(),
   "entityId": zod.coerce.string().optional()
@@ -2400,6 +2550,151 @@ export const UpdatePublicationCandidateResponse = zod.object({
   "createdBy": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List proposed/reviewed re-draft revisions for a publication candidate — the safe redraft history, never a silent overwrite of the live row.
+ */
+export const ListPublicationRevisionsParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ListPublicationRevisionsResponseItem = zod.object({
+  "id": zod.string(),
+  "publicationCandidateId": zod.string(),
+  "previousVersion": zod.record(zod.string(), zod.unknown()),
+  "proposedVersion": zod.record(zod.string(), zod.unknown()),
+  "sourceAnalysisVersion": zod.string().nullish(),
+  "invalidationRecordId": zod.string().nullish(),
+  "changedEvidenceIds": zod.array(zod.string()).nullish(),
+  "changedInventionIds": zod.array(zod.string()).nullish(),
+  "changedContributionSummary": zod.string().nullish(),
+  "removedSupport": zod.unknown().optional(),
+  "newSupport": zod.unknown().optional(),
+  "changedFields": zod.array(zod.string()),
+  "unchangedFields": zod.array(zod.string()),
+  "rationale": zod.string(),
+  "aiAssistanceDisclosure": zod.string().nullish(),
+  "status": zod.enum(['DRAFT', 'PROPOSED', 'FOUNDER_REVIEW_REQUIRED', 'APPROVED', 'REJECTED', 'SUPERSEDED']),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "reviewedBy": zod.string().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "reviewNotes": zod.string().nullish(),
+  "auditEventId": zod.string().nullish()
+})
+export const ListPublicationRevisionsResponse = zod.array(ListPublicationRevisionsResponseItem)
+
+
+/**
+ * @summary Founder-only (publication.approve is a FOUNDER_ONLY_ACTION). Copies the revision's proposed changed fields onto the live candidate row.
+ */
+export const ApprovePublicationRevisionParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ApprovePublicationRevisionBody = zod.object({
+  "reviewNotes": zod.string().optional()
+})
+
+export const ApprovePublicationRevisionResponse = zod.object({
+  "id": zod.string(),
+  "publicationCandidateId": zod.string(),
+  "previousVersion": zod.record(zod.string(), zod.unknown()),
+  "proposedVersion": zod.record(zod.string(), zod.unknown()),
+  "sourceAnalysisVersion": zod.string().nullish(),
+  "invalidationRecordId": zod.string().nullish(),
+  "changedEvidenceIds": zod.array(zod.string()).nullish(),
+  "changedInventionIds": zod.array(zod.string()).nullish(),
+  "changedContributionSummary": zod.string().nullish(),
+  "removedSupport": zod.unknown().optional(),
+  "newSupport": zod.unknown().optional(),
+  "changedFields": zod.array(zod.string()),
+  "unchangedFields": zod.array(zod.string()),
+  "rationale": zod.string(),
+  "aiAssistanceDisclosure": zod.string().nullish(),
+  "status": zod.enum(['DRAFT', 'PROPOSED', 'FOUNDER_REVIEW_REQUIRED', 'APPROVED', 'REJECTED', 'SUPERSEDED']),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "reviewedBy": zod.string().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "reviewNotes": zod.string().nullish(),
+  "auditEventId": zod.string().nullish()
+})
+
+
+/**
+ * @summary FOUNDER or ACADEMIC_REVIEWER may reject a proposed re-draft; never touches the live row.
+ */
+export const RejectPublicationRevisionParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const RejectPublicationRevisionBody = zod.object({
+  "reviewNotes": zod.string().optional()
+})
+
+export const RejectPublicationRevisionResponse = zod.object({
+  "id": zod.string(),
+  "publicationCandidateId": zod.string(),
+  "previousVersion": zod.record(zod.string(), zod.unknown()),
+  "proposedVersion": zod.record(zod.string(), zod.unknown()),
+  "sourceAnalysisVersion": zod.string().nullish(),
+  "invalidationRecordId": zod.string().nullish(),
+  "changedEvidenceIds": zod.array(zod.string()).nullish(),
+  "changedInventionIds": zod.array(zod.string()).nullish(),
+  "changedContributionSummary": zod.string().nullish(),
+  "removedSupport": zod.unknown().optional(),
+  "newSupport": zod.unknown().optional(),
+  "changedFields": zod.array(zod.string()),
+  "unchangedFields": zod.array(zod.string()),
+  "rationale": zod.string(),
+  "aiAssistanceDisclosure": zod.string().nullish(),
+  "status": zod.enum(['DRAFT', 'PROPOSED', 'FOUNDER_REVIEW_REQUIRED', 'APPROVED', 'REJECTED', 'SUPERSEDED']),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "reviewedBy": zod.string().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "reviewNotes": zod.string().nullish(),
+  "auditEventId": zod.string().nullish()
+})
+
+
+/**
+ * @summary Founder-only. Undoes a previously-approved re-draft by copying its recorded previousVersion fields back onto the live candidate.
+ */
+export const RestorePublicationRevisionParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const RestorePublicationRevisionBody = zod.object({
+  "reviewNotes": zod.string().optional()
+})
+
+export const RestorePublicationRevisionResponse = zod.object({
+  "id": zod.string(),
+  "publicationCandidateId": zod.string(),
+  "previousVersion": zod.record(zod.string(), zod.unknown()),
+  "proposedVersion": zod.record(zod.string(), zod.unknown()),
+  "sourceAnalysisVersion": zod.string().nullish(),
+  "invalidationRecordId": zod.string().nullish(),
+  "changedEvidenceIds": zod.array(zod.string()).nullish(),
+  "changedInventionIds": zod.array(zod.string()).nullish(),
+  "changedContributionSummary": zod.string().nullish(),
+  "removedSupport": zod.unknown().optional(),
+  "newSupport": zod.unknown().optional(),
+  "changedFields": zod.array(zod.string()),
+  "unchangedFields": zod.array(zod.string()),
+  "rationale": zod.string(),
+  "aiAssistanceDisclosure": zod.string().nullish(),
+  "status": zod.enum(['DRAFT', 'PROPOSED', 'FOUNDER_REVIEW_REQUIRED', 'APPROVED', 'REJECTED', 'SUPERSEDED']),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "reviewedBy": zod.string().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "reviewNotes": zod.string().nullish(),
+  "auditEventId": zod.string().nullish()
 })
 
 

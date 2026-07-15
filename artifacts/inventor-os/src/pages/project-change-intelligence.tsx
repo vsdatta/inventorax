@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { RefreshCcw, Clock, CheckCircle2, XCircle } from 'lucide-react';
+import { RefreshCcw, Clock, CheckCircle2, XCircle, FileEdit, ShieldAlert, ThumbsUp, ThumbsDown } from 'lucide-react';
 
 const ENTITY_TYPE_LABEL: Record<string, string> = {
   commercialization_readiness: 'Commercialization readiness',
@@ -30,9 +30,12 @@ export function ProjectChangeIntelligencePanel({ projectId }: { projectId: strin
   async function handleProcess() {
     try {
       const result = await process.mutateAsync({ id: projectId });
+      const reviewRequired = (result.contributions.revisionsProposedCount ?? 0) + (result.publications.revisionsProposedCount ?? 0);
       toast({
         title: 'Invalidations processed',
-        description: `Readiness: ${result.readiness.recomputedCount} recomputed. Publications: ${result.publications.recomputedCount} recomputed. Everything else was reused, not recomputed.`,
+        description: `Readiness: ${result.readiness.recomputedCount} recomputed. Contributions: ${result.contributions.recomputedCount} recomputed. Publications: ${result.publications.recomputedCount} recomputed.${
+          reviewRequired > 0 ? ` ${reviewRequired} proposed revision(s) are waiting on founder review.` : ' Everything else was reused, not recomputed.'
+        }`,
       });
       summary.refetch();
     } catch (error) {
@@ -99,6 +102,31 @@ export function ProjectChangeIntelligencePanel({ projectId }: { projectId: strin
               })}
             </div>
           </>
+        )}
+        {(data?.revisionsProposed ?? 0) > 0 && (
+          <div className="border-t border-gray-100 pt-3 space-y-2">
+            <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Proposed revisions</p>
+            <div className="flex flex-wrap gap-4 text-sm">
+              <span className="flex items-center gap-1.5 text-gray-700">
+                <FileEdit className="h-3.5 w-3.5" /> {data?.revisionsProposed ?? 0} proposed
+              </span>
+              {(data?.reviewRequired ?? 0) > 0 && (
+                <span className="flex items-center gap-1.5 text-amber-700">
+                  <ShieldAlert className="h-3.5 w-3.5" /> {data?.reviewRequired} awaiting founder review
+                </span>
+              )}
+              <span className="flex items-center gap-1.5 text-green-700">
+                <ThumbsUp className="h-3.5 w-3.5" /> {data?.approvedRevisions ?? 0} approved
+              </span>
+              <span className="flex items-center gap-1.5 text-red-700">
+                <ThumbsDown className="h-3.5 w-3.5" /> {data?.rejectedRevisions ?? 0} rejected
+              </span>
+            </div>
+            <p className="text-xs text-gray-400">
+              Prose, contradiction, and linkage changes never overwrite founder-edited content
+              automatically — review them from the Contributions and Publications tables.
+            </p>
+          </div>
         )}
         {(() => {
           const gaps = (data?.impact as { gaps?: string[] } | null | undefined)?.gaps;

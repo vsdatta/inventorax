@@ -22,3 +22,4 @@
 - [Incremental code-symbol/architecture extraction](incremental-code-symbol-extraction.md) — carry-forward symbols by re-inserting under new project id + resolve architecture by symbol name, not row id.
 - [Entity-links graph already exists](entity-links-graph-exists.md) — a generic typed graph table (entity_links) predates any "build a dependency graph" ask; extend it, don't create a parallel one.
 - [Invalidation engine coexistence](invalidation-engine-coexistence.md) — scoped recompute layer runs additive to the existing full sweep (regression test requires it); similarInventionIds is dead code; entity_links PATCH is metadata-only by schema.
+- [Revision review workflow pattern](revision-review-workflow.md) — split auto-recompute into safe-numeric-direct vs. substantive-goes-to-a-reviewable-revision; ticket resolves on creation, not approval; attribute global entities to a project via the triggering ticket's FK, not a new column.

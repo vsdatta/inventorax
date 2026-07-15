@@ -19,6 +19,7 @@ import { computeImpactedEntities } from "../lib/impactGraph";
 import {
   invalidateFromChangeSet,
   recomputeInvalidatedReadinessScores,
+  recomputeInvalidatedResearchContributions,
   recomputeInvalidatedPublicationCandidates,
   getChangeIntelligenceSummary,
   explainInvalidation,
@@ -267,6 +268,7 @@ router.post(
     const startedAt = Date.now();
     const invalidation = await invalidateFromChangeSet(project.id);
     const readiness = await recomputeInvalidatedReadinessScores({ actorUserId: req.userId });
+    const contributions = await recomputeInvalidatedResearchContributions({ actorUserId: req.userId });
     const publications = await recomputeInvalidatedPublicationCandidates({ actorUserId: req.userId });
     const durationMs = Date.now() - startedAt;
 
@@ -275,10 +277,10 @@ router.post(
       action: "project.invalidations_processed",
       entityType: "project",
       entityId: project.id,
-      metadata: { invalidation, readiness, publications, durationMs },
+      metadata: { invalidation, readiness, contributions, publications, durationMs },
     });
 
-    res.json({ invalidation, readiness, publications, durationMs });
+    res.json({ invalidation, readiness, contributions, publications, durationMs });
   },
 );
 

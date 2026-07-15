@@ -1,0 +1,356 @@
+INVENTORAX OS — CONTRIBUTION RECOMPUTE + SAFE PUBLICATION REDRAFT
+
+Continue from the latest checkpoint.
+
+Do not rebuild:
+- invalidation_records
+- invalidateFromChangeSet()
+- scoped readiness recompute
+- scoped publication reconciliation
+- change explainer
+- Change Intelligence panel
+- impact graph
+- source change detection
+- incremental code-symbol and architecture extraction
+
+Proceed automatically.
+
+Execution loop:
+
+AUDIT
+→ REUSE
+→ REPAIR
+→ BUILD
+→ VERIFY
+→ FIX
+→ RETEST
+→ REPORT
+
+PRIMARY OBJECTIVE
+
+Close the two remaining invalidation-engine gaps:
+
+1. Resolve invalidated research_contribution tickets through a real evidence-grounded recomputation workflow.
+2. Add a safe publication re-draft process that never silently overwrites founder-edited content.
+
+==================================================
+1. AUDIT CONTRIBUTION GENERATION
+==================================================
+
+Inspect:
+
+- research_contributions schema
+- contribution_invention_links
+- evidenceIds
+- research DNA routes
+- contribution approval flow
+- publication candidate generation
+- founder-edited fields
+- review status
+- audit history
+- AI generation helpers
+
+Identify:
+
+- computed fields
+- founder-owned fields
+- fields safe to refresh automatically
+- fields requiring review
+- missing provenance
+- existing duplication
+
+Write:
+
+docs/CONTRIBUTION_RECOMPUTE_AUDIT.md
+
+==================================================
+2. CONTRIBUTION RECOMPUTE ENGINE
+==================================================
+
+Create:
+
+recomputeInvalidatedResearchContributions()
+
+For each open research_contribution invalidation ticket:
+
+1. Load linked inventions.
+2. Load linked evidence.
+3. Load supporting mechanisms.
+4. Load source citations.
+5. Recalculate:
+   - evidence coverage
+   - contribution maturity
+   - validation gaps
+   - implementation coverage
+   - publication readiness
+   - missing evidence
+   - contradiction indicators
+6. Generate a proposed refreshed summary only when grounded.
+7. Preserve founder-authored text.
+8. Store proposed changes separately.
+9. Resolve the invalidation ticket only after the recompute succeeds.
+
+Do not overwrite approved contribution prose automatically.
+
+==================================================
+3. CONTRIBUTION REVISION MODEL
+==================================================
+
+Add contribution revision support.
+
+Each revision must include:
+
+- revision ID
+- contribution ID
+- previous version
+- proposed version
+- source analysis version
+- evidence IDs
+- citation IDs
+- changed fields
+- unchanged fields
+- rationale
+- AI assistance disclosure
+- status
+- created date
+- reviewed date
+- reviewer
+- audit event
+
+Statuses:
+
+- DRAFT
+- PROPOSED
+- FOUNDER_REVIEW_REQUIRED
+- APPROVED
+- REJECTED
+- SUPERSEDED
+
+==================================================
+4. SAFE PUBLICATION REDRAFT
+==================================================
+
+Create a publication re-draft workflow.
+
+Never overwrite an existing publication candidate in place.
+
+When an invalidated publication candidate must be refreshed:
+
+1. Preserve the current draft.
+2. Create a new proposed revision.
+3. Show:
+   - old text
+   - proposed text
+   - changed evidence
+   - changed inventions
+   - changed contribution
+   - removed support
+   - new support
+4. Require founder or academic-reviewer approval before replacing the active draft.
+
+Add:
+
+- Re-draft Publication
+- Compare Revisions
+- Approve Revision
+- Reject Revision
+- Restore Prior Revision
+
+==================================================
+5. FOUNDER REVIEW REQUIRED STATUS
+==================================================
+
+Add a real review-required state backed by data.
+
+Use it when:
+
+- proposed contribution text changes
+- publication prose changes
+- evidence support weakens materially
+- contradiction appears
+- invention linkage changes
+- validation status drops
+- source removal affects a claim
+
+Do not mark ordinary numeric recomputation as founder review required unless substantive content changed.
+
+==================================================
+6. CHANGE INTELLIGENCE PANEL
+==================================================
+
+Extend the panel to show:
+
+- invalidated contributions
+- contribution revisions proposed
+- publication revisions proposed
+- founder review required
+- weakened evidence
+- contradictions detected
+- revisions approved
+- revisions rejected
+- failed recomputes
+
+Every count must open the actual records.
+
+==================================================
+7. PROCESS INVALIDATIONS
+==================================================
+
+Extend:
+
+POST /api/projects/:id/process-invalidations
+
+It must now process:
+
+- commercialization_readiness
+- research_contribution
+- publication_candidate
+
+Return measured results:
+
+- recomputed
+- revisions proposed
+- review required
+- failed
+- reused
+- durationMs
+
+Do not resolve a substantive contribution/publication invalidation until the proposed revision is created successfully.
+
+==================================================
+8. AUTHORIZATION
+==================================================
+
+FOUNDER:
+- approve/reject contribution revisions
+- approve/reject publication revisions
+- restore prior revisions
+
+ACADEMIC_REVIEWER:
+- review
+- comment
+- recommend approval
+- no final founder override
+
+ADMIN:
+- run recomputation
+- no silent approval
+
+VIEWER:
+- read-only
+
+Test all boundaries.
+
+==================================================
+9. DATA INTEGRITY
+==================================================
+
+Preserve:
+
+- all prior contribution text
+- all prior publication drafts
+- all evidence snapshots
+- all review decisions
+- all invalidation tickets
+- all audit history
+- all version lineage
+
+No destructive overwrite.
+
+No hidden revision replacement.
+
+==================================================
+10. TESTING
+==================================================
+
+Add deterministic tests for:
+
+- contribution recompute with unchanged support
+- contribution recompute with added evidence
+- contribution recompute with removed evidence
+- contradiction detection
+- proposed revision creation
+- no overwrite of founder-authored text
+- publication re-draft revision
+- approve revision
+- reject revision
+- restore prior revision
+- duplicate recompute idempotency
+- retry after failure
+- review-required status
+- authorization
+- audit-history preservation
+- invalidation resolution only after success
+
+Add browser Playwright flow:
+
+1. create approved contribution
+2. create publication candidate
+3. change linked evidence
+4. run Analyze Changes
+5. process invalidations
+6. inspect proposed contribution revision
+7. inspect publication re-draft
+8. compare revisions
+9. approve one
+10. reject one
+11. inspect audit history
+12. verify viewer cannot approve
+
+==================================================
+11. FINAL VERIFICATION
+==================================================
+
+Run:
+
+- typecheck
+- schema validation
+- migration validation
+- unit tests
+- integration tests
+- authorization tests
+- invalidation tests
+- revision tests
+- Playwright
+- workflow restart
+- browser verification
+
+Confirm:
+
+- research_contribution tickets no longer remain indefinitely waiting
+- publication revisions never overwrite founder edits silently
+- review-required status is real
+- prior versions remain accessible
+- unchanged records are reused
+- audit history is complete
+- founder authority is preserved
+
+==================================================
+FINAL REPORT
+==================================================
+
+Generate:
+
+docs/CONTRIBUTION_PUBLICATION_REVISION_REPORT.md
+
+Include:
+
+1. Existing-state audit
+2. Contribution recompute design
+3. Revision model
+4. Publication re-draft behavior
+5. Review-required rules
+6. Authorization
+7. Test results
+8. Playwright results
+9. Data-integrity verification
+10. Known limitations
+11. Production readiness
+12. Exact next recommended task
+
+Proceed now.
+
+Do not stop after planning.
+Do not stop after schema work.
+Do not stop after typecheck.
+Loop until contribution recomputation, revision safety, founder review, and tests are verified.

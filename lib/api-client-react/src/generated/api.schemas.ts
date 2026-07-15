@@ -949,6 +949,58 @@ export interface ResearchContributionReviewInput {
   notes?: string;
 }
 
+export interface RevisionReviewInput {
+  reviewNotes?: string;
+}
+
+export type ContributionRevisionPreviousVersion = { [key: string]: unknown };
+
+export type ContributionRevisionProposedVersion = { [key: string]: unknown };
+
+export type ContributionRevisionStatus = typeof ContributionRevisionStatus[keyof typeof ContributionRevisionStatus];
+
+
+export const ContributionRevisionStatus = {
+  DRAFT: 'DRAFT',
+  PROPOSED: 'PROPOSED',
+  FOUNDER_REVIEW_REQUIRED: 'FOUNDER_REVIEW_REQUIRED',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  SUPERSEDED: 'SUPERSEDED',
+} as const;
+
+export interface ContributionRevision {
+  id: string;
+  contributionId: string;
+  previousVersion: ContributionRevisionPreviousVersion;
+  proposedVersion: ContributionRevisionProposedVersion;
+  /** @nullable */
+  sourceAnalysisVersion?: string | null;
+  /** @nullable */
+  invalidationRecordId?: string | null;
+  /** @nullable */
+  evidenceIds?: string[] | null;
+  /** @nullable */
+  citationIds?: string[] | null;
+  changedFields: string[];
+  unchangedFields: string[];
+  rationale: string;
+  /** @nullable */
+  aiAssistanceDisclosure?: string | null;
+  status: ContributionRevisionStatus;
+  /** @nullable */
+  createdBy?: string | null;
+  createdAt: string;
+  /** @nullable */
+  reviewedBy?: string | null;
+  /** @nullable */
+  reviewedAt?: string | null;
+  /** @nullable */
+  reviewNotes?: string | null;
+  /** @nullable */
+  auditEventId?: string | null;
+}
+
 export type EvidenceAssessmentStatus = typeof EvidenceAssessmentStatus[keyof typeof EvidenceAssessmentStatus];
 
 
@@ -1458,6 +1510,58 @@ export interface PublicationCandidateUpdateInput {
   missingWork?: string;
 }
 
+export type PublicationRevisionPreviousVersion = { [key: string]: unknown };
+
+export type PublicationRevisionProposedVersion = { [key: string]: unknown };
+
+export type PublicationRevisionStatus = typeof PublicationRevisionStatus[keyof typeof PublicationRevisionStatus];
+
+
+export const PublicationRevisionStatus = {
+  DRAFT: 'DRAFT',
+  PROPOSED: 'PROPOSED',
+  FOUNDER_REVIEW_REQUIRED: 'FOUNDER_REVIEW_REQUIRED',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  SUPERSEDED: 'SUPERSEDED',
+} as const;
+
+export interface PublicationRevision {
+  id: string;
+  publicationCandidateId: string;
+  previousVersion: PublicationRevisionPreviousVersion;
+  proposedVersion: PublicationRevisionProposedVersion;
+  /** @nullable */
+  sourceAnalysisVersion?: string | null;
+  /** @nullable */
+  invalidationRecordId?: string | null;
+  /** @nullable */
+  changedEvidenceIds?: string[] | null;
+  /** @nullable */
+  changedInventionIds?: string[] | null;
+  /** @nullable */
+  changedContributionSummary?: string | null;
+  removedSupport?: unknown;
+  newSupport?: unknown;
+  changedFields: string[];
+  unchangedFields: string[];
+  rationale: string;
+  /** @nullable */
+  aiAssistanceDisclosure?: string | null;
+  status: PublicationRevisionStatus;
+  /** @nullable */
+  createdBy?: string | null;
+  createdAt: string;
+  /** @nullable */
+  reviewedBy?: string | null;
+  /** @nullable */
+  reviewedAt?: string | null;
+  /** @nullable */
+  reviewNotes?: string | null;
+  /** @nullable */
+  auditEventId?: string | null;
+}
+
 export type DissertationPlanOverallReadiness = typeof DissertationPlanOverallReadiness[keyof typeof DissertationPlanOverallReadiness];
 
 
@@ -1712,6 +1816,12 @@ export interface ChangeIntelligenceSummary {
   recomputed: number;
   failed: number;
   byEntityType: ChangeIntelligenceSummaryByEntityType;
+  /** Total contribution + publication revisions ever proposed for this project's contributions/publications. */
+  revisionsProposed: number;
+  /** Revisions currently sitting in FOUNDER_REVIEW_REQUIRED status. */
+  reviewRequired: number;
+  approvedRevisions: number;
+  rejectedRevisions: number;
 }
 
 export interface ScopedRecomputeResult {
@@ -1719,6 +1829,12 @@ export interface ScopedRecomputeResult {
   failedCount: number;
   entityIds: string[];
 }
+
+export type RevisionRecomputeResult = ScopedRecomputeResult & {
+  revisionsProposedCount: number;
+  reviewRequiredCount: number;
+  revisionIds: string[];
+};
 
 /**
  * @nullable
@@ -1729,7 +1845,8 @@ export interface ProcessInvalidationsResult {
   /** @nullable */
   invalidation: ProcessInvalidationsResultInvalidation;
   readiness: ScopedRecomputeResult;
-  publications: ScopedRecomputeResult;
+  contributions: RevisionRecomputeResult;
+  publications: RevisionRecomputeResult;
   durationMs: number;
 }
 

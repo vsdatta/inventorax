@@ -40,6 +40,7 @@ import type {
   CompareInventionsInput,
   ComputeStaleReadinessScoresParams,
   ConflictScanResult,
+  ContributionRevision,
   DissertationPlan,
   DissertationPlanInput,
   DocxExportInput,
@@ -92,6 +93,7 @@ import type {
   PublicationCandidate,
   PublicationCandidateInput,
   PublicationCandidateUpdateInput,
+  PublicationRevision,
   ReconciliationMetrics,
   RegistryImportBatch,
   RegistryImportInput,
@@ -109,6 +111,7 @@ import type {
   ResearchGap,
   ResearchGapInput,
   ResearchGapUpdateInput,
+  RevisionReviewInput,
   Source,
   SourceConflict,
   SourceConflictInput,
@@ -4614,6 +4617,299 @@ export const useReviewResearchContribution = <TError = ErrorType<unknown>,
       return useMutation(getReviewResearchContributionMutationOptions(options));
     }
 
+export const getListContributionRevisionsUrl = (id: string,) => {
+
+
+
+
+  return `/api/research-contributions/${id}/revisions`
+}
+
+/**
+ * @summary List proposed/reviewed revisions for a contribution — the safe recompute/redraft history, never a silent overwrite of the live row.
+ */
+export const listContributionRevisions = async (id: string, options?: RequestInit): Promise<ContributionRevision[]> => {
+
+  return customFetch<ContributionRevision[]>(getListContributionRevisionsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListContributionRevisionsQueryKey = (id: string,) => {
+    return [
+    `/api/research-contributions/${id}/revisions`
+    ] as const;
+    }
+
+
+export const getListContributionRevisionsQueryOptions = <TData = Awaited<ReturnType<typeof listContributionRevisions>>, TError = ErrorType<unknown>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listContributionRevisions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListContributionRevisionsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listContributionRevisions>>> = ({ signal }) => listContributionRevisions(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listContributionRevisions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListContributionRevisionsQueryResult = NonNullable<Awaited<ReturnType<typeof listContributionRevisions>>>
+export type ListContributionRevisionsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List proposed/reviewed revisions for a contribution — the safe recompute/redraft history, never a silent overwrite of the live row.
+ */
+
+export function useListContributionRevisions<TData = Awaited<ReturnType<typeof listContributionRevisions>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listContributionRevisions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListContributionRevisionsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApproveContributionRevisionUrl = (id: string,) => {
+
+
+
+
+  return `/api/contribution-revisions/${id}/approve`
+}
+
+/**
+ * @summary Founder-only. Copies the revision's proposed changed fields onto the live contribution row.
+ */
+export const approveContributionRevision = async (id: string,
+    revisionReviewInput?: RevisionReviewInput, options?: RequestInit): Promise<ContributionRevision> => {
+
+  return customFetch<ContributionRevision>(getApproveContributionRevisionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(revisionReviewInput)
+  }
+);}
+
+
+
+
+
+export const getApproveContributionRevisionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveContributionRevision>>, TError,{id: string;data?: BodyType<RevisionReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveContributionRevision>>, TError,{id: string;data?: BodyType<RevisionReviewInput>}, TContext> => {
+
+const mutationKey = ['approveContributionRevision'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveContributionRevision>>, {id: string;data?: BodyType<RevisionReviewInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  approveContributionRevision(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveContributionRevisionMutationResult = NonNullable<Awaited<ReturnType<typeof approveContributionRevision>>>
+    export type ApproveContributionRevisionMutationBody = BodyType<RevisionReviewInput> | undefined
+    export type ApproveContributionRevisionMutationError = ErrorType<void>
+
+    /**
+ * @summary Founder-only. Copies the revision's proposed changed fields onto the live contribution row.
+ */
+export const useApproveContributionRevision = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveContributionRevision>>, TError,{id: string;data?: BodyType<RevisionReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof approveContributionRevision>>,
+        TError,
+        {id: string;data?: BodyType<RevisionReviewInput>},
+        TContext
+      > => {
+      return useMutation(getApproveContributionRevisionMutationOptions(options));
+    }
+
+export const getRejectContributionRevisionUrl = (id: string,) => {
+
+
+
+
+  return `/api/contribution-revisions/${id}/reject`
+}
+
+/**
+ * @summary Founder-only. Marks the revision rejected; never touches the live row.
+ */
+export const rejectContributionRevision = async (id: string,
+    revisionReviewInput?: RevisionReviewInput, options?: RequestInit): Promise<ContributionRevision> => {
+
+  return customFetch<ContributionRevision>(getRejectContributionRevisionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(revisionReviewInput)
+  }
+);}
+
+
+
+
+
+export const getRejectContributionRevisionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectContributionRevision>>, TError,{id: string;data?: BodyType<RevisionReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rejectContributionRevision>>, TError,{id: string;data?: BodyType<RevisionReviewInput>}, TContext> => {
+
+const mutationKey = ['rejectContributionRevision'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rejectContributionRevision>>, {id: string;data?: BodyType<RevisionReviewInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  rejectContributionRevision(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RejectContributionRevisionMutationResult = NonNullable<Awaited<ReturnType<typeof rejectContributionRevision>>>
+    export type RejectContributionRevisionMutationBody = BodyType<RevisionReviewInput> | undefined
+    export type RejectContributionRevisionMutationError = ErrorType<void>
+
+    /**
+ * @summary Founder-only. Marks the revision rejected; never touches the live row.
+ */
+export const useRejectContributionRevision = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectContributionRevision>>, TError,{id: string;data?: BodyType<RevisionReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof rejectContributionRevision>>,
+        TError,
+        {id: string;data?: BodyType<RevisionReviewInput>},
+        TContext
+      > => {
+      return useMutation(getRejectContributionRevisionMutationOptions(options));
+    }
+
+export const getRestoreContributionRevisionUrl = (id: string,) => {
+
+
+
+
+  return `/api/contribution-revisions/${id}/restore`
+}
+
+/**
+ * @summary Founder-only. Undoes a previously-approved revision by copying its recorded previousVersion fields back onto the live contribution.
+ */
+export const restoreContributionRevision = async (id: string,
+    revisionReviewInput?: RevisionReviewInput, options?: RequestInit): Promise<ContributionRevision> => {
+
+  return customFetch<ContributionRevision>(getRestoreContributionRevisionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(revisionReviewInput)
+  }
+);}
+
+
+
+
+
+export const getRestoreContributionRevisionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreContributionRevision>>, TError,{id: string;data?: BodyType<RevisionReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof restoreContributionRevision>>, TError,{id: string;data?: BodyType<RevisionReviewInput>}, TContext> => {
+
+const mutationKey = ['restoreContributionRevision'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreContributionRevision>>, {id: string;data?: BodyType<RevisionReviewInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  restoreContributionRevision(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreContributionRevisionMutationResult = NonNullable<Awaited<ReturnType<typeof restoreContributionRevision>>>
+    export type RestoreContributionRevisionMutationBody = BodyType<RevisionReviewInput> | undefined
+    export type RestoreContributionRevisionMutationError = ErrorType<void>
+
+    /**
+ * @summary Founder-only. Undoes a previously-approved revision by copying its recorded previousVersion fields back onto the live contribution.
+ */
+export const useRestoreContributionRevision = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreContributionRevision>>, TError,{id: string;data?: BodyType<RevisionReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof restoreContributionRevision>>,
+        TError,
+        {id: string;data?: BodyType<RevisionReviewInput>},
+        TContext
+      > => {
+      return useMutation(getRestoreContributionRevisionMutationOptions(options));
+    }
+
 export const getListEvidenceAssessmentsUrl = (params?: ListEvidenceAssessmentsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -5904,6 +6200,299 @@ export const useUpdatePublicationCandidate = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getUpdatePublicationCandidateMutationOptions(options));
+    }
+
+export const getListPublicationRevisionsUrl = (id: string,) => {
+
+
+
+
+  return `/api/publication-candidates/${id}/revisions`
+}
+
+/**
+ * @summary List proposed/reviewed re-draft revisions for a publication candidate — the safe redraft history, never a silent overwrite of the live row.
+ */
+export const listPublicationRevisions = async (id: string, options?: RequestInit): Promise<PublicationRevision[]> => {
+
+  return customFetch<PublicationRevision[]>(getListPublicationRevisionsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPublicationRevisionsQueryKey = (id: string,) => {
+    return [
+    `/api/publication-candidates/${id}/revisions`
+    ] as const;
+    }
+
+
+export const getListPublicationRevisionsQueryOptions = <TData = Awaited<ReturnType<typeof listPublicationRevisions>>, TError = ErrorType<unknown>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPublicationRevisions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPublicationRevisionsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPublicationRevisions>>> = ({ signal }) => listPublicationRevisions(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPublicationRevisions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPublicationRevisionsQueryResult = NonNullable<Awaited<ReturnType<typeof listPublicationRevisions>>>
+export type ListPublicationRevisionsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List proposed/reviewed re-draft revisions for a publication candidate — the safe redraft history, never a silent overwrite of the live row.
+ */
+
+export function useListPublicationRevisions<TData = Awaited<ReturnType<typeof listPublicationRevisions>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPublicationRevisions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPublicationRevisionsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApprovePublicationRevisionUrl = (id: string,) => {
+
+
+
+
+  return `/api/publication-revisions/${id}/approve`
+}
+
+/**
+ * @summary Founder-only (publication.approve is a FOUNDER_ONLY_ACTION). Copies the revision's proposed changed fields onto the live candidate row.
+ */
+export const approvePublicationRevision = async (id: string,
+    revisionReviewInput?: RevisionReviewInput, options?: RequestInit): Promise<PublicationRevision> => {
+
+  return customFetch<PublicationRevision>(getApprovePublicationRevisionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(revisionReviewInput)
+  }
+);}
+
+
+
+
+
+export const getApprovePublicationRevisionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approvePublicationRevision>>, TError,{id: string;data?: BodyType<RevisionReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approvePublicationRevision>>, TError,{id: string;data?: BodyType<RevisionReviewInput>}, TContext> => {
+
+const mutationKey = ['approvePublicationRevision'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approvePublicationRevision>>, {id: string;data?: BodyType<RevisionReviewInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  approvePublicationRevision(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApprovePublicationRevisionMutationResult = NonNullable<Awaited<ReturnType<typeof approvePublicationRevision>>>
+    export type ApprovePublicationRevisionMutationBody = BodyType<RevisionReviewInput> | undefined
+    export type ApprovePublicationRevisionMutationError = ErrorType<void>
+
+    /**
+ * @summary Founder-only (publication.approve is a FOUNDER_ONLY_ACTION). Copies the revision's proposed changed fields onto the live candidate row.
+ */
+export const useApprovePublicationRevision = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approvePublicationRevision>>, TError,{id: string;data?: BodyType<RevisionReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof approvePublicationRevision>>,
+        TError,
+        {id: string;data?: BodyType<RevisionReviewInput>},
+        TContext
+      > => {
+      return useMutation(getApprovePublicationRevisionMutationOptions(options));
+    }
+
+export const getRejectPublicationRevisionUrl = (id: string,) => {
+
+
+
+
+  return `/api/publication-revisions/${id}/reject`
+}
+
+/**
+ * @summary FOUNDER or ACADEMIC_REVIEWER may reject a proposed re-draft; never touches the live row.
+ */
+export const rejectPublicationRevision = async (id: string,
+    revisionReviewInput?: RevisionReviewInput, options?: RequestInit): Promise<PublicationRevision> => {
+
+  return customFetch<PublicationRevision>(getRejectPublicationRevisionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(revisionReviewInput)
+  }
+);}
+
+
+
+
+
+export const getRejectPublicationRevisionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectPublicationRevision>>, TError,{id: string;data?: BodyType<RevisionReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rejectPublicationRevision>>, TError,{id: string;data?: BodyType<RevisionReviewInput>}, TContext> => {
+
+const mutationKey = ['rejectPublicationRevision'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rejectPublicationRevision>>, {id: string;data?: BodyType<RevisionReviewInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  rejectPublicationRevision(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RejectPublicationRevisionMutationResult = NonNullable<Awaited<ReturnType<typeof rejectPublicationRevision>>>
+    export type RejectPublicationRevisionMutationBody = BodyType<RevisionReviewInput> | undefined
+    export type RejectPublicationRevisionMutationError = ErrorType<void>
+
+    /**
+ * @summary FOUNDER or ACADEMIC_REVIEWER may reject a proposed re-draft; never touches the live row.
+ */
+export const useRejectPublicationRevision = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectPublicationRevision>>, TError,{id: string;data?: BodyType<RevisionReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof rejectPublicationRevision>>,
+        TError,
+        {id: string;data?: BodyType<RevisionReviewInput>},
+        TContext
+      > => {
+      return useMutation(getRejectPublicationRevisionMutationOptions(options));
+    }
+
+export const getRestorePublicationRevisionUrl = (id: string,) => {
+
+
+
+
+  return `/api/publication-revisions/${id}/restore`
+}
+
+/**
+ * @summary Founder-only. Undoes a previously-approved re-draft by copying its recorded previousVersion fields back onto the live candidate.
+ */
+export const restorePublicationRevision = async (id: string,
+    revisionReviewInput?: RevisionReviewInput, options?: RequestInit): Promise<PublicationRevision> => {
+
+  return customFetch<PublicationRevision>(getRestorePublicationRevisionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(revisionReviewInput)
+  }
+);}
+
+
+
+
+
+export const getRestorePublicationRevisionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restorePublicationRevision>>, TError,{id: string;data?: BodyType<RevisionReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof restorePublicationRevision>>, TError,{id: string;data?: BodyType<RevisionReviewInput>}, TContext> => {
+
+const mutationKey = ['restorePublicationRevision'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restorePublicationRevision>>, {id: string;data?: BodyType<RevisionReviewInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  restorePublicationRevision(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestorePublicationRevisionMutationResult = NonNullable<Awaited<ReturnType<typeof restorePublicationRevision>>>
+    export type RestorePublicationRevisionMutationBody = BodyType<RevisionReviewInput> | undefined
+    export type RestorePublicationRevisionMutationError = ErrorType<void>
+
+    /**
+ * @summary Founder-only. Undoes a previously-approved re-draft by copying its recorded previousVersion fields back onto the live candidate.
+ */
+export const useRestorePublicationRevision = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restorePublicationRevision>>, TError,{id: string;data?: BodyType<RevisionReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof restorePublicationRevision>>,
+        TError,
+        {id: string;data?: BodyType<RevisionReviewInput>},
+        TContext
+      > => {
+      return useMutation(getRestorePublicationRevisionMutationOptions(options));
     }
 
 export const getListDissertationPlansUrl = () => {

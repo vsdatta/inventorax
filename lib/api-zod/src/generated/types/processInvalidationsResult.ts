@@ -6,12 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ProcessInvalidationsResultInvalidation } from './processInvalidationsResultInvalidation';
+import type { RevisionRecomputeResult } from './revisionRecomputeResult';
 import type { ScopedRecomputeResult } from './scopedRecomputeResult';
 
 export interface ProcessInvalidationsResult {
   /** @nullable */
   invalidation: ProcessInvalidationsResultInvalidation;
   readiness: ScopedRecomputeResult;
-  publications: ScopedRecomputeResult;
+  contributions: RevisionRecomputeResult;
+  publications: RevisionRecomputeResult;
   durationMs: number;
 }

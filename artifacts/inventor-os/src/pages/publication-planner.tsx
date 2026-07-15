@@ -16,6 +16,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import { statusTone } from '@/lib/format';
+import { PublicationRevisionsDialog, RevisionsTriggerButton } from '@/components/revisions-dialog';
 
 function PublicationsTab() {
   const pubs = useListPublicationCandidates();
@@ -47,6 +48,7 @@ function PublicationsTab() {
               <TableHead>Status</TableHead>
               <TableHead>Missing work</TableHead>
               <TableHead />
+              <TableHead />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -62,9 +64,12 @@ function PublicationsTab() {
                     <Button size="sm" variant="outline" onClick={() => approve(p.id)}>Founder approve</Button>
                   )}
                 </TableCell>
+                <TableCell>
+                  <PublicationRevisionsDialog candidateId={p.id} trigger={<RevisionsTriggerButton />} />
+                </TableCell>
               </TableRow>
             )) : (
-              <TableRow><TableCell colSpan={6} className="text-center text-gray-400 py-10">
+              <TableRow><TableCell colSpan={7} className="text-center text-gray-400 py-10">
                 {pubs.isLoading ? 'Loading…' : 'No publication candidates yet — create one from an approved research contribution.'}
               </TableCell></TableRow>
             )}

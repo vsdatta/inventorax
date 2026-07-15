@@ -12,6 +12,13 @@ import {
   GetResearchContributionParams,
   ReviewResearchContributionParams,
   ReviewResearchContributionBody,
+  ListContributionRevisionsParams,
+  ApproveContributionRevisionParams,
+  ApproveContributionRevisionBody,
+  RejectContributionRevisionParams,
+  RejectContributionRevisionBody,
+  RestoreContributionRevisionParams,
+  RestoreContributionRevisionBody,
 } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
 import { requireRole } from "../middlewares/requireRole";
@@ -21,6 +28,12 @@ import { recordTimelineEvent } from "../lib/timeline";
 import { db as _db } from "@workspace/db";
 import { researchDecisionsTable } from "@workspace/db";
 import { generatePublicationCandidateForContribution } from "../lib/publicationCandidates";
+import { listContributionRevisions } from "../lib/contributionRecompute";
+import {
+  approveContributionRevision,
+  rejectContributionRevision,
+  restoreContributionRevision,
+} from "../lib/revisionReview";
 
 const router: IRouter = Router();
 
@@ -217,6 +230,97 @@ router.patch(
     }
 
     res.json(updated);
+  },
+);
+
+// --- Contribution revisions (safe recompute redraft history) ---
+// Any authenticated reader can see the revision history; only FOUNDER can
+// approve/reject/restore, since these are the same "propose, never silently
+// overwrite" boundary as the manual contribution review above.
+
+router.get(
+  "/research-contributions/:id/revisions",
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    const params = ListContributionRevisionsParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const rows = await listContributionRevisions(params.data.id);
+    res.json(rows);
+  },
+);
+
+router.post(
+  "/contribution-revisions/:id/approve",
+  requireAuth,
+  requireRole(["FOUNDER"]),
+  async (req: Request, res: Response): Promise<void> => {
+    const params = ApproveContributionRevisionParams.safeParse(req.params);
+    const body = ApproveContributionRevisionBody.safeParse(req.body ?? {});
+    if (!params.success || !body.success) {
+      res.status(400).json({ error: (params.error ?? body.error)?.message });
+      return;
+    }
+    try {
+      const revision = await approveContributionRevision(params.data.id, {
+        actorUserId: req.userId as string,
+        reviewNotes: body.data.reviewNotes,
+      });
+      res.json(revision);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      res.status(message.includes("not found") ? 404 : 409).json({ error: message });
+    }
+  },
+);
+
+router.post(
+  "/contribution-revisions/:id/reject",
+  requireAuth,
+  requireRole(["FOUNDER"]),
+  async (req: Request, res: Response): Promise<void> => {
+    const params = RejectContributionRevisionParams.safeParse(req.params);
+    const body = RejectContributionRevisionBody.safeParse(req.body ?? {});
+    if (!params.success || !body.success) {
+      res.status(400).json({ error: (params.error ?? body.error)?.message });
+      return;
+    }
+    try {
+      const revision = await rejectContributionRevision(params.data.id, {
+        actorUserId: req.userId as string,
+        reviewNotes: body.data.reviewNotes,
+      });
+      res.json(revision);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      res.status(message.includes("not found") ? 404 : 409).json({ error: message });
+    }
+  },
+);
+
+router.post(
+  "/contribution-revisions/:id/restore",
+  requireAuth,
+  requireRole(["FOUNDER"]),
+  async (req: Request, res: Response): Promise<void> => {
+    const params = RestoreContributionRevisionParams.safeParse(req.params);
+    const body = RestoreContributionRevisionBody.safeParse(req.body ?? {});
+    if (!params.success || !body.success) {
+      res.status(400).json({ error: (params.error ?? body.error)?.message });
+      return;
+    }
+    try {
+      const revision = await restoreContributionRevision(params.data.id, {
+        actorUserId: req.userId as string,
+        reviewNotes: body.data.reviewNotes,
+      });
+      res.json(revision);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      res.status(message.includes("not found") ? 404 : 409).json({ error: message });
+    }
   },
 );
 

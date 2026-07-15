@@ -21,6 +21,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import { formatDate, statusTone } from '@/lib/format';
+import { ContributionRevisionsDialog, RevisionsTriggerButton } from '@/components/revisions-dialog';
 
 function TimelineTab() {
   const events = useListTimelineEvents();
@@ -71,6 +72,7 @@ function ContributionsTab() {
               <TableHead>Review status</TableHead>
               <TableHead>Maturity</TableHead>
               <TableHead>Publication readiness</TableHead>
+              <TableHead />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -80,9 +82,12 @@ function ContributionsTab() {
                 <TableCell><Badge variant={statusTone(c.reviewStatus)}>{c.reviewStatus}</Badge></TableCell>
                 <TableCell className="text-sm text-gray-500">{c.maturityScore ?? '—'}</TableCell>
                 <TableCell className="text-sm text-gray-500">{c.publicationReadiness ?? '—'}</TableCell>
+                <TableCell>
+                  <ContributionRevisionsDialog contributionId={c.id} trigger={<RevisionsTriggerButton />} />
+                </TableCell>
               </TableRow>
             )) : (
-              <TableRow><TableCell colSpan={4} className="text-center text-gray-400 py-10">
+              <TableRow><TableCell colSpan={5} className="text-center text-gray-400 py-10">
                 {contributions.isLoading ? 'Loading…' : 'No research contributions recorded yet.'}
               </TableCell></TableRow>
             )}

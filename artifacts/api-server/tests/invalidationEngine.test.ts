@@ -16,6 +16,7 @@ import app from "../src/app";
 import {
   recordInvalidation,
   recomputeInvalidatedReadinessScores,
+  recomputeInvalidatedResearchContributions,
   recomputeInvalidatedPublicationCandidates,
   explainInvalidation,
 } from "../src/lib/invalidationEngine";
@@ -264,6 +265,53 @@ describe("recomputeInvalidatedPublicationCandidates", () => {
   });
 });
 
+describe("recomputeInvalidatedResearchContributions", () => {
+  it("resolves an open research_contribution ticket with a routine numeric refresh applied directly, no revision needed", async () => {
+    const source = await seedSource();
+    const project = await seedProject(source.id, "inval-contribution-routine-test");
+    const [contribution] = await db
+      .insert(researchContributionsTable)
+      .values({ id: newId("rc"), title: "Invalidation engine contribution fixture (routine)", mechanismSummary: "m", noveltyStatement: "n" })
+      .returning();
+
+    await recordInvalidation({
+      projectId: project.id,
+      analysisVersion: `${project.id}:v1`,
+      sourceRevision: "rev-contrib-routine",
+      entityType: "research_contribution",
+      entityId: contribution.id,
+      cause: "EVIDENCE_CHANGED",
+      explanationChain: ["contribution routine fixture"],
+    });
+
+    const result = await recomputeInvalidatedResearchContributions({ entityIds: [contribution.id] });
+    expect(result.recomputedCount).toBe(1);
+    expect(result.reviewRequiredCount).toBe(0);
+
+    const explanation = await explainInvalidation("research_contribution", contribution.id);
+    expect(explanation.status).toBe("recomputed");
+  });
+
+  it("marks a ticket failed when the underlying contribution no longer exists", async () => {
+    const source = await seedSource();
+    const project = await seedProject(source.id, "inval-contribution-failure-test");
+    const ghostId = newId("rc");
+
+    await recordInvalidation({
+      projectId: project.id,
+      analysisVersion: `${project.id}:v1`,
+      sourceRevision: "rev-contrib-failure",
+      entityType: "research_contribution",
+      entityId: ghostId,
+      cause: "EVIDENCE_CHANGED",
+      explanationChain: ["contribution failure fixture"],
+    });
+
+    const result = await recomputeInvalidatedResearchContributions({ entityIds: [ghostId] });
+    expect(result.failedCount).toBe(1);
+  });
+});
+
 describe("explainInvalidation", () => {
   it("reports never_invalidated for an entity with no ticket at all", async () => {
     const explanation = await explainInvalidation("commercialization_readiness", newId("inv"));
@@ -287,13 +335,16 @@ describe("POST /api/projects/:id/process-invalidations authorization", () => {
     expect(res.status).toBe(401);
   });
 
-  it("allows a founder to trigger scoped processing and returns measured (not estimated) counts", async () => {
+  it("allows a founder to trigger scoped processing and returns measured (not estimated) counts, including the new contributions field", async () => {
     const source = await seedSource();
     const project = await seedProject(source.id, "inval-authz-founder-test");
     const res = await as(app, "test_founder").post(`/api/projects/${project.id}/process-invalidations`);
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty("readiness.recomputedCount");
+    expect(res.body).toHaveProperty("contributions.recomputedCount");
+    expect(res.body).toHaveProperty("contributions.revisionsProposedCount");
     expect(res.body).toHaveProperty("publications.recomputedCount");
+    expect(res.body).toHaveProperty("publications.revisionsProposedCount");
     expect(typeof res.body.durationMs).toBe("number");
   });
 });

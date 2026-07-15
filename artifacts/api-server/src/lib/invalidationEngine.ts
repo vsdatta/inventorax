@@ -16,6 +16,13 @@ import { recordAuditEvent } from "./audit";
 import { computeImpactedEntities, type ImpactedEntities } from "./impactGraph";
 import { persistReadinessScore } from "./commercialization";
 import { generatePublicationCandidateForContribution } from "./publicationCandidates";
+import {
+  collectContributionSignals,
+  computeContributionRecomputeProposal,
+  createContributionRevision,
+} from "./contributionRecompute";
+import { computePublicationRedraftProposal, createPublicationRevision } from "./publicationRedraft";
+import { contributionInventionLinksTable, contributionRevisionsTable, publicationRevisionsTable } from "@workspace/db";
 
 /**
  * Invalidation engine (Phase 5): turns "what is impacted" (impactGraph.ts)
@@ -297,20 +304,116 @@ export async function recomputeInvalidatedReadinessScores(opts: {
   return { recomputedCount, failedCount, entityIds: inventionIds };
 }
 
+export interface RevisionRecomputeResult extends ScopedRecomputeResult {
+  revisionsProposedCount: number;
+  reviewRequiredCount: number;
+  revisionIds: string[];
+}
+
 /**
- * Regenerates exactly the publication candidates whose backing
- * contribution was impacted — resolved by re-running the same grounded
- * draft as initial generation (generatePublicationCandidateForContribution
- * is idempotent when the row already exists, so this pass is about closing
- * the invalidation ticket honestly rather than re-drafting content that
- * already reflects the current contribution; a genuine re-draft-in-place
- * would require a product decision this session did not make — see
- * docs/INVALIDATION_ENGINE_REPORT.md).
+ * Resolves open research_contribution invalidation tickets (Phase 6 — the
+ * first of the two gaps this phase closes; previously these tickets opened
+ * and were never resolved by anything). Routine numeric refreshes are
+ * applied directly to the live row; anything substantive (a proposed prose
+ * change, a new contradiction, weakened evidence on an already-canonical
+ * contribution, or a linkage change) instead creates a
+ * contribution_revisions row and never touches the live row — see
+ * contributionRecompute.ts for the full policy. Either way the ticket only
+ * resolves once that outcome is durably recorded.
+ */
+export async function recomputeInvalidatedResearchContributions(opts: {
+  actorUserId?: string;
+  entityIds?: string[];
+}): Promise<RevisionRecomputeResult> {
+  const openTickets = await db
+    .select()
+    .from(invalidationRecordsTable)
+    .where(
+      and(
+        eq(invalidationRecordsTable.entityType, "research_contribution"),
+        isNull(invalidationRecordsTable.recomputedAt),
+        isNull(invalidationRecordsTable.failedAt),
+        ...(opts.entityIds ? [inArray(invalidationRecordsTable.entityId, opts.entityIds)] : []),
+      ),
+    );
+
+  const contributionIds = Array.from(new Set(openTickets.map((t) => t.entityId)));
+  let recomputedCount = 0;
+  let revisionsProposedCount = 0;
+  let reviewRequiredCount = 0;
+  let failedCount = 0;
+  const revisionIds: string[] = [];
+
+  for (const contributionId of contributionIds) {
+    const ticketsForEntity = openTickets.filter((t) => t.entityId === contributionId);
+    try {
+      const [contribution] = await db
+        .select()
+        .from(researchContributionsTable)
+        .where(eq(researchContributionsTable.id, contributionId));
+      if (!contribution) throw new Error(`research contribution ${contributionId} not found`);
+
+      const signals = await collectContributionSignals(contribution);
+      const links = await db
+        .select()
+        .from(contributionInventionLinksTable)
+        .where(eq(contributionInventionLinksTable.contributionId, contributionId));
+      const proposal = await computeContributionRecomputeProposal(contribution, signals, {
+        previousLinkedInventionIds: links.map((l) => l.inventionId),
+      });
+
+      if (proposal.isSubstantive) {
+        const revision = await createContributionRevision({
+          contribution,
+          proposal,
+          sourceAnalysisVersion: ticketsForEntity[0]?.analysisVersion,
+          invalidationRecordId: ticketsForEntity[0]?.id,
+          status: "FOUNDER_REVIEW_REQUIRED",
+          createdBy: opts.actorUserId,
+        });
+        revisionIds.push(revision.id);
+        revisionsProposedCount++;
+        reviewRequiredCount++;
+      } else if (proposal.changedFields.length > 0) {
+        await db
+          .update(researchContributionsTable)
+          .set(proposal.proposedFields)
+          .where(eq(researchContributionsTable.id, contributionId));
+      }
+
+      for (const ticket of ticketsForEntity) {
+        await markRecomputed(ticket.id, { recomputedBy: opts.actorUserId });
+      }
+      recomputedCount++;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      for (const ticket of ticketsForEntity) {
+        await markFailed(ticket.id, message);
+      }
+      failedCount++;
+    }
+  }
+
+  return { recomputedCount, failedCount, entityIds: contributionIds, revisionsProposedCount, reviewRequiredCount, revisionIds };
+}
+
+/**
+ * Resolves open publication_candidate invalidation tickets by proposing a
+ * safe re-draft (Phase 6 — the second gap closed this phase). Unlike the
+ * prior behavior (idempotent regeneration that could never actually change
+ * founder-edited content because generatePublicationCandidateForContribution
+ * no-ops once a row exists), this now computes a real diff against the
+ * candidate's current backing contribution and stores it as a
+ * publication_revisions row — the live candidate row is never mutated here.
+ * The very first candidate for a contribution (created via the manual
+ * POST /publication-candidates route, not this path) still uses
+ * generatePublicationCandidateForContribution directly, since there's
+ * nothing to diff against yet.
  */
 export async function recomputeInvalidatedPublicationCandidates(opts: {
   actorUserId?: string;
   entityIds?: string[];
-}): Promise<ScopedRecomputeResult> {
+}): Promise<RevisionRecomputeResult> {
   const openTickets = await db
     .select()
     .from(invalidationRecordsTable)
@@ -325,7 +428,11 @@ export async function recomputeInvalidatedPublicationCandidates(opts: {
 
   const publicationIds = Array.from(new Set(openTickets.map((t) => t.entityId)));
   let recomputedCount = 0;
+  let revisionsProposedCount = 0;
+  let reviewRequiredCount = 0;
   let failedCount = 0;
+  const revisionIds: string[] = [];
+
   for (const publicationId of publicationIds) {
     const ticketsForEntity = openTickets.filter((t) => t.entityId === publicationId);
     try {
@@ -339,10 +446,31 @@ export async function recomputeInvalidatedPublicationCandidates(opts: {
         .from(researchContributionsTable)
         .where(eq(researchContributionsTable.id, publication.contributionId));
       if (!contribution) throw new Error(`contribution ${publication.contributionId} not found`);
-      await generatePublicationCandidateForContribution(contribution, {
-        createdBy: opts.actorUserId,
-        trigger: "auto_on_approval",
-      });
+
+      const proposal = await computePublicationRedraftProposal(publication, contribution);
+      if (proposal.changedFields.length > 0) {
+        const isSubstantive = proposal.removedSupport.length > 0 || proposal.newSupport.length > 0;
+        const revision = await createPublicationRevision({
+          candidate: publication,
+          proposal,
+          sourceAnalysisVersion: ticketsForEntity[0]?.analysisVersion,
+          invalidationRecordId: ticketsForEntity[0]?.id,
+          status: isSubstantive ? "FOUNDER_REVIEW_REQUIRED" : "PROPOSED",
+          createdBy: opts.actorUserId,
+        });
+        revisionIds.push(revision.id);
+        revisionsProposedCount++;
+        if (isSubstantive) reviewRequiredCount++;
+      } else {
+        // Nothing changed at all — still touch generatePublicationCandidateForContribution's
+        // idempotent path so a candidate with literally zero drift stays consistent
+        // with manually-triggered generation.
+        await generatePublicationCandidateForContribution(contribution, {
+          createdBy: opts.actorUserId,
+          trigger: "auto_on_approval",
+        });
+      }
+
       for (const ticket of ticketsForEntity) {
         await markRecomputed(ticket.id, { recomputedBy: opts.actorUserId });
       }
@@ -355,7 +483,7 @@ export async function recomputeInvalidatedPublicationCandidates(opts: {
       failedCount++;
     }
   }
-  return { recomputedCount, failedCount, entityIds: publicationIds };
+  return { recomputedCount, failedCount, entityIds: publicationIds, revisionsProposedCount, reviewRequiredCount, revisionIds };
 }
 
 export interface InvalidationExplanation {
@@ -406,6 +534,10 @@ export interface ChangeIntelligenceSummary {
   recomputed: number;
   failed: number;
   byEntityType: Record<string, { waiting: number; recomputed: number; failed: number }>;
+  revisionsProposed: number;
+  reviewRequired: number;
+  approvedRevisions: number;
+  rejectedRevisions: number;
 }
 
 /** Powers the Change Intelligence panel — every number here is a real count from invalidation_records, never a placeholder. */
@@ -436,6 +568,30 @@ export async function getChangeIntelligenceSummary(projectId: string): Promise<C
     latestSourceRevision = row.sourceRevision;
   }
 
+  // Research contributions/publication candidates are not project-scoped
+  // entities themselves, so revision counts are traced back to *this*
+  // project's own invalidation tickets via invalidationRecordId — the only
+  // honest way to attribute a revision to a project without inventing a
+  // projectId column on a genuinely global table.
+  const ticketIds = rows
+    .filter((r) => r.entityType === "research_contribution" || r.entityType === "publication_candidate")
+    .map((r) => r.id);
+  let revisionsProposed = 0;
+  let reviewRequired = 0;
+  let approvedRevisions = 0;
+  let rejectedRevisions = 0;
+  if (ticketIds.length > 0) {
+    const [contribRevisions, pubRevisions] = await Promise.all([
+      db.select().from(contributionRevisionsTable).where(inArray(contributionRevisionsTable.invalidationRecordId, ticketIds)),
+      db.select().from(publicationRevisionsTable).where(inArray(publicationRevisionsTable.invalidationRecordId, ticketIds)),
+    ]);
+    const allRevisions = [...contribRevisions, ...pubRevisions];
+    revisionsProposed = allRevisions.length;
+    reviewRequired = allRevisions.filter((r) => r.status === "FOUNDER_REVIEW_REQUIRED").length;
+    approvedRevisions = allRevisions.filter((r) => r.status === "APPROVED").length;
+    rejectedRevisions = allRevisions.filter((r) => r.status === "REJECTED").length;
+  }
+
   const [project] = await db.select().from(projectsTable).where(eq(projectsTable.id, projectId));
   let impact: ImpactedEntities | null = null;
   if (project) {
@@ -460,5 +616,17 @@ export async function getChangeIntelligenceSummary(projectId: string): Promise<C
     }
   }
 
-  return { projectId, latestSourceRevision, impact, waiting, recomputed, failed, byEntityType };
+  return {
+    projectId,
+    latestSourceRevision,
+    impact,
+    waiting,
+    recomputed,
+    failed,
+    byEntityType,
+    revisionsProposed,
+    reviewRequired,
+    approvedRevisions,
+    rejectedRevisions,
+  };
 }

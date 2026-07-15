@@ -1186,6 +1186,113 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ResearchContribution" }
 
+  /research-contributions/{id}/revisions:
+    get:
+      operationId: listContributionRevisions
+      tags: [research-dna]
+      summary: >-
+        List proposed/reviewed revisions for a contribution — the safe
+        recompute/redraft history, never a silent overwrite of the live row.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Revisions, newest first
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ContributionRevision" } }
+
+  /contribution-revisions/{id}/approve:
+    post:
+      operationId: approveContributionRevision
+      tags: [research-dna]
+      summary: >-
+        Founder-only. Copies the revision's proposed changed fields onto the
+        live contribution row.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RevisionReviewInput" }
+      responses:
+        "200":
+          description: Approved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContributionRevision" }
+        "403":
+          description: Forbidden — requires FOUNDER role
+        "404":
+          description: Not found
+        "409":
+          description: Revision cannot be approved from its current status
+
+  /contribution-revisions/{id}/reject:
+    post:
+      operationId: rejectContributionRevision
+      tags: [research-dna]
+      summary: Founder-only. Marks the revision rejected; never touches the live row.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RevisionReviewInput" }
+      responses:
+        "200":
+          description: Rejected
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContributionRevision" }
+        "403":
+          description: Forbidden — requires FOUNDER role
+        "404":
+          description: Not found
+        "409":
+          description: Revision cannot be rejected from its current status
+
+  /contribution-revisions/{id}/restore:
+    post:
+      operationId: restoreContributionRevision
+      tags: [research-dna]
+      summary: >-
+        Founder-only. Undoes a previously-approved revision by copying its
+        recorded previousVersion fields back onto the live contribution.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RevisionReviewInput" }
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContributionRevision" }
+        "403":
+          description: Forbidden — requires FOUNDER role
+        "404":
+          description: Not found
+        "409":
+          description: Only an approved revision can be restored
+
   /evidence-assessments:
     get:
       operationId: listEvidenceAssessments
@@ -1466,6 +1573,116 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PublicationCandidate" }
+
+  /publication-candidates/{id}/revisions:
+    get:
+      operationId: listPublicationRevisions
+      tags: [publications]
+      summary: >-
+        List proposed/reviewed re-draft revisions for a publication
+        candidate — the safe redraft history, never a silent overwrite of
+        the live row.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Revisions, newest first
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PublicationRevision" } }
+
+  /publication-revisions/{id}/approve:
+    post:
+      operationId: approvePublicationRevision
+      tags: [publications]
+      summary: >-
+        Founder-only (publication.approve is a FOUNDER_ONLY_ACTION). Copies
+        the revision's proposed changed fields onto the live candidate row.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RevisionReviewInput" }
+      responses:
+        "200":
+          description: Approved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicationRevision" }
+        "403":
+          description: Forbidden — requires FOUNDER role
+        "404":
+          description: Not found
+        "409":
+          description: Revision cannot be approved from its current status
+
+  /publication-revisions/{id}/reject:
+    post:
+      operationId: rejectPublicationRevision
+      tags: [publications]
+      summary: >-
+        FOUNDER or ACADEMIC_REVIEWER may reject a proposed re-draft; never
+        touches the live row.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RevisionReviewInput" }
+      responses:
+        "200":
+          description: Rejected
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicationRevision" }
+        "403":
+          description: Forbidden — requires FOUNDER or ACADEMIC_REVIEWER role
+        "404":
+          description: Not found
+        "409":
+          description: Revision cannot be rejected from its current status
+
+  /publication-revisions/{id}/restore:
+    post:
+      operationId: restorePublicationRevision
+      tags: [publications]
+      summary: >-
+        Founder-only. Undoes a previously-approved re-draft by copying its
+        recorded previousVersion fields back onto the live candidate.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RevisionReviewInput" }
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicationRevision" }
+        "403":
+          description: Forbidden — requires FOUNDER role
+        "404":
+          description: Not found
+        "409":
+          description: Only an approved revision can be restored
 
   /dissertation-plans:
     get:
@@ -2410,6 +2627,35 @@ components:
         publicationReadiness: { type: string }
         notes: { type: string }
 
+    RevisionReviewInput:
+      type: object
+      properties:
+        reviewNotes: { type: string }
+
+    ContributionRevision:
+      type: object
+      required: [id, contributionId, previousVersion, proposedVersion, changedFields, unchangedFields, rationale, status, createdAt]
+      properties:
+        id: { type: string }
+        contributionId: { type: string }
+        previousVersion: { type: object, additionalProperties: true }
+        proposedVersion: { type: object, additionalProperties: true }
+        sourceAnalysisVersion: { type: ["string", "null"] }
+        invalidationRecordId: { type: ["string", "null"] }
+        evidenceIds: { type: ["array", "null"], items: { type: string } }
+        citationIds: { type: ["array", "null"], items: { type: string } }
+        changedFields: { type: array, items: { type: string } }
+        unchangedFields: { type: array, items: { type: string } }
+        rationale: { type: string }
+        aiAssistanceDisclosure: { type: ["string", "null"] }
+        status: { type: string, enum: [DRAFT, PROPOSED, FOUNDER_REVIEW_REQUIRED, APPROVED, REJECTED, SUPERSEDED] }
+        createdBy: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        reviewedBy: { type: ["string", "null"] }
+        reviewedAt: { type: ["string", "null"], format: date-time }
+        reviewNotes: { type: ["string", "null"] }
+        auditEventId: { type: ["string", "null"] }
+
     EvidenceAssessment:
       type: object
       required: [id, entityType, entityId, status, dimensionScores, overallScore, explanation, createdAt]
@@ -2652,6 +2898,33 @@ components:
         abstractDraft: { type: string }
         missingWork: { type: string }
 
+    PublicationRevision:
+      type: object
+      required: [id, publicationCandidateId, previousVersion, proposedVersion, changedFields, unchangedFields, rationale, status, createdAt]
+      properties:
+        id: { type: string }
+        publicationCandidateId: { type: string }
+        previousVersion: { type: object, additionalProperties: true }
+        proposedVersion: { type: object, additionalProperties: true }
+        sourceAnalysisVersion: { type: ["string", "null"] }
+        invalidationRecordId: { type: ["string", "null"] }
+        changedEvidenceIds: { type: ["array", "null"], items: { type: string } }
+        changedInventionIds: { type: ["array", "null"], items: { type: string } }
+        changedContributionSummary: { type: ["string", "null"] }
+        removedSupport: {}
+        newSupport: {}
+        changedFields: { type: array, items: { type: string } }
+        unchangedFields: { type: array, items: { type: string } }
+        rationale: { type: string }
+        aiAssistanceDisclosure: { type: ["string", "null"] }
+        status: { type: string, enum: [DRAFT, PROPOSED, FOUNDER_REVIEW_REQUIRED, APPROVED, REJECTED, SUPERSEDED] }
+        createdBy: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        reviewedBy: { type: ["string", "null"] }
+        reviewedAt: { type: ["string", "null"], format: date-time }
+        reviewNotes: { type: ["string", "null"] }
+        auditEventId: { type: ["string", "null"] }
+
     DissertationPlan:
       type: object
       required: [id, title, chapters, overallReadiness, createdAt, updatedAt]
@@ -2821,7 +3094,7 @@ components:
 
     ChangeIntelligenceSummary:
       type: object
-      required: [projectId, latestSourceRevision, impact, waiting, recomputed, failed, byEntityType]
+      required: [projectId, latestSourceRevision, impact, waiting, recomputed, failed, byEntityType, revisionsProposed, reviewRequired, approvedRevisions, rejectedRevisions]
       properties:
         projectId: { type: string }
         latestSourceRevision: { type: ["string", "null"] }
@@ -2835,6 +3108,14 @@ components:
         byEntityType:
           type: object
           additionalProperties: { $ref: "#/components/schemas/ChangeIntelligenceEntityTypeCounts" }
+        revisionsProposed:
+          type: integer
+          description: Total contribution + publication revisions ever proposed for this project's contributions/publications.
+        reviewRequired:
+          type: integer
+          description: Revisions currently sitting in FOUNDER_REVIEW_REQUIRED status.
+        approvedRevisions: { type: integer }
+        rejectedRevisions: { type: integer }
 
     ScopedRecomputeResult:
       type: object
@@ -2846,15 +3127,28 @@ components:
           type: array
           items: { type: string }
 
+    RevisionRecomputeResult:
+      allOf:
+        - $ref: "#/components/schemas/ScopedRecomputeResult"
+        - type: object
+          required: [revisionsProposedCount, reviewRequiredCount, revisionIds]
+          properties:
+            revisionsProposedCount: { type: integer }
+            reviewRequiredCount: { type: integer }
+            revisionIds:
+              type: array
+              items: { type: string }
+
     ProcessInvalidationsResult:
       type: object
-      required: [invalidation, readiness, publications, durationMs]
+      required: [invalidation, readiness, contributions, publications, durationMs]
       properties:
         invalidation:
           type: ["object", "null"]
           additionalProperties: true
         readiness: { $ref: "#/components/schemas/ScopedRecomputeResult" }
-        publications: { $ref: "#/components/schemas/ScopedRecomputeResult" }
+        contributions: { $ref: "#/components/schemas/RevisionRecomputeResult" }
+        publications: { $ref: "#/components/schemas/RevisionRecomputeResult" }
         durationMs: { type: integer }
 
     InvalidationExplanation:

@@ -21,4 +21,10 @@ export interface ChangeIntelligenceSummary {
   recomputed: number;
   failed: number;
   byEntityType: ChangeIntelligenceSummaryByEntityType;
+  /** Total contribution + publication revisions ever proposed for this project's contributions/publications. */
+  revisionsProposed: number;
+  /** Revisions currently sitting in FOUNDER_REVIEW_REQUIRED status. */
+  reviewRequired: number;
+  approvedRevisions: number;
+  rejectedRevisions: number;
 }
