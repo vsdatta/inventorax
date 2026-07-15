@@ -44,14 +44,14 @@ router.post(
       .returning();
 
     try {
-      const objectPath = await generateExport({
+      const { objectPath, note } = await generateExport({
         exportType: parsed.data.exportType,
         scope: parsed.data.scope,
         scopeId: parsed.data.scopeId,
       });
       const [updated] = await db
         .update(exportsTable)
-        .set({ status: "completed", objectPath })
+        .set({ status: "completed", objectPath, note: note ?? null })
         .where(eq(exportsTable.id, exportRow.id))
         .returning();
 

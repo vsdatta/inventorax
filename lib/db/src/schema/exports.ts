@@ -11,6 +11,7 @@ export const exportsTable = pgTable("exports", {
   status: text("status").notNull().default("queued"), // queued|running|completed|failed
   objectPath: text("object_path"),
   error: text("error"),
+  note: text("note"), // e.g. a warning that the generated report had no underlying data
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

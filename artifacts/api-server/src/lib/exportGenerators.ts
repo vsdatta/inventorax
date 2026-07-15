@@ -129,7 +129,7 @@ export async function generateExport(params: {
   exportType: "csv" | "json" | "md" | "docx";
   scope: "invention_registry" | "project_audit" | "evidence_bundle";
   scopeId?: string | null;
-}): Promise<string> {
+}): Promise<{ objectPath: string; note?: string }> {
   if (params.exportType === "docx") {
     const reportType = DOCX_SCOPE_REPORT_MAP[params.scope];
     if (!reportType) {
@@ -188,5 +188,6 @@ export async function generateExport(params: {
     contentType = "text/markdown";
   }
 
-  return putBuffer(buffer, contentType);
+  const objectPath = await putBuffer(buffer, contentType);
+  return { objectPath, note: sparseNotice ?? undefined };
 }

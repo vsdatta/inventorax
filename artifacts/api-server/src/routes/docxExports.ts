@@ -32,13 +32,13 @@ router.post(
       .returning();
 
     try {
-      const objectPath = await generateDocxReport({
+      const { objectPath, note } = await generateDocxReport({
         reportType: parsed.data.reportType,
         scopeId: parsed.data.scopeId,
       });
       const [updated] = await db
         .update(exportsTable)
-        .set({ status: "completed", objectPath })
+        .set({ status: "completed", objectPath, note: note ?? null })
         .where(eq(exportsTable.id, exportRow.id))
         .returning();
 
@@ -47,7 +47,7 @@ router.post(
         action: "docx_export.completed",
         entityType: "export",
         entityId: exportRow.id,
-        metadata: { reportType: parsed.data.reportType },
+        metadata: { reportType: parsed.data.reportType, ...(note ? { note } : {}) },
       });
 
       res.status(201).json(updated);

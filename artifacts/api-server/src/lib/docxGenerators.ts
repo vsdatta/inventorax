@@ -129,9 +129,13 @@ async function buildForensicReport(scopeId?: string): Promise<Document> {
   return new Document({ sections: [{ children: sections }] });
 }
 
-async function buildContributionReport(): Promise<Document> {
+async function buildContributionReport(): Promise<{ doc: Document; isEmpty: boolean }> {
   const contributions = await db.select().from(researchContributionsTable);
+  const isEmpty = contributions.length === 0;
   const sections: FileChild[] = [heading("InventoraX OS — Research Contribution Report")];
+  if (isEmpty) {
+    sections.push(para("No research contributions have been recorded yet. This report is empty as a result."));
+  }
   sections.push(
     table(
       ["Title", "Review Status", "Maturity", "Publication Readiness"],
@@ -143,7 +147,7 @@ async function buildContributionReport(): Promise<Document> {
       ]),
     ),
   );
-  return new Document({ sections: [{ children: sections }] });
+  return { doc: new Document({ sections: [{ children: sections }] }), isEmpty };
 }
 
 async function buildEvidenceReport(scopeId?: string): Promise<Document> {
@@ -160,49 +164,65 @@ async function buildEvidenceReport(scopeId?: string): Promise<Document> {
   return new Document({ sections: [{ children: sections }] });
 }
 
-async function buildTimelineReport(): Promise<Document> {
+async function buildTimelineReport(): Promise<{ doc: Document; isEmpty: boolean }> {
   const events = await db.select().from(timelineEventsTable);
+  const isEmpty = events.length === 0;
   const sections: FileChild[] = [heading("InventoraX OS — Research Timeline Report")];
+  if (isEmpty) {
+    sections.push(para("No timeline events have been recorded yet. This report is empty as a result."));
+  }
   sections.push(
     table(
       ["Date", "Certainty", "Event Type", "Notes"],
       events.map((e) => [e.date.toISOString().slice(0, 10), e.dateCertainty, e.eventType, e.notes ?? ""]),
     ),
   );
-  return new Document({ sections: [{ children: sections }] });
+  return { doc: new Document({ sections: [{ children: sections }] }), isEmpty };
 }
 
-async function buildConflictReport(): Promise<Document> {
+async function buildConflictReport(): Promise<{ doc: Document; isEmpty: boolean }> {
   const conflicts = await db.select().from(sourceConflictsTable);
+  const isEmpty = conflicts.length === 0;
   const sections: FileChild[] = [heading("InventoraX OS — Source Conflict Report")];
+  if (isEmpty) {
+    sections.push(para("No source conflicts have been detected yet. This report is empty as a result."));
+  }
   sections.push(
     table(
       ["Type", "Status", "Severity", "Description"],
       conflicts.map((c) => [c.conflictType, c.status, c.severity, c.description.slice(0, 300)]),
     ),
   );
-  return new Document({ sections: [{ children: sections }] });
+  return { doc: new Document({ sections: [{ children: sections }] }), isEmpty };
 }
 
-async function buildPublicationPlan(scopeId?: string): Promise<Document> {
+async function buildPublicationPlan(scopeId?: string): Promise<{ doc: Document; isEmpty: boolean }> {
   const pubs = scopeId
     ? await db.select().from(publicationCandidatesTable).where(eq(publicationCandidatesTable.id, scopeId))
     : await db.select().from(publicationCandidatesTable);
+  const isEmpty = pubs.length === 0;
   const sections: FileChild[] = [heading("InventoraX OS — Publication Plan")];
+  if (isEmpty) {
+    sections.push(para("No publication candidates have been recorded yet. This report is empty as a result."));
+  }
   for (const p of pubs) {
     sections.push(heading(p.workingTitle, HeadingLevel.HEADING_2));
     sections.push(para(`Type: ${p.publicationType} | Status: ${p.approvalStatus} | Readiness: ${p.readinessScore ?? "n/a"}`));
     if (p.abstractDraft) sections.push(para(p.abstractDraft));
     if (p.missingWork) sections.push(para(`Missing work: ${p.missingWork}`));
   }
-  return new Document({ sections: [{ children: sections }] });
+  return { doc: new Document({ sections: [{ children: sections }] }), isEmpty };
 }
 
-async function buildDissertationPlan(scopeId?: string): Promise<Document> {
+async function buildDissertationPlan(scopeId?: string): Promise<{ doc: Document; isEmpty: boolean }> {
   const plans = scopeId
     ? await db.select().from(dissertationPlansTable).where(eq(dissertationPlansTable.id, scopeId))
     : await db.select().from(dissertationPlansTable);
+  const isEmpty = plans.length === 0;
   const sections: FileChild[] = [heading("InventoraX OS — Dissertation Plan")];
+  if (isEmpty) {
+    sections.push(para("No dissertation plans have been recorded yet. This report is empty as a result."));
+  }
   for (const plan of plans) {
     sections.push(heading(plan.title, HeadingLevel.HEADING_2));
     sections.push(para(`Overall readiness: ${plan.overallReadiness}`));
@@ -218,7 +238,7 @@ async function buildDissertationPlan(scopeId?: string): Promise<Document> {
       ),
     );
   }
-  return new Document({ sections: [{ children: sections }] });
+  return { doc: new Document({ sections: [{ children: sections }] }), isEmpty };
 }
 
 async function putBuffer(buffer: Buffer): Promise<string> {
@@ -233,17 +253,47 @@ async function putBuffer(buffer: Buffer): Promise<string> {
   return objectStorageService.normalizeObjectEntityPath(uploadUrl);
 }
 
+const DOCX_REPORT_LABELS: Record<string, string> = {
+  invention_disclosure: "Invention disclosure",
+  forensic_report: "Project forensic report",
+  contribution_report: "Research contribution report",
+  evidence_report: "Evidence report",
+  timeline_report: "Research timeline report",
+  conflict_report: "Source conflict report",
+  publication_plan: "Publication plan",
+  dissertation_plan: "Dissertation plan",
+};
+
+/**
+ * Report types whose builders return an `isEmpty` flag because they query a
+ * single project-wide table with no natural scoping (unlike
+ * invention_disclosure/forensic_report/evidence_report, which are broken
+ * down per invention/project and already narrate emptiness inline).
+ */
+const EMPTY_DETECTABLE_REPORT_TYPES = new Set([
+  "contribution_report",
+  "timeline_report",
+  "conflict_report",
+  "publication_plan",
+  "dissertation_plan",
+]);
+
 /**
  * Generates a real DOCX (not a renamed .txt) for one of the 8 Phase 3
  * report types and uploads it to object storage. Every report queries the
  * database directly at generation time — nothing here is a static template
  * with fabricated content.
+ *
+ * Returns the object storage path plus an optional `note` warning that
+ * founders should see on the export row when the report type had no
+ * underlying data to report on.
  */
 export async function generateDocxReport(params: {
   reportType: string;
   scopeId?: string;
-}): Promise<string> {
+}): Promise<{ objectPath: string; note?: string }> {
   let doc: Document;
+  let isEmpty = false;
   switch (params.reportType) {
     case "invention_disclosure":
       doc = await buildInventionDisclosure(params.scopeId);
@@ -252,26 +302,31 @@ export async function generateDocxReport(params: {
       doc = await buildForensicReport(params.scopeId);
       break;
     case "contribution_report":
-      doc = await buildContributionReport();
+      ({ doc, isEmpty } = await buildContributionReport());
       break;
     case "evidence_report":
       doc = await buildEvidenceReport(params.scopeId);
       break;
     case "timeline_report":
-      doc = await buildTimelineReport();
+      ({ doc, isEmpty } = await buildTimelineReport());
       break;
     case "conflict_report":
-      doc = await buildConflictReport();
+      ({ doc, isEmpty } = await buildConflictReport());
       break;
     case "publication_plan":
-      doc = await buildPublicationPlan(params.scopeId);
+      ({ doc, isEmpty } = await buildPublicationPlan(params.scopeId));
       break;
     case "dissertation_plan":
-      doc = await buildDissertationPlan(params.scopeId);
+      ({ doc, isEmpty } = await buildDissertationPlan(params.scopeId));
       break;
     default:
       throw new Error(`Unsupported DOCX report type: ${params.reportType}`);
   }
   const buffer = await Packer.toBuffer(doc);
-  return putBuffer(buffer);
+  const objectPath = await putBuffer(buffer);
+  const note =
+    EMPTY_DETECTABLE_REPORT_TYPES.has(params.reportType) && isEmpty
+      ? `${DOCX_REPORT_LABELS[params.reportType] ?? params.reportType} has no underlying data yet — this DOCX only contains a heading and an empty table.`
+      : undefined;
+  return { objectPath, note };
 }

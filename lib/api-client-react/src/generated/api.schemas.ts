@@ -484,6 +484,8 @@ export interface Export {
   objectPath?: string | null;
   /** @nullable */
   error?: string | null;
+  /** @nullable */
+  note?: string | null;
   createdAt: string;
 }
 

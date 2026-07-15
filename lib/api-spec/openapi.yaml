@@ -2004,6 +2004,7 @@ components:
         status: { type: string }
         objectPath: { type: ["string", "null"] }
         error: { type: ["string", "null"] }
+        note: { type: ["string", "null"] }
         createdAt: { type: string, format: date-time }
 
     ExportInput:

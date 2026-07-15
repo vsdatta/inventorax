@@ -74,6 +74,8 @@ export function ExportsPage() {
       });
       if (result.status === 'failed') {
         toast({ title: 'Export failed', description: result.error ?? undefined, variant: 'destructive' });
+      } else if (result.note) {
+        toast({ title: 'Export ready — but nearly empty', description: result.note, variant: 'destructive' });
       } else {
         toast({ title: 'Export ready' });
       }
@@ -88,6 +90,8 @@ export function ExportsPage() {
       const result = await generateDocx.mutateAsync({ data: { reportType: docxReportType } });
       if (result.status === 'failed') {
         toast({ title: 'DOCX export failed', description: result.error ?? undefined, variant: 'destructive' });
+      } else if (result.note) {
+        toast({ title: 'DOCX report ready — but has no data', description: result.note, variant: 'destructive' });
       } else {
         toast({ title: 'DOCX report ready' });
       }
@@ -221,20 +225,32 @@ export function ExportsPage() {
               {exportsList.data?.length ? (
                 exportsList.data.map((e) => (
                   <TableRow key={e.id}>
-                    <TableCell className="text-gray-700">{e.scope}</TableCell>
+                    <TableCell className="text-gray-700">
+                      <span className="flex items-center gap-1.5">
+                        {e.scope}
+                        {e.note && (
+                          <span title={e.note}>
+                            <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
+                          </span>
+                        )}
+                      </span>
+                    </TableCell>
                     <TableCell className="uppercase text-gray-500">{e.exportType}</TableCell>
                     <TableCell><Badge variant={statusTone(e.status)}>{e.status}</Badge></TableCell>
                     <TableCell className="text-gray-500">{formatDate(e.createdAt)}</TableCell>
                     <TableCell>
                       {e.objectPath ? (
-                        <a
-                          href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}api/storage/objects${e.objectPath.replace('/objects', '')}`}
-                          className="text-gray-900 underline underline-offset-2 text-sm"
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          Download
-                        </a>
+                        <div className="space-y-1">
+                          <a
+                            href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}api/storage/objects${e.objectPath.replace('/objects', '')}`}
+                            className="text-gray-900 underline underline-offset-2 text-sm"
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Download
+                          </a>
+                          {e.note && <p className="text-xs text-amber-700">{e.note}</p>}
+                        </div>
                       ) : e.error ? (
                         <span className="text-xs text-red-600">{e.error}</span>
                       ) : (

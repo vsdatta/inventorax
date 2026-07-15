@@ -1259,6 +1259,7 @@ export const ListExportsResponseItem = zod.object({
   "status": zod.string(),
   "objectPath": zod.string().nullish(),
   "error": zod.string().nullish(),
+  "note": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 })
 export const ListExportsResponse = zod.array(ListExportsResponseItem)
@@ -1282,6 +1283,7 @@ export const CreateExportResponse = zod.object({
   "status": zod.string(),
   "objectPath": zod.string().nullish(),
   "error": zod.string().nullish(),
+  "note": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 })
 
@@ -1302,6 +1304,7 @@ export const GetExportResponse = zod.object({
   "status": zod.string(),
   "objectPath": zod.string().nullish(),
   "error": zod.string().nullish(),
+  "note": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 })
 
@@ -2546,6 +2549,7 @@ export const GenerateDocxExportResponse = zod.object({
   "status": zod.string(),
   "objectPath": zod.string().nullish(),
   "error": zod.string().nullish(),
+  "note": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 })
 
