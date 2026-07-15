@@ -81,6 +81,7 @@ import type {
   ListSourcesParams,
   ListTimelineEventsParams,
   MergeInventionFamiliesInput,
+  PortfolioReconciliationResult,
   Project,
   ProjectBatch,
   ProjectInput,
@@ -6651,6 +6652,83 @@ export function useListRegistryImportBatches<TData = Awaited<ReturnType<typeof l
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListRegistryImportBatchesQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetPortfolioReconciliationUrl = () => {
+
+
+
+
+  return `/api/portfolios/reconciliation`
+}
+
+/**
+ * @summary Per-portfolio reconciliation breakdown — declared vs imported vs unique vs verified vs implemented vs duplicate, plus next action and confidence
+ */
+export const getPortfolioReconciliation = async ( options?: RequestInit): Promise<PortfolioReconciliationResult> => {
+
+  return customFetch<PortfolioReconciliationResult>(getGetPortfolioReconciliationUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPortfolioReconciliationQueryKey = () => {
+    return [
+    `/api/portfolios/reconciliation`
+    ] as const;
+    }
+
+
+export const getGetPortfolioReconciliationQueryOptions = <TData = Awaited<ReturnType<typeof getPortfolioReconciliation>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPortfolioReconciliation>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPortfolioReconciliationQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPortfolioReconciliation>>> = ({ signal }) => getPortfolioReconciliation({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPortfolioReconciliation>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPortfolioReconciliationQueryResult = NonNullable<Awaited<ReturnType<typeof getPortfolioReconciliation>>>
+export type GetPortfolioReconciliationQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Per-portfolio reconciliation breakdown — declared vs imported vs unique vs verified vs implemented vs duplicate, plus next action and confidence
+ */
+
+export function useGetPortfolioReconciliation<TData = Awaited<ReturnType<typeof getPortfolioReconciliation>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPortfolioReconciliation>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPortfolioReconciliationQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

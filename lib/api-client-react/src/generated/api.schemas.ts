@@ -402,6 +402,37 @@ export interface RegistryImportResult {
   errors: string[];
 }
 
+export type PortfolioReconciliationEntryConfidence = typeof PortfolioReconciliationEntryConfidence[keyof typeof PortfolioReconciliationEntryConfidence];
+
+
+export const PortfolioReconciliationEntryConfidence = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+} as const;
+
+export interface PortfolioReconciliationEntry {
+  id: string;
+  name: string;
+  /** @nullable */
+  declaredCount: number | null;
+  declaredCountConfirmed: boolean;
+  importedCount: number;
+  pendingCount: number;
+  uniqueCount: number;
+  verifiedCount: number;
+  implementedCount: number;
+  duplicateCount: number;
+  nextAction: string;
+  confidence: PortfolioReconciliationEntryConfidence;
+  /** @nullable */
+  relationshipNotes?: string | null;
+}
+
+export interface PortfolioReconciliationResult {
+  portfolios: PortfolioReconciliationEntry[];
+}
+
 export type ReconciliationMetricsByStatus = {[key: string]: number};
 
 export type ReconciliationDiscrepancySeverity = typeof ReconciliationDiscrepancySeverity[keyof typeof ReconciliationDiscrepancySeverity];

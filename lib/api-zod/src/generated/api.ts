@@ -2633,3 +2633,25 @@ export const ListRegistryImportBatchesResponseItem = zod.object({
 export const ListRegistryImportBatchesResponse = zod.array(ListRegistryImportBatchesResponseItem)
 
 
+/**
+ * @summary Per-portfolio reconciliation breakdown — declared vs imported vs unique vs verified vs implemented vs duplicate, plus next action and confidence
+ */
+export const GetPortfolioReconciliationResponse = zod.object({
+  "portfolios": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "declaredCount": zod.number().nullable(),
+  "declaredCountConfirmed": zod.boolean(),
+  "importedCount": zod.number(),
+  "pendingCount": zod.number(),
+  "uniqueCount": zod.number(),
+  "verifiedCount": zod.number(),
+  "implementedCount": zod.number(),
+  "duplicateCount": zod.number(),
+  "nextAction": zod.string(),
+  "confidence": zod.enum(['low', 'medium', 'high']),
+  "relationshipNotes": zod.string().nullish()
+}))
+})
+
+

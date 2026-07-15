@@ -1619,6 +1619,18 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/RegistryImportBatch" }
 
+  /portfolios/reconciliation:
+    get:
+      operationId: getPortfolioReconciliation
+      tags: [portfolios]
+      summary: Per-portfolio reconciliation breakdown — declared vs imported vs unique vs verified vs implemented vs duplicate, plus next action and confidence
+      responses:
+        "200":
+          description: Reconciliation report
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortfolioReconciliationResult" }
+
 components:
   schemas:
     HealthStatus:
@@ -1902,6 +1914,32 @@ components:
         errors:
           type: array
           items: { type: string }
+
+    PortfolioReconciliationEntry:
+      type: object
+      required: [id, name, declaredCount, declaredCountConfirmed, importedCount, pendingCount, uniqueCount, verifiedCount, implementedCount, duplicateCount, nextAction, confidence]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        declaredCount: { type: ["integer", "null"] }
+        declaredCountConfirmed: { type: boolean }
+        importedCount: { type: integer }
+        pendingCount: { type: integer }
+        uniqueCount: { type: integer }
+        verifiedCount: { type: integer }
+        implementedCount: { type: integer }
+        duplicateCount: { type: integer }
+        nextAction: { type: string }
+        confidence: { type: string, enum: [low, medium, high] }
+        relationshipNotes: { type: ["string", "null"] }
+
+    PortfolioReconciliationResult:
+      type: object
+      required: [portfolios]
+      properties:
+        portfolios:
+          type: array
+          items: { $ref: "#/components/schemas/PortfolioReconciliationEntry" }
 
     EvidenceItem:
       type: object

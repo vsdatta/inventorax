@@ -37,6 +37,7 @@ import { RoleManagementPage } from '@/pages/role-management';
 import { DrivePermissionsPage } from '@/pages/drive-permissions';
 import { FounderReviewPage } from '@/pages/founder-review';
 import { InventionFamiliesPage } from '@/pages/invention-families';
+import { PortfolioReconciliationPage } from '@/pages/portfolio-reconciliation';
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -173,6 +174,7 @@ function AuthenticatedApp() {
         <Route path="/drive-permissions" component={DrivePermissionsPage} />
         <Route path="/founder-review" component={FounderReviewPage} />
         <Route path="/invention-families" component={InventionFamiliesPage} />
+        <Route path="/portfolio-reconciliation" component={PortfolioReconciliationPage} />
         <Route component={NotFound} />
       </Switch>
     </AppShell>

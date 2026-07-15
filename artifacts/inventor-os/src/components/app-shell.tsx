@@ -18,6 +18,7 @@ import {
   CloudCog,
   GitBranch,
   ShieldCheck,
+  PieChart,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -39,6 +40,7 @@ const NAV_ITEMS = [
   { href: '/drive-permissions', label: 'Drive Permissions', icon: CloudCog },
   { href: '/founder-review', label: 'Review Command Center', icon: ShieldCheck },
   { href: '/invention-families', label: 'Family Explorer', icon: GitBranch },
+  { href: '/portfolio-reconciliation', label: 'Portfolio Reconciliation', icon: PieChart },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
