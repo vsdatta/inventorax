@@ -12,7 +12,11 @@ export const baseURL = `http://127.0.0.1:${port}`;
 export default defineConfig({
   testDir: "./tests",
   globalSetup: "./global-setup.ts",
-  timeout: 30_000,
+  // Several H3 specs run a real project audit (including a live AI call)
+  // to completion, sometimes twice (re-evaluate) or against a 200+ file
+  // fixture (large upload) — 30s is too tight for those, even though the
+  // individual expect.poll() calls have their own tighter budgets.
+  timeout: 120_000,
   fullyParallel: false,
   workers: 1,
   reporter: [["list"]],
