@@ -12,6 +12,7 @@ import {
   useListPublicationCandidates,
   useCreateProject,
   useAnalyzeProjectChanges,
+  useReauditProject,
 } from '@workspace/api-client-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -21,7 +22,7 @@ import { Progress } from '@/components/ui/progress';
 import { AnalyzeWizard, type WizardIntent } from '@/components/analyze-wizard';
 import { useToast } from '@/hooks/use-toast';
 import { statusTone } from '@/lib/format';
-import { CloudCog, Upload, Search, RotateCcw, Sparkles, Loader2 } from 'lucide-react';
+import { CloudCog, Upload, Search, RotateCcw, Sparkles, Loader2, AlertTriangle, RefreshCw } from 'lucide-react';
 
 function StatCard({
   label,
@@ -57,20 +58,56 @@ const QUICK_ACTIONS: { intent: WizardIntent; label: string; description: string;
   { intent: 'reaudit', label: 'Re-Audit Existing Source', description: 'Re-run, re-evaluate, or diff a prior analysis', icon: RotateCcw },
 ];
 
-function RunningProjectsPanel() {
+/**
+ * Live operational status for the analysis pipeline — running audits with
+ * phase/progress, and recently failed ones with the reason and a one-click
+ * retry, so a founder can tell the system is (or isn't) working without
+ * opening each project individually. There is no separate job queue today
+ * (see projectAudit.ts) — an audit starts the moment its project row is
+ * created — so "queued" isn't a real state to report; running + failed is
+ * the honest picture of current activity.
+ */
+function AuditActivityPanel() {
+  const { toast } = useToast();
+  const reaudit = useReauditProject();
   const projects = useListProjects({
     query: {
       queryKey: ['dashboard-projects'],
-      refetchInterval: (query) => (query.state.data?.some((p: { status: string }) => p.status === 'running') ? 2000 : false),
+      refetchInterval: (query) =>
+        query.state.data?.some((p: { status: string }) => p.status === 'running') ? 2000 : 10000,
     },
   });
+  const queued = (projects.data ?? []).filter((p) => p.status === 'queued');
   const running = (projects.data ?? []).filter((p) => p.status === 'running');
-  if (running.length === 0) return null;
+  const recentlyFailed = (projects.data ?? [])
+    .filter((p) => p.status === 'failed')
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 5);
+
+  if (queued.length === 0 && running.length === 0 && recentlyFailed.length === 0) return null;
+
+  async function retry(projectId: string) {
+    try {
+      await reaudit.mutateAsync({ id: projectId });
+      toast({ title: 'Re-audit started' });
+      projects.refetch();
+    } catch (error) {
+      toast({
+        title: 'Could not restart audit',
+        description: error instanceof Error ? error.message : 'Unknown error',
+        variant: 'destructive',
+      });
+    }
+  }
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>In progress</CardTitle>
+      <CardHeader className="flex flex-row items-center justify-between">
+        <CardTitle>Audit activity</CardTitle>
+        <div className="flex gap-2 text-xs text-gray-500">
+          {queued.length > 0 && <span>{queued.length} queued</span>}
+          {running.length > 0 && <span>{running.length} running</span>}
+        </div>
       </CardHeader>
       <CardContent className="space-y-4">
         {running.map((p) => {
@@ -87,6 +124,34 @@ function RunningProjectsPanel() {
             </Link>
           );
         })}
+        {recentlyFailed.length > 0 && (
+          <div className={running.length > 0 ? 'pt-2 border-t border-gray-100 space-y-2' : 'space-y-2'}>
+            <div className="text-xs font-medium text-gray-500 uppercase tracking-wide">Recently failed</div>
+            {recentlyFailed.map((p) => (
+              <div key={p.id} className="flex items-start justify-between gap-3 text-sm">
+                <div className="flex items-start gap-2 min-w-0">
+                  <AlertTriangle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <Link href={`/projects/${p.id}`} className="font-medium text-gray-900 hover:underline">
+                      {p.name}
+                    </Link>
+                    <p className="text-xs text-gray-500 truncate">{p.error ?? 'Audit failed for an unknown reason'}</p>
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0"
+                  disabled={reaudit.isPending}
+                  onClick={() => retry(p.id)}
+                >
+                  <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+                  Retry
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -192,7 +257,7 @@ export function DashboardPage() {
         ))}
       </div>
 
-      <RunningProjectsPanel />
+      <AuditActivityPanel />
 
       {wizardIntent && (
         <AnalyzeWizard

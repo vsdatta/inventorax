@@ -16,8 +16,8 @@ import {
 import { requireAuth } from "../middlewares/requireAuth";
 import { newId } from "../lib/ids";
 import {
-  computeCommercializationReadiness,
   getLastRelevantChangeAt,
+  persistReadinessScore,
 } from "../lib/commercialization";
 import { recordAuditEvent } from "../lib/audit";
 
@@ -76,25 +76,7 @@ router.post(
       res.status(404).json({ error: "Invention not found" });
       return;
     }
-    const result = await computeCommercializationReadiness(invention);
-    const [row] = await db
-      .insert(commercializationReadinessTable)
-      .values({
-        id: newId("cread"),
-        inventionId: invention.id,
-        score: result.score,
-        factors: result.factors,
-        rationale: result.rationale,
-      })
-      .returning();
-
-    await recordAuditEvent({
-      actorUserId: req.userId,
-      action: "invention.readiness_computed",
-      entityType: "invention",
-      entityId: invention.id,
-      metadata: { score: result.score },
-    });
+    const row = await persistReadinessScore(invention, { actorUserId: req.userId, trigger: "manual" });
     res.status(201).json({ ...row, lastRelevantChangeAt: row.computedAt, stale: false });
   },
 );
@@ -188,25 +170,7 @@ router.post(
       const lastRelevantChangeAt = await getLastRelevantChangeAt(invention);
       if (lastRelevantChangeAt <= latest.computedAt) continue;
 
-      const result = await computeCommercializationReadiness(invention);
-      const [row] = await db
-        .insert(commercializationReadinessTable)
-        .values({
-          id: newId("cread"),
-          inventionId: invention.id,
-          score: result.score,
-          factors: result.factors,
-          rationale: result.rationale,
-        })
-        .returning();
-
-      await recordAuditEvent({
-        actorUserId: req.userId,
-        action: "invention.readiness_computed",
-        entityType: "invention",
-        entityId: invention.id,
-        metadata: { score: result.score, bulk: true },
-      });
+      const row = await persistReadinessScore(invention, { actorUserId: req.userId, trigger: "bulk" });
 
       results.push({ ...row, lastRelevantChangeAt: row.computedAt, stale: false });
     }

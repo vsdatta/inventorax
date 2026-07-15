@@ -1,18 +1,12 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { desc, eq } from "drizzle-orm";
-import {
-  db,
-  publicationCandidatesTable,
-  researchContributionsTable,
-  contributionInventionLinksTable,
-} from "@workspace/db";
+import { db, publicationCandidatesTable, researchContributionsTable } from "@workspace/db";
 import { CreatePublicationCandidateBody, UpdatePublicationCandidateParams, UpdatePublicationCandidateBody } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
 import { requireRole } from "../middlewares/requireRole";
-import { newId } from "../lib/ids";
 import { recordAuditEvent } from "../lib/audit";
 import { recordTimelineEvent } from "../lib/timeline";
-import { groundedJsonCompletion } from "../lib/researchAI";
+import { generatePublicationCandidateForContribution } from "../lib/publicationCandidates";
 
 const router: IRouter = Router();
 
@@ -59,56 +53,14 @@ router.post(
       return;
     }
 
-    const links = await db
-      .select()
-      .from(contributionInventionLinksTable)
-      .where(eq(contributionInventionLinksTable.contributionId, contribution.id));
-
-    const ai = await groundedJsonCompletion({
-      system:
-        "You are an academic writing assistant helping plan (not write) a " +
-        "publication. Given a research contribution summary, identify what " +
-        "methodology and validation work is still missing before this could " +
-        'be submitted, and draft a short abstract. Respond with strict JSON: ' +
-        '{"abstractDraft":string,"methodologyRequirements":string,' +
-        '"validationRequirements":string,"missingWork":string,"readinessScore":number(0-100),' +
-        '"aiAssistanceDisclosure":string}. readinessScore must reflect genuine gaps, not optimism.',
-      user: `Title: ${contribution.title}\nMechanism: ${contribution.mechanismSummary ?? "(none)"}\nNovelty: ${contribution.noveltyStatement ?? "(none)"}\nLimitations: ${contribution.limitations ?? "(none)"}`,
+    const { candidate, created } = await generatePublicationCandidateForContribution(contribution, {
+      createdBy: req.userId as string,
+      workingTitle: parsed.data.workingTitle,
+      publicationType: parsed.data.publicationType,
+      trigger: "manual",
     });
 
-    const [row] = await db
-      .insert(publicationCandidatesTable)
-      .values({
-        id: newId("pub"),
-        workingTitle: parsed.data.workingTitle,
-        contributionId: contribution.id,
-        publicationType: parsed.data.publicationType,
-        supportingInventionIds: links.map((l) => l.inventionId),
-        evidenceIds: contribution.evidenceIds ?? [],
-        abstractDraft: (ai?.abstractDraft as string) ?? undefined,
-        methodologyRequirements:
-          (ai?.methodologyRequirements as string) ??
-          "AI drafting unavailable — founder must specify methodology requirements manually.",
-        validationRequirements:
-          (ai?.validationRequirements as string) ??
-          "AI drafting unavailable — founder must specify validation requirements manually.",
-        missingWork: (ai?.missingWork as string) ?? "Not yet assessed.",
-        readinessScore: (ai?.readinessScore as number) ?? 0,
-        aiAssistanceDisclosure:
-          (ai?.aiAssistanceDisclosure as string) ??
-          "This draft's methodology/validation/abstract fields were AI-assisted where noted; all factual claims must be founder-verified before submission.",
-        createdBy: req.userId as string,
-      })
-      .returning();
-
-    await recordAuditEvent({
-      actorUserId: req.userId,
-      action: "publication_candidate.created",
-      entityType: "publication_candidate",
-      entityId: row.id,
-    });
-
-    res.status(201).json(row);
+    res.status(created ? 201 : 200).json(candidate);
   },
 );
 

@@ -20,6 +20,7 @@ import { recordAuditEvent } from "../lib/audit";
 import { recordTimelineEvent } from "../lib/timeline";
 import { db as _db } from "@workspace/db";
 import { researchDecisionsTable } from "@workspace/db";
+import { generatePublicationCandidateForContribution } from "../lib/publicationCandidates";
 
 const router: IRouter = Router();
 
@@ -198,6 +199,22 @@ router.patch(
       entityId: existing.id,
       metadata: { notes },
     });
+
+    // A founder approving a contribution is the real decision here — once
+    // it's canonical, drafting a publication candidate from it is pure
+    // pipeline plumbing (same AI drafting call the manual endpoint makes),
+    // so it happens automatically instead of requiring a separate
+    // "generate publication candidate" click.
+    if (action === "approve" && updated) {
+      try {
+        await generatePublicationCandidateForContribution(updated, {
+          createdBy: req.userId as string,
+          trigger: "auto_on_approval",
+        });
+      } catch (err) {
+        req.log.error({ err, contributionId: existing.id }, "auto publication-candidate generation failed");
+      }
+    }
 
     res.json(updated);
   },

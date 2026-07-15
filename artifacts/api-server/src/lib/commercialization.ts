@@ -1,11 +1,15 @@
-import { desc, eq, or } from "drizzle-orm";
+import { asc, count, desc, eq, or } from "drizzle-orm";
 import {
   db,
   evidenceItemsTable,
   validationRecordsTable,
   inventionComparisonsTable,
+  inventionsTable,
+  commercializationReadinessTable,
   type Invention,
 } from "@workspace/db";
+import { newId } from "./ids";
+import { recordAuditEvent } from "./audit";
 
 export interface ReadinessFactor {
   label: string;
@@ -168,4 +172,108 @@ export async function computeCommercializationReadiness(
       : `Score reflects ${factors.length - unmet.length}/${factors.length} factors met. Missing: ${unmet.join(", ")}.`;
 
   return { score, factors, rationale };
+}
+
+/**
+ * Computes and persists a fresh readiness score for one invention, recording
+ * the same audit event shape whether the call came from the single-invention
+ * endpoint, the manual bulk-recompute endpoint, or the automatic post-audit
+ * cascade — one place defines what "recomputing a score" means.
+ */
+export async function persistReadinessScore(
+  invention: Invention,
+  opts: { actorUserId?: string; trigger: "manual" | "bulk" | "audit_cascade" },
+): Promise<typeof commercializationReadinessTable.$inferSelect> {
+  const result = await computeCommercializationReadiness(invention);
+  const [row] = await db
+    .insert(commercializationReadinessTable)
+    .values({
+      id: newId("cread"),
+      inventionId: invention.id,
+      score: result.score,
+      factors: result.factors,
+      rationale: result.rationale,
+    })
+    .returning();
+
+  await recordAuditEvent({
+    actorUserId: opts.actorUserId,
+    action: "invention.readiness_computed",
+    entityType: "invention",
+    entityId: invention.id,
+    metadata: { score: result.score, trigger: opts.trigger },
+  });
+
+  return row;
+}
+
+/**
+ * Sweeps every invention whose readiness score has gone stale and recomputes
+ * it, paging internally so a large registry never loads unboundedly into
+ * memory. Unlike the manual `/commercialization-readiness/compute-stale`
+ * endpoint (which returns one bounded page per HTTP call so the UI can warn
+ * founders about a long-running sweep), this is meant for background/
+ * automatic callers — e.g. the post-audit cascade — that don't need a
+ * request/response cycle and should just finish the whole sweep.
+ */
+export async function sweepStaleReadinessScores(opts: {
+  actorUserId?: string;
+  trigger: "audit_cascade" | "bulk";
+  pageSize?: number;
+  maxPages?: number;
+}): Promise<{ updatedCount: number; checkedCount: number; inventionIds: string[] }> {
+  const pageSize = opts.pageSize ?? 200;
+  const maxPages = opts.maxPages ?? 50; // hard ceiling: 10k inventions per sweep
+  let offset = 0;
+  let updatedCount = 0;
+  let checkedCount = 0;
+  const inventionIds: string[] = [];
+
+  for (let page = 0; page < maxPages; page++) {
+    const batch = await db
+      .select()
+      .from(inventionsTable)
+      .orderBy(asc(inventionsTable.id))
+      .limit(pageSize)
+      .offset(offset);
+    if (batch.length === 0) break;
+
+    for (const invention of batch) {
+      const [latest] = await db
+        .select()
+        .from(commercializationReadinessTable)
+        .where(eq(commercializationReadinessTable.inventionId, invention.id))
+        .orderBy(desc(commercializationReadinessTable.computedAt))
+        .limit(1);
+      if (!latest) continue; // no score yet at all — not "stale", just never computed; founder triggers the first one explicitly
+
+      checkedCount += 1;
+      const lastRelevantChangeAt = await getLastRelevantChangeAt(invention);
+      if (lastRelevantChangeAt <= latest.computedAt) continue;
+
+      await persistReadinessScore(invention, { actorUserId: opts.actorUserId, trigger: opts.trigger });
+      updatedCount += 1;
+      inventionIds.push(invention.id);
+    }
+
+    offset += batch.length;
+    if (batch.length < pageSize) break;
+  }
+
+  if (updatedCount > 0) {
+    await recordAuditEvent({
+      actorUserId: opts.actorUserId,
+      action: "invention.readiness_bulk_recomputed",
+      entityType: "invention",
+      entityId: "bulk",
+      metadata: { updatedCount, checkedCount, trigger: opts.trigger },
+    });
+  }
+
+  return { updatedCount, checkedCount, inventionIds };
+}
+
+export async function countInventions(): Promise<number> {
+  const [{ total }] = await db.select({ total: count() }).from(inventionsTable);
+  return total;
 }

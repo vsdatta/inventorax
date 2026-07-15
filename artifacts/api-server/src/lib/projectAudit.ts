@@ -35,6 +35,7 @@ import { cleanupRawIfEphemeral } from "./sourceRetention";
 import { newId } from "./ids";
 import { recordAuditEvent } from "./audit";
 import { logger } from "./logger";
+import { sweepStaleReadinessScores } from "./commercialization";
 
 const storageService = new ObjectStorageService();
 
@@ -628,6 +629,8 @@ export async function runProjectAudit(projectId: string): Promise<void> {
           : {}),
       },
     });
+
+    await runPostAuditCascade(projectId);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const rejectionReason = error instanceof AuditRejectionError ? message : undefined;
@@ -651,6 +654,30 @@ export async function runProjectAudit(projectId: string): Promise<void> {
 
 /** Thrown for real, specific capacity/security rejections (never a bare file-count check). */
 export class AuditRejectionError extends Error {}
+
+/**
+ * Runs once an audit (full audit, re-audit, analyze-changes, or
+ * re-evaluate) has reached COMPLETE. Recomputes commercialization-readiness
+ * for every invention whose score has gone stale since the last computation
+ * — this used to require a founder to separately visit the Invention
+ * Registry and click "Recompute stale scores"; now it's part of finishing
+ * an audit, since there's no real decision involved in refreshing a
+ * rule-based score. Failures here are logged, never rethrown — a cascade
+ * hiccup must not flip an otherwise-successful audit to "failed".
+ */
+async function runPostAuditCascade(projectId: string): Promise<void> {
+  try {
+    const { updatedCount, checkedCount } = await sweepStaleReadinessScores({ trigger: "audit_cascade" });
+    if (updatedCount > 0) {
+      logger.info(
+        { projectId, updatedCount, checkedCount },
+        "post-audit cascade recomputed stale commercialization-readiness scores",
+      );
+    }
+  } catch (error) {
+    logger.error({ err: error, projectId }, "post-audit readiness cascade failed");
+  }
+}
 
 /**
  * Re-Evaluate: reruns the comparison/report phases using only the
@@ -767,6 +794,8 @@ async function runReEvaluate(project: Project, source: Source): Promise<void> {
     entityId: project.id,
     metadata: { candidateCount: candidates.length, basedOnVersion: previous?.id },
   });
+
+  await runPostAuditCascade(project.id);
 }
 
 function findDuplicateHashes(inventory: FileInventoryEntry[]): string[] {
