@@ -72,6 +72,13 @@ export function ExportsPage() {
   const selectedDocxReportCount = docxReportCounts[docxReportType];
   const selectedDocxReportIsEmpty = !selectedDocxReportCount.loading && selectedDocxReportCount.count === 0;
 
+  const inventionRegistryIsEmpty = !inventions.isLoading && (inventions.data?.length ?? 0) === 0;
+  const evidenceBundleIsEmpty =
+    !evidenceItems.isLoading &&
+    (scopeId
+      ? (evidenceItems.data?.filter((e) => e.inventionId === scopeId).length ?? 0) === 0
+      : (evidenceItems.data?.length ?? 0) === 0);
+
   function handleScopeChange(v: ExportInputScope) {
     setScope(v);
     setScopeId('');
@@ -203,6 +210,20 @@ export function ExportsPage() {
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
               &ldquo;{selectedProject.name}&rdquo; has little to no analyzed data (status: {selectedProject.status}). The export will
               still be generated, but it may be nearly empty.
+            </p>
+          )}
+          {scope === 'invention_registry' && inventionRegistryIsEmpty && (
+            <p className="w-full flex items-center gap-1.5 text-xs text-amber-700">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              There are no inventions recorded yet. The export will still be generated, but it will be empty.
+            </p>
+          )}
+          {scope === 'evidence_bundle' && evidenceBundleIsEmpty && (
+            <p className="w-full flex items-center gap-1.5 text-xs text-amber-700">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              {scopeId
+                ? 'This invention has no recorded evidence. The export will still be generated, but it will be empty.'
+                : 'There is no evidence recorded yet. The export will still be generated, but it will be empty.'}
             </p>
           )}
         </CardContent>

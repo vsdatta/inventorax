@@ -146,6 +146,10 @@ export async function generateExport(params: {
 
   if (params.scope === "invention_registry") {
     rows = await db.select().from(inventionsTable);
+    if (rows.length === 0) {
+      sparseNotice =
+        "There are no inventions recorded yet, so this invention registry export will be empty.";
+    }
   } else if (params.scope === "project_audit") {
     if (!params.scopeId) throw new Error("scopeId is required for project_audit exports");
     const [project] = await db
@@ -165,6 +169,11 @@ export async function generateExport(params: {
           .from(evidenceItemsTable)
           .where(eq(evidenceItemsTable.inventionId, params.scopeId))
       : await db.select().from(evidenceItemsTable);
+    if (rows.length === 0) {
+      sparseNotice = params.scopeId
+        ? "This invention has no recorded evidence, so this evidence bundle export will be empty."
+        : "There is no evidence recorded yet, so this evidence bundle export will be empty.";
+    }
   } else {
     throw new Error(`Unsupported export scope: ${params.scope}`);
   }
