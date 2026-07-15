@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import {
   useListProjects,
@@ -24,6 +24,13 @@ import {
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { formatDate, statusTone, sha256Hex, humanizeLifecycleStatus, isProjectAuditSparse } from '@/lib/format';
 import { Upload, Loader2, RotateCcw, History, GitCompare, ScanSearch, AlertTriangle } from 'lucide-react';
@@ -52,10 +59,32 @@ export function ProjectAuditsPage() {
   const [actioningId, setActioningId] = useState<string | null>(null);
   const [bulkBackfilling, setBulkBackfilling] = useState(false);
   const [includeExcludedPaths, setIncludeExcludedPaths] = useState(false);
+  const [lowDataView, setLowDataView] = useState<'all' | 'first' | 'only'>('all');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   const flaggedProjects = (projects.data ?? []).filter(needsCodeIntelRescan);
+
+  const sparseCount = (projects.data ?? []).filter((p) => isProjectAuditSparse(p)).length;
+
+  // If a filter/sort mode that depends on sparse projects existing becomes
+  // stale (e.g. the last low-data project gets backfilled while "Low-data
+  // projects only" is selected), fall back to "All projects" automatically
+  // so founders are never left staring at an empty list with no way back.
+  useEffect(() => {
+    if (sparseCount === 0 && lowDataView !== 'all') {
+      setLowDataView('all');
+    }
+  }, [sparseCount, lowDataView]);
+
+  const visibleProjects = (() => {
+    const all = projects.data ?? [];
+    if (lowDataView === 'only') return all.filter((p) => isProjectAuditSparse(p));
+    if (lowDataView === 'first') {
+      return [...all].sort((a, b) => Number(isProjectAuditSparse(b)) - Number(isProjectAuditSparse(a)));
+    }
+    return all;
+  })();
 
   function friendlyErrorMessage(error: unknown): string {
     const message = error instanceof Error ? error.message : 'An unexpected error occurred.';
@@ -162,22 +191,45 @@ export function ProjectAuditsPage() {
             Upload a project ZIP for static, read-only architecture and security analysis. Nothing is ever executed.
           </p>
         </div>
-        {flaggedProjects.length > 0 && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="border-amber-300 text-amber-800 hover:bg-amber-50 shrink-0"
-            disabled={bulkBackfilling}
-            onClick={backfillAllFlagged}
-          >
-            {bulkBackfilling ? (
-              <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-            ) : (
-              <ScanSearch className="h-3.5 w-3.5 mr-1.5" />
-            )}
-            Backfill all flagged projects ({flaggedProjects.length})
-          </Button>
-        )}
+        <div className="flex items-center gap-2 shrink-0">
+          {projects.data && projects.data.length > 0 && (
+            <Select
+              value={lowDataView}
+              onValueChange={(v) => {
+                if (v === 'all' || v === 'first' || v === 'only') setLowDataView(v);
+              }}
+            >
+              <SelectTrigger className="w-56" title="Sort or filter by low-data status">
+                <SelectValue placeholder="All projects" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All projects</SelectItem>
+                <SelectItem value="first" disabled={sparseCount === 0}>
+                  Low-data projects first
+                </SelectItem>
+                <SelectItem value="only" disabled={sparseCount === 0}>
+                  Low-data projects only {sparseCount > 0 ? `(${sparseCount})` : ''}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          )}
+          {flaggedProjects.length > 0 && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-amber-300 text-amber-800 hover:bg-amber-50 shrink-0"
+              disabled={bulkBackfilling}
+              onClick={backfillAllFlagged}
+            >
+              {bulkBackfilling ? (
+                <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+              ) : (
+                <ScanSearch className="h-3.5 w-3.5 mr-1.5" />
+              )}
+              Backfill all flagged projects ({flaggedProjects.length})
+            </Button>
+          )}
+        </div>
       </div>
 
       <Card>
@@ -235,8 +287,8 @@ export function ProjectAuditsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {projects.data?.length ? (
-                projects.data.map((p) => (
+              {visibleProjects.length ? (
+                visibleProjects.map((p) => (
                   <TableRow key={p.id}>
                     <TableCell>
                       <Link href={`/projects/${p.id}`} className="font-medium text-gray-900 underline underline-offset-2">
@@ -341,7 +393,11 @@ export function ProjectAuditsPage() {
               ) : (
                 <TableRow>
                   <TableCell colSpan={8} className="text-center text-gray-400 py-10">
-                    {projects.isLoading ? 'Loading…' : 'No project audits yet.'}
+                    {projects.isLoading
+                      ? 'Loading…'
+                      : lowDataView === 'only'
+                        ? 'No low-data projects.'
+                        : 'No project audits yet.'}
                   </TableCell>
                 </TableRow>
               )}
