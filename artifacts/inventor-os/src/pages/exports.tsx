@@ -103,6 +103,39 @@ export function ExportsPage() {
   const selectedDocxReportCount = docxReportCounts[docxReportType];
   const selectedDocxReportIsEmpty = !selectedDocxReportCount.loading && selectedDocxReportCount.count === 0;
 
+  const selectedDissertationPlan = dissertationPlans.data?.find((p) => p.id === docxScopeId);
+  const selectedPublicationCandidate = publicationCandidates.data?.find((p) => p.id === docxScopeId);
+
+  const docxScopedSectionEmptyMessages: Partial<Record<DocxExportInputReportType, string>> = {
+    invention_disclosure:
+      'This invention has no recorded evidence. The report will still be generated, but its evidence section will be empty.',
+    evidence_report: 'This invention has no recorded evidence. The report will still be generated, but it will be empty.',
+    dissertation_plan:
+      'This dissertation plan has no chapters recorded yet. The report will still be generated, but its chapter table will be empty.',
+    publication_plan:
+      'This publication candidate has no abstract draft or missing-work notes yet. The report will still be generated, but it will contain little beyond basic metadata.',
+  };
+
+  const docxScopedSectionIsEmpty = (() => {
+    if (!isDocxScopable || !docxScopeId) return false;
+    if (docxReportType === 'invention_disclosure' || docxReportType === 'evidence_report') {
+      if (evidenceItems.isLoading) return false;
+      return (evidenceItems.data?.filter((e) => e.inventionId === docxScopeId).length ?? 0) === 0;
+    }
+    if (docxReportType === 'dissertation_plan') {
+      if (dissertationPlans.isLoading) return false;
+      const chapters = Array.isArray(selectedDissertationPlan?.chapters)
+        ? (selectedDissertationPlan?.chapters as unknown[])
+        : [];
+      return chapters.length === 0;
+    }
+    if (docxReportType === 'publication_plan') {
+      if (publicationCandidates.isLoading) return false;
+      return !selectedPublicationCandidate?.abstractDraft && !selectedPublicationCandidate?.missingWork;
+    }
+    return false;
+  })();
+
   const inventionRegistryIsEmpty = !inventions.isLoading && (inventions.data?.length ?? 0) === 0;
   const evidenceBundleIsEmpty =
     !evidenceItems.isLoading &&
@@ -342,6 +375,12 @@ export function ExportsPage() {
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
               This report type currently has no underlying data. The DOCX will still be generated, but it will contain
               only a heading and an empty-state notice.
+            </p>
+          )}
+          {!selectedDocxReportIsEmpty && docxScopedSectionIsEmpty && (
+            <p className="w-full flex items-center gap-1.5 text-xs text-amber-700">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              {docxScopedSectionEmptyMessages[docxReportType]}
             </p>
           )}
         </CardContent>
