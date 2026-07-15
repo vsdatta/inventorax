@@ -86,6 +86,22 @@ async function buildInventionDisclosure(scopeId?: string): Promise<Document> {
   return new Document({ sections: [{ children: sections }] });
 }
 
+/**
+ * A project audit is "sparse" when the project has no indexed files and no
+ * derived evidence/candidates — i.e. the audit ran (or failed to run) but
+ * produced nothing worth reporting. Founders picking such a project should
+ * be warned rather than silently handed a near-empty report.
+ */
+export function isProjectAuditSparse(p: {
+  fileCount?: number | null;
+  evidenceCount?: number | null;
+  candidateCount?: number | null;
+  status?: string | null;
+}): boolean {
+  const hasData = (p.fileCount ?? 0) > 0 || (p.evidenceCount ?? 0) > 0 || (p.candidateCount ?? 0) > 0;
+  return !hasData || p.status === "failed";
+}
+
 async function buildForensicReport(scopeId?: string): Promise<Document> {
   const projects = scopeId
     ? await db.select().from(projectsTable).where(eq(projectsTable.id, scopeId))
@@ -93,8 +109,22 @@ async function buildForensicReport(scopeId?: string): Promise<Document> {
   const sections: FileChild[] = [heading("InventoraX OS — Project Forensic Audit Report")];
   for (const p of projects) {
     sections.push(heading(p.name, HeadingLevel.HEADING_2));
-    sections.push(para(`Status: ${p.status} | Files: ${p.fileCount ?? "n/a"}`));
+    sections.push(
+      para(
+        `Status: ${p.status} | Files: ${p.fileCount ?? "n/a"} | Evidence: ${p.evidenceCount ?? 0} | Candidates: ${p.candidateCount ?? 0}`,
+      ),
+    );
     if (p.error) sections.push(para(`Error: ${p.error}`));
+    if (isProjectAuditSparse(p)) {
+      sections.push(
+        para(
+          "⚠ This project has little to no analyzed data (no files, evidence, or candidates recorded). This report may be nearly empty as a result.",
+        ),
+      );
+    }
+  }
+  if (projects.length === 0) {
+    sections.push(para("No matching project was found for this report."));
   }
   return new Document({ sections: [{ children: sections }] });
 }

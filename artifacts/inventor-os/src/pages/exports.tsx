@@ -15,6 +15,19 @@ import {
 } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import { formatDate, statusTone } from '@/lib/format';
+import { AlertTriangle } from 'lucide-react';
+
+/**
+ * A project audit is "sparse" when the project has no indexed files and no
+ * derived evidence/candidates — the audit ran (or failed to run) but
+ * produced nothing worth reporting. Mirrors the server-side check in
+ * artifacts/api-server/src/lib/docxGenerators.ts (isProjectAuditSparse) so
+ * the warning shown here matches what the export itself will contain.
+ */
+function isProjectAuditSparse(p: { fileCount?: number | null; evidenceCount?: number | null; candidateCount?: number | null; status?: string | null }): boolean {
+  const hasData = (p.fileCount ?? 0) > 0 || (p.evidenceCount ?? 0) > 0 || (p.candidateCount ?? 0) > 0;
+  return !hasData || p.status === 'failed';
+}
 
 const DOCX_REPORT_TYPES: { value: DocxExportInputReportType; label: string }[] = [
   { value: 'invention_disclosure', label: 'Invention disclosure' },
@@ -38,6 +51,7 @@ export function ExportsPage() {
   const [scope, setScope] = useState<ExportInputScope>('invention_registry');
   const [scopeId, setScopeId] = useState<string>('');
   const [docxReportType, setDocxReportType] = useState<DocxExportInputReportType>('invention_disclosure');
+  const selectedProject = projects.data?.find((p) => p.id === scopeId);
 
   function handleScopeChange(v: ExportInputScope) {
     setScope(v);
@@ -110,10 +124,20 @@ export function ExportsPage() {
             <div>
               <label className="text-sm font-medium text-gray-700">Project</label>
               <Select value={scopeId} onValueChange={(v) => setScopeId(v)}>
-                <SelectTrigger className="mt-1 w-56"><SelectValue placeholder="Select a project" /></SelectTrigger>
+                <SelectTrigger className="mt-1 w-64"><SelectValue placeholder="Select a project" /></SelectTrigger>
                 <SelectContent>
                   {projects.data?.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                    <SelectItem key={p.id} value={p.id}>
+                      <span className="flex items-center gap-2">
+                        <span>{p.name}</span>
+                        <Badge variant={statusTone(p.status)} className="text-[10px]">{p.status}</Badge>
+                        {isProjectAuditSparse(p) && (
+                          <span title="This project has little to no analyzed data">
+                            <AlertTriangle className="h-3 w-3 text-amber-500" />
+                          </span>
+                        )}
+                      </span>
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -151,6 +175,13 @@ export function ExportsPage() {
           >
             Generate export
           </Button>
+          {scope === 'project_audit' && selectedProject && isProjectAuditSparse(selectedProject) && (
+            <p className="w-full flex items-center gap-1.5 text-xs text-amber-700">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              &ldquo;{selectedProject.name}&rdquo; has little to no analyzed data (status: {selectedProject.status}). The export will
+              still be generated, but it may be nearly empty.
+            </p>
+          )}
         </CardContent>
       </Card>
 

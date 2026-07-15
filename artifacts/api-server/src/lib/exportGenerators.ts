@@ -2,7 +2,7 @@ import { db, inventionsTable, projectsTable, evidenceItemsTable } from "@workspa
 import { ObjectStorageService } from "./objectStorage";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { generateDocxReport } from "./docxGenerators";
+import { generateDocxReport, isProjectAuditSparse } from "./docxGenerators";
 
 const objectStorageService = new ObjectStorageService();
 
@@ -142,6 +142,7 @@ export async function generateExport(params: {
   }
 
   let rows: Record<string, unknown>[] = [];
+  let sparseNotice: string | null = null;
 
   if (params.scope === "invention_registry") {
     rows = await db.select().from(inventionsTable);
@@ -152,6 +153,10 @@ export async function generateExport(params: {
       .from(projectsTable)
       .where(eq(projectsTable.id, params.scopeId));
     if (!project) throw new Error("Project not found");
+    if (isProjectAuditSparse(project)) {
+      sparseNotice =
+        "This project has little to no analyzed data (no files, evidence, or candidates recorded), so this audit export may be nearly empty.";
+    }
     rows = [project as unknown as Record<string, unknown>];
   } else if (params.scope === "evidence_bundle") {
     rows = params.scopeId
@@ -167,14 +172,17 @@ export async function generateExport(params: {
   let buffer: Buffer;
   let contentType: string;
   if (params.exportType === "csv") {
-    buffer = Buffer.from(toCsv(rows), "utf-8");
+    const noticeLine = sparseNotice ? `# NOTICE: ${sparseNotice}\n` : "";
+    buffer = Buffer.from(`${noticeLine}${toCsv(rows)}`, "utf-8");
     contentType = "text/csv";
   } else if (params.exportType === "json") {
-    buffer = Buffer.from(JSON.stringify(rows, null, 2), "utf-8");
+    const payload = sparseNotice ? { notice: sparseNotice, rows } : rows;
+    buffer = Buffer.from(JSON.stringify(payload, null, 2), "utf-8");
     contentType = "application/json";
   } else {
+    const noticeSection = sparseNotice ? `\n> ⚠ **${sparseNotice}**\n` : "";
     buffer = Buffer.from(
-      `# Export: ${params.scope}\n\n${toMarkdownTable(rows)}\n`,
+      `# Export: ${params.scope}\n${noticeSection}\n${toMarkdownTable(rows)}\n`,
       "utf-8",
     );
     contentType = "text/markdown";
