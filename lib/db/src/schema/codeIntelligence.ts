@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -30,17 +30,28 @@ export const CODE_SYMBOL_TYPES = [
   "other",
 ] as const;
 
-export const codeSymbolsTable = pgTable("code_symbols", {
-  id: text("id").primaryKey(),
-  projectId: text("project_id").notNull(),
-  sourceId: text("source_id"),
-  filePath: text("file_path").notNull(),
-  symbolType: text("symbol_type").notNull().default("other"),
-  name: text("name").notNull(),
-  description: text("description").notNull(),
-  excerpt: text("excerpt").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const codeSymbolsTable = pgTable(
+  "code_symbols",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id").notNull(),
+    sourceId: text("source_id"),
+    filePath: text("file_path").notNull(),
+    symbolType: text("symbol_type").notNull().default("other"),
+    name: text("name").notNull(),
+    description: text("description").notNull(),
+    excerpt: text("excerpt").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    // GET /projects computes a per-project codeSymbolCount via a
+    // count(*)-grouped subquery over this column for every request; without
+    // an index that was a full table scan and got measurably slower as
+    // symbols accumulated (observed 8-28s responses). See projects.ts
+    // withCodeSymbolCounts().
+    index("code_symbols_project_id_idx").on(table.projectId),
+  ],
+);
 
 export const ARCHITECTURE_LAYERS = [
   "frontend",
