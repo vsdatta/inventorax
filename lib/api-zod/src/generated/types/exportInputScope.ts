@@ -13,4 +13,10 @@ export const ExportInputScope = {
   invention_registry: 'invention_registry',
   project_audit: 'project_audit',
   evidence_bundle: 'evidence_bundle',
+  revision_inbox_summary: 'revision_inbox_summary',
+  pending_contribution_revisions: 'pending_contribution_revisions',
+  pending_publication_revisions: 'pending_publication_revisions',
+  contradiction_review: 'contradiction_review',
+  weakened_evidence_report: 'weakened_evidence_report',
+  revision_decision_audit: 'revision_decision_audit',
 } as const;

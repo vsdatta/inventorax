@@ -23,4 +23,16 @@ export interface DocxReportCounts {
   publication_plan: number;
   /** Count of dissertation plans */
   dissertation_plan: number;
+  /** Count of all revision inbox items (contribution + publication) */
+  revision_inbox_summary: number;
+  /** Count of pending contribution revisions */
+  pending_contribution_revisions: number;
+  /** Count of pending publication revisions */
+  pending_publication_revisions: number;
+  /** Count of revisions flagging a contradiction */
+  contradiction_review: number;
+  /** Count of revisions flagging weakened evidence */
+  weakened_evidence_report: number;
+  /** Count of revisions with a recorded review decision */
+  revision_decision_audit: number;
 }

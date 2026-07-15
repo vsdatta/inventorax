@@ -38,6 +38,7 @@ import { DrivePermissionsPage } from '@/pages/drive-permissions';
 import { FounderReviewPage } from '@/pages/founder-review';
 import { InventionFamiliesPage } from '@/pages/invention-families';
 import { PortfolioReconciliationPage } from '@/pages/portfolio-reconciliation';
+import { RevisionInboxPage } from '@/pages/revision-inbox';
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -167,6 +168,7 @@ function AuthenticatedApp() {
         <Route path="/knowledge-graph" component={KnowledgeGraphPage} />
         <Route path="/research-intelligence" component={ResearchIntelligencePage} />
         <Route path="/publication-planner" component={PublicationPlannerPage} />
+        <Route path="/revision-inbox" component={RevisionInboxPage} />
         <Route path="/reconciliation" component={ReconciliationPage} />
         <Route path="/audit-log" component={AuditLogPage} />
         <Route path="/exports" component={ExportsPage} />

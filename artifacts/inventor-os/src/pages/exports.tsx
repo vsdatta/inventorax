@@ -36,6 +36,12 @@ const DOCX_REPORT_TYPES: { value: DocxExportInputReportType; label: string }[] =
   { value: 'conflict_report', label: 'Source conflict report' },
   { value: 'publication_plan', label: 'Publication plan' },
   { value: 'dissertation_plan', label: 'Dissertation plan' },
+  { value: 'revision_inbox_summary', label: 'Revision inbox summary' },
+  { value: 'pending_contribution_revisions', label: 'Pending contribution revisions' },
+  { value: 'pending_publication_revisions', label: 'Pending publication revisions' },
+  { value: 'contradiction_review', label: 'Contradiction review' },
+  { value: 'weakened_evidence_report', label: 'Weakened evidence report' },
+  { value: 'revision_decision_audit', label: 'Revision decision audit' },
 ];
 
 export function ExportsPage() {
@@ -87,6 +93,12 @@ export function ExportsPage() {
     conflict_report: { count: docxReportCountsQuery.data?.conflict_report ?? 0, loading: docxReportCountsQuery.isLoading },
     publication_plan: { count: docxReportCountsQuery.data?.publication_plan ?? 0, loading: docxReportCountsQuery.isLoading },
     dissertation_plan: { count: docxReportCountsQuery.data?.dissertation_plan ?? 0, loading: docxReportCountsQuery.isLoading },
+    revision_inbox_summary: { count: docxReportCountsQuery.data?.revision_inbox_summary ?? 0, loading: docxReportCountsQuery.isLoading },
+    pending_contribution_revisions: { count: docxReportCountsQuery.data?.pending_contribution_revisions ?? 0, loading: docxReportCountsQuery.isLoading },
+    pending_publication_revisions: { count: docxReportCountsQuery.data?.pending_publication_revisions ?? 0, loading: docxReportCountsQuery.isLoading },
+    contradiction_review: { count: docxReportCountsQuery.data?.contradiction_review ?? 0, loading: docxReportCountsQuery.isLoading },
+    weakened_evidence_report: { count: docxReportCountsQuery.data?.weakened_evidence_report ?? 0, loading: docxReportCountsQuery.isLoading },
+    revision_decision_audit: { count: docxReportCountsQuery.data?.revision_decision_audit ?? 0, loading: docxReportCountsQuery.isLoading },
   };
   const selectedDocxReportCount = docxReportCounts[docxReportType];
   const selectedDocxReportIsEmpty = !selectedDocxReportCount.loading && selectedDocxReportCount.count === 0;

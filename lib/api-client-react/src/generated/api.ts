@@ -82,6 +82,7 @@ import type {
   ListResearchContributionsParams,
   ListResearchDecisionsParams,
   ListResearchGapsParams,
+  ListRevisionInboxParams,
   ListSourcesParams,
   ListTimelineEventsParams,
   MergeInventionFamiliesInput,
@@ -111,6 +112,12 @@ import type {
   ResearchGap,
   ResearchGapInput,
   ResearchGapUpdateInput,
+  RevisionInboxBulkAssignInput,
+  RevisionInboxBulkMarkReviewedInput,
+  RevisionInboxBulkRejectInput,
+  RevisionInboxBulkResult,
+  RevisionInboxItem,
+  RevisionInboxSummary,
   RevisionReviewInput,
   Source,
   SourceConflict,
@@ -7563,6 +7570,388 @@ export function useListRegistryImportBatches<TData = Awaited<ReturnType<typeof l
 
 
 
+
+export const getListRevisionInboxUrl = (params?: ListRevisionInboxParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["status","kind","urgency"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/revision-inbox?${stringifiedParams}` : `/api/revision-inbox`
+}
+
+/**
+ * @summary Global Founder Revision Inbox — every pending contribution and publication revision across the whole workspace, normalized and urgency-scored. Any authenticated role may read.
+ */
+export const listRevisionInbox = async (params?: ListRevisionInboxParams, options?: RequestInit): Promise<RevisionInboxItem[]> => {
+
+  return customFetch<RevisionInboxItem[]>(getListRevisionInboxUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListRevisionInboxQueryKey = (params?: ListRevisionInboxParams,) => {
+    return [
+    `/api/revision-inbox`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListRevisionInboxQueryOptions = <TData = Awaited<ReturnType<typeof listRevisionInbox>>, TError = ErrorType<unknown>>(params?: ListRevisionInboxParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRevisionInbox>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRevisionInboxQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRevisionInbox>>> = ({ signal }) => listRevisionInbox(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRevisionInbox>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListRevisionInboxQueryResult = NonNullable<Awaited<ReturnType<typeof listRevisionInbox>>>
+export type ListRevisionInboxQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Global Founder Revision Inbox — every pending contribution and publication revision across the whole workspace, normalized and urgency-scored. Any authenticated role may read.
+ */
+
+export function useListRevisionInbox<TData = Awaited<ReturnType<typeof listRevisionInbox>>, TError = ErrorType<unknown>>(
+ params?: ListRevisionInboxParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRevisionInbox>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListRevisionInboxQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetRevisionInboxSummaryUrl = () => {
+
+
+
+
+  return `/api/revision-inbox/summary`
+}
+
+/**
+ * @summary Counts for the inbox summary cards and nav notification badge
+ */
+export const getRevisionInboxSummary = async ( options?: RequestInit): Promise<RevisionInboxSummary> => {
+
+  return customFetch<RevisionInboxSummary>(getGetRevisionInboxSummaryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRevisionInboxSummaryQueryKey = () => {
+    return [
+    `/api/revision-inbox/summary`
+    ] as const;
+    }
+
+
+export const getGetRevisionInboxSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getRevisionInboxSummary>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRevisionInboxSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRevisionInboxSummaryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRevisionInboxSummary>>> = ({ signal }) => getRevisionInboxSummary({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRevisionInboxSummary>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetRevisionInboxSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getRevisionInboxSummary>>>
+export type GetRevisionInboxSummaryQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Counts for the inbox summary cards and nav notification badge
+ */
+
+export function useGetRevisionInboxSummary<TData = Awaited<ReturnType<typeof getRevisionInboxSummary>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRevisionInboxSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetRevisionInboxSummaryQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getBulkRejectRevisionInboxItemsUrl = () => {
+
+
+
+
+  return `/api/revision-inbox/bulk-reject`
+}
+
+/**
+ * @summary Reject selected revisions. Per-item authorization mirrors the single-item reject routes exactly (contribution: FOUNDER only; publication: FOUNDER or ACADEMIC_REVIEWER) — a mixed batch can partially succeed with per-item errors, never a silent no-op.
+ */
+export const bulkRejectRevisionInboxItems = async (revisionInboxBulkRejectInput: RevisionInboxBulkRejectInput, options?: RequestInit): Promise<RevisionInboxBulkResult> => {
+
+  return customFetch<RevisionInboxBulkResult>(getBulkRejectRevisionInboxItemsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(revisionInboxBulkRejectInput)
+  }
+);}
+
+
+
+
+
+export const getBulkRejectRevisionInboxItemsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkRejectRevisionInboxItems>>, TError,{data: BodyType<RevisionInboxBulkRejectInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bulkRejectRevisionInboxItems>>, TError,{data: BodyType<RevisionInboxBulkRejectInput>}, TContext> => {
+
+const mutationKey = ['bulkRejectRevisionInboxItems'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bulkRejectRevisionInboxItems>>, {data: BodyType<RevisionInboxBulkRejectInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  bulkRejectRevisionInboxItems(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BulkRejectRevisionInboxItemsMutationResult = NonNullable<Awaited<ReturnType<typeof bulkRejectRevisionInboxItems>>>
+    export type BulkRejectRevisionInboxItemsMutationBody = BodyType<RevisionInboxBulkRejectInput>
+    export type BulkRejectRevisionInboxItemsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Reject selected revisions. Per-item authorization mirrors the single-item reject routes exactly (contribution: FOUNDER only; publication: FOUNDER or ACADEMIC_REVIEWER) — a mixed batch can partially succeed with per-item errors, never a silent no-op.
+ */
+export const useBulkRejectRevisionInboxItems = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkRejectRevisionInboxItems>>, TError,{data: BodyType<RevisionInboxBulkRejectInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof bulkRejectRevisionInboxItems>>,
+        TError,
+        {data: BodyType<RevisionInboxBulkRejectInput>},
+        TContext
+      > => {
+      return useMutation(getBulkRejectRevisionInboxItemsMutationOptions(options));
+    }
+
+export const getBulkAssignRevisionInboxReviewerUrl = () => {
+
+
+
+
+  return `/api/revision-inbox/bulk-assign`
+}
+
+/**
+ * @summary ADMIN/FOUNDER-only. Sets an advisory assigned reviewer on selected revisions.
+ */
+export const bulkAssignRevisionInboxReviewer = async (revisionInboxBulkAssignInput: RevisionInboxBulkAssignInput, options?: RequestInit): Promise<RevisionInboxBulkResult> => {
+
+  return customFetch<RevisionInboxBulkResult>(getBulkAssignRevisionInboxReviewerUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(revisionInboxBulkAssignInput)
+  }
+);}
+
+
+
+
+
+export const getBulkAssignRevisionInboxReviewerMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkAssignRevisionInboxReviewer>>, TError,{data: BodyType<RevisionInboxBulkAssignInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bulkAssignRevisionInboxReviewer>>, TError,{data: BodyType<RevisionInboxBulkAssignInput>}, TContext> => {
+
+const mutationKey = ['bulkAssignRevisionInboxReviewer'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bulkAssignRevisionInboxReviewer>>, {data: BodyType<RevisionInboxBulkAssignInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  bulkAssignRevisionInboxReviewer(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BulkAssignRevisionInboxReviewerMutationResult = NonNullable<Awaited<ReturnType<typeof bulkAssignRevisionInboxReviewer>>>
+    export type BulkAssignRevisionInboxReviewerMutationBody = BodyType<RevisionInboxBulkAssignInput>
+    export type BulkAssignRevisionInboxReviewerMutationError = ErrorType<void>
+
+    /**
+ * @summary ADMIN/FOUNDER-only. Sets an advisory assigned reviewer on selected revisions.
+ */
+export const useBulkAssignRevisionInboxReviewer = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkAssignRevisionInboxReviewer>>, TError,{data: BodyType<RevisionInboxBulkAssignInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof bulkAssignRevisionInboxReviewer>>,
+        TError,
+        {data: BodyType<RevisionInboxBulkAssignInput>},
+        TContext
+      > => {
+      return useMutation(getBulkAssignRevisionInboxReviewerMutationOptions(options));
+    }
+
+export const getBulkMarkRevisionInboxReviewedUrl = () => {
+
+
+
+
+  return `/api/revision-inbox/bulk-mark-reviewed`
+}
+
+/**
+ * @summary Records that a reviewer looked at selected revisions without approving or rejecting them; leaves status untouched.
+ */
+export const bulkMarkRevisionInboxReviewed = async (revisionInboxBulkMarkReviewedInput: RevisionInboxBulkMarkReviewedInput, options?: RequestInit): Promise<RevisionInboxBulkResult> => {
+
+  return customFetch<RevisionInboxBulkResult>(getBulkMarkRevisionInboxReviewedUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(revisionInboxBulkMarkReviewedInput)
+  }
+);}
+
+
+
+
+
+export const getBulkMarkRevisionInboxReviewedMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkMarkRevisionInboxReviewed>>, TError,{data: BodyType<RevisionInboxBulkMarkReviewedInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bulkMarkRevisionInboxReviewed>>, TError,{data: BodyType<RevisionInboxBulkMarkReviewedInput>}, TContext> => {
+
+const mutationKey = ['bulkMarkRevisionInboxReviewed'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bulkMarkRevisionInboxReviewed>>, {data: BodyType<RevisionInboxBulkMarkReviewedInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  bulkMarkRevisionInboxReviewed(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BulkMarkRevisionInboxReviewedMutationResult = NonNullable<Awaited<ReturnType<typeof bulkMarkRevisionInboxReviewed>>>
+    export type BulkMarkRevisionInboxReviewedMutationBody = BodyType<RevisionInboxBulkMarkReviewedInput>
+    export type BulkMarkRevisionInboxReviewedMutationError = ErrorType<void>
+
+    /**
+ * @summary Records that a reviewer looked at selected revisions without approving or rejecting them; leaves status untouched.
+ */
+export const useBulkMarkRevisionInboxReviewed = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkMarkRevisionInboxReviewed>>, TError,{data: BodyType<RevisionInboxBulkMarkReviewedInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof bulkMarkRevisionInboxReviewed>>,
+        TError,
+        {data: BodyType<RevisionInboxBulkMarkReviewedInput>},
+        TContext
+      > => {
+      return useMutation(getBulkMarkRevisionInboxReviewedMutationOptions(options));
+    }
 
 export const getGetPortfolioReconciliationUrl = () => {
 

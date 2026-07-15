@@ -1353,7 +1353,7 @@ export const ListExportsResponse = zod.array(ListExportsResponseItem)
  */
 export const CreateExportBody = zod.object({
   "exportType": zod.enum(['csv', 'json', 'md', 'docx']),
-  "scope": zod.enum(['invention_registry', 'project_audit', 'evidence_bundle']),
+  "scope": zod.enum(['invention_registry', 'project_audit', 'evidence_bundle', 'revision_inbox_summary', 'pending_contribution_revisions', 'pending_publication_revisions', 'contradiction_review', 'weakened_evidence_report', 'revision_decision_audit']),
   "scopeId": zod.string().optional()
 })
 
@@ -1949,7 +1949,8 @@ export const ListContributionRevisionsResponseItem = zod.object({
   "reviewedBy": zod.string().nullish(),
   "reviewedAt": zod.coerce.date().nullish(),
   "reviewNotes": zod.string().nullish(),
-  "auditEventId": zod.string().nullish()
+  "auditEventId": zod.string().nullish(),
+  "assignedReviewer": zod.string().nullish()
 })
 export const ListContributionRevisionsResponse = zod.array(ListContributionRevisionsResponseItem)
 
@@ -1984,7 +1985,8 @@ export const ApproveContributionRevisionResponse = zod.object({
   "reviewedBy": zod.string().nullish(),
   "reviewedAt": zod.coerce.date().nullish(),
   "reviewNotes": zod.string().nullish(),
-  "auditEventId": zod.string().nullish()
+  "auditEventId": zod.string().nullish(),
+  "assignedReviewer": zod.string().nullish()
 })
 
 
@@ -2018,7 +2020,8 @@ export const RejectContributionRevisionResponse = zod.object({
   "reviewedBy": zod.string().nullish(),
   "reviewedAt": zod.coerce.date().nullish(),
   "reviewNotes": zod.string().nullish(),
-  "auditEventId": zod.string().nullish()
+  "auditEventId": zod.string().nullish(),
+  "assignedReviewer": zod.string().nullish()
 })
 
 
@@ -2052,7 +2055,8 @@ export const RestoreContributionRevisionResponse = zod.object({
   "reviewedBy": zod.string().nullish(),
   "reviewedAt": zod.coerce.date().nullish(),
   "reviewNotes": zod.string().nullish(),
-  "auditEventId": zod.string().nullish()
+  "auditEventId": zod.string().nullish(),
+  "assignedReviewer": zod.string().nullish()
 })
 
 
@@ -2582,7 +2586,8 @@ export const ListPublicationRevisionsResponseItem = zod.object({
   "reviewedBy": zod.string().nullish(),
   "reviewedAt": zod.coerce.date().nullish(),
   "reviewNotes": zod.string().nullish(),
-  "auditEventId": zod.string().nullish()
+  "auditEventId": zod.string().nullish(),
+  "assignedReviewer": zod.string().nullish()
 })
 export const ListPublicationRevisionsResponse = zod.array(ListPublicationRevisionsResponseItem)
 
@@ -2620,7 +2625,8 @@ export const ApprovePublicationRevisionResponse = zod.object({
   "reviewedBy": zod.string().nullish(),
   "reviewedAt": zod.coerce.date().nullish(),
   "reviewNotes": zod.string().nullish(),
-  "auditEventId": zod.string().nullish()
+  "auditEventId": zod.string().nullish(),
+  "assignedReviewer": zod.string().nullish()
 })
 
 
@@ -2657,7 +2663,8 @@ export const RejectPublicationRevisionResponse = zod.object({
   "reviewedBy": zod.string().nullish(),
   "reviewedAt": zod.coerce.date().nullish(),
   "reviewNotes": zod.string().nullish(),
-  "auditEventId": zod.string().nullish()
+  "auditEventId": zod.string().nullish(),
+  "assignedReviewer": zod.string().nullish()
 })
 
 
@@ -2694,7 +2701,8 @@ export const RestorePublicationRevisionResponse = zod.object({
   "reviewedBy": zod.string().nullish(),
   "reviewedAt": zod.coerce.date().nullish(),
   "reviewNotes": zod.string().nullish(),
-  "auditEventId": zod.string().nullish()
+  "auditEventId": zod.string().nullish(),
+  "assignedReviewer": zod.string().nullish()
 })
 
 
@@ -2897,7 +2905,7 @@ export const UpdateDrivePermissionPreferencesResponse = zod.object({
  * @summary Generate a real DOCX report (invention disclosure, forensic report, contribution report, evidence report, timeline report, conflict report, publication plan, dissertation plan)
  */
 export const GenerateDocxExportBody = zod.object({
-  "reportType": zod.enum(['invention_disclosure', 'forensic_report', 'contribution_report', 'evidence_report', 'timeline_report', 'conflict_report', 'publication_plan', 'dissertation_plan']),
+  "reportType": zod.enum(['invention_disclosure', 'forensic_report', 'contribution_report', 'evidence_report', 'timeline_report', 'conflict_report', 'publication_plan', 'dissertation_plan', 'revision_inbox_summary', 'pending_contribution_revisions', 'pending_publication_revisions', 'contradiction_review', 'weakened_evidence_report', 'revision_decision_audit']),
   "scopeId": zod.string().optional()
 })
 
@@ -2926,7 +2934,13 @@ export const GetDocxReportCountsResponse = zod.object({
   "timeline_report": zod.number().describe('Count of timeline events'),
   "conflict_report": zod.number().describe('Count of source conflicts'),
   "publication_plan": zod.number().describe('Count of publication candidates'),
-  "dissertation_plan": zod.number().describe('Count of dissertation plans')
+  "dissertation_plan": zod.number().describe('Count of dissertation plans'),
+  "revision_inbox_summary": zod.number().describe('Count of all revision inbox items (contribution + publication)'),
+  "pending_contribution_revisions": zod.number().describe('Count of pending contribution revisions'),
+  "pending_publication_revisions": zod.number().describe('Count of pending publication revisions'),
+  "contradiction_review": zod.number().describe('Count of revisions flagging a contradiction'),
+  "weakened_evidence_report": zod.number().describe('Count of revisions flagging weakened evidence'),
+  "revision_decision_audit": zod.number().describe('Count of revisions with a recorded review decision')
 })
 
 
@@ -3011,6 +3025,144 @@ export const ListRegistryImportBatchesResponseItem = zod.object({
   "createdAt": zod.coerce.date()
 })
 export const ListRegistryImportBatchesResponse = zod.array(ListRegistryImportBatchesResponseItem)
+
+
+/**
+ * @summary Global Founder Revision Inbox — every pending contribution and publication revision across the whole workspace, normalized and urgency-scored. Any authenticated role may read.
+ */
+export const ListRevisionInboxQueryParams = zod.object({
+  "status": zod.array(zod.enum(['DRAFT', 'PROPOSED', 'FOUNDER_REVIEW_REQUIRED', 'APPROVED', 'REJECTED', 'SUPERSEDED'])).optional(),
+  "kind": zod.array(zod.enum(['contribution', 'publication'])).optional(),
+  "contradictionOnly": zod.coerce.boolean().optional(),
+  "weakenedEvidenceOnly": zod.coerce.boolean().optional(),
+  "linkedInventionChangeOnly": zod.coerce.boolean().optional(),
+  "projectId": zod.coerce.string().optional(),
+  "reviewer": zod.coerce.string().optional(),
+  "minAgeDays": zod.coerce.number().optional(),
+  "urgency": zod.array(zod.enum(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'])).optional()
+})
+
+export const ListRevisionInboxResponseItem = zod.object({
+  "id": zod.string(),
+  "kind": zod.enum(['contribution', 'publication']),
+  "entityId": zod.string(),
+  "entityTitle": zod.string(),
+  "projectId": zod.string().nullish(),
+  "projectTitle": zod.string().nullish(),
+  "status": zod.enum(['DRAFT', 'PROPOSED', 'FOUNDER_REVIEW_REQUIRED', 'APPROVED', 'REJECTED', 'SUPERSEDED']),
+  "changedFields": zod.array(zod.string()),
+  "unchangedFields": zod.array(zod.string()),
+  "rationale": zod.string(),
+  "aiAssistanceDisclosure": zod.string().nullish(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "reviewedBy": zod.string().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "reviewNotes": zod.string().nullish(),
+  "assignedReviewer": zod.string().nullish(),
+  "invalidationRecordId": zod.string().nullish(),
+  "auditEventId": zod.string().nullish(),
+  "hasContradiction": zod.boolean(),
+  "hasWeakenedEvidence": zod.boolean(),
+  "hasLinkedInventionChange": zod.boolean(),
+  "ageDays": zod.number(),
+  "urgency": zod.enum(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']),
+  "urgencyReasons": zod.array(zod.string())
+})
+export const ListRevisionInboxResponse = zod.array(ListRevisionInboxResponseItem)
+
+
+/**
+ * @summary Counts for the inbox summary cards and nav notification badge
+ */
+export const GetRevisionInboxSummaryResponse = zod.object({
+  "totalPending": zod.number(),
+  "pendingContributionRevisions": zod.number(),
+  "pendingPublicationRevisions": zod.number(),
+  "contradictions": zod.number(),
+  "weakenedEvidence": zod.number(),
+  "overdue": zod.number(),
+  "approvedToday": zod.number(),
+  "rejectedToday": zod.number(),
+  "byUrgency": zod.object({
+  "CRITICAL": zod.number().optional(),
+  "HIGH": zod.number().optional(),
+  "MEDIUM": zod.number().optional(),
+  "LOW": zod.number().optional()
+})
+})
+
+
+/**
+ * @summary Reject selected revisions. Per-item authorization mirrors the single-item reject routes exactly (contribution: FOUNDER only; publication: FOUNDER or ACADEMIC_REVIEWER) — a mixed batch can partially succeed with per-item errors, never a silent no-op.
+ */
+export const BulkRejectRevisionInboxItemsBody = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "kind": zod.enum(['contribution', 'publication'])
+})),
+  "reviewNotes": zod.string().optional()
+})
+
+export const BulkRejectRevisionInboxItemsResponse = zod.object({
+  "succeeded": zod.number(),
+  "failed": zod.number(),
+  "outcomes": zod.array(zod.object({
+  "id": zod.string(),
+  "kind": zod.enum(['contribution', 'publication']),
+  "ok": zod.boolean(),
+  "error": zod.string().optional()
+}))
+})
+
+
+/**
+ * @summary ADMIN/FOUNDER-only. Sets an advisory assigned reviewer on selected revisions.
+ */
+
+
+
+export const BulkAssignRevisionInboxReviewerBody = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "kind": zod.enum(['contribution', 'publication'])
+})),
+  "assignee": zod.string().min(1)
+})
+
+export const BulkAssignRevisionInboxReviewerResponse = zod.object({
+  "succeeded": zod.number(),
+  "failed": zod.number(),
+  "outcomes": zod.array(zod.object({
+  "id": zod.string(),
+  "kind": zod.enum(['contribution', 'publication']),
+  "ok": zod.boolean(),
+  "error": zod.string().optional()
+}))
+})
+
+
+/**
+ * @summary Records that a reviewer looked at selected revisions without approving or rejecting them; leaves status untouched.
+ */
+export const BulkMarkRevisionInboxReviewedBody = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "kind": zod.enum(['contribution', 'publication'])
+})),
+  "reviewNotes": zod.string().optional()
+})
+
+export const BulkMarkRevisionInboxReviewedResponse = zod.object({
+  "succeeded": zod.number(),
+  "failed": zod.number(),
+  "outcomes": zod.array(zod.object({
+  "id": zod.string(),
+  "kind": zod.enum(['contribution', 'publication']),
+  "ok": zod.boolean(),
+  "error": zod.string().optional()
+}))
+})
 
 
 /**

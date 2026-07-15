@@ -19,8 +19,10 @@ import {
   GitBranch,
   ShieldCheck,
   PieChart,
+  Inbox,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useGetRevisionInboxSummary } from '@workspace/api-client-react';
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 
@@ -33,6 +35,7 @@ const NAV_ITEMS = [
   { href: '/knowledge-graph', label: 'Knowledge Graph', icon: Share2 },
   { href: '/research-intelligence', label: 'Research Intelligence', icon: Microscope },
   { href: '/publication-planner', label: 'Publication Planner', icon: GraduationCap },
+  { href: '/revision-inbox', label: 'Revision Inbox', icon: Inbox },
   { href: '/reconciliation', label: 'Reconciliation', icon: Scale },
   { href: '/audit-log', label: 'Audit Log', icon: ScrollText },
   { href: '/exports', label: 'Exports', icon: DownloadCloud },
@@ -47,6 +50,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const { user } = useUser();
   const { signOut } = useClerk();
+  const revisionInboxSummary = useGetRevisionInboxSummary({
+    query: { refetchInterval: 60_000, queryKey: ['revision-inbox-summary-nav'] },
+  });
+  const revisionInboxBadge = revisionInboxSummary.data?.totalPending ?? 0;
 
   return (
     <div className="min-h-[100dvh] w-full flex bg-gray-50">
@@ -75,7 +82,17 @@ export function AppShell({ children }: { children: ReactNode }) {
                 )}
               >
                 <Icon className="h-4 w-4" />
-                {label}
+                <span className="flex-1">{label}</span>
+                {href === '/revision-inbox' && revisionInboxBadge > 0 && (
+                  <span
+                    className={cn(
+                      'ml-auto rounded-full px-1.5 py-0.5 text-[10px] font-semibold',
+                      active ? 'bg-white text-gray-900' : 'bg-amber-100 text-amber-800',
+                    )}
+                  >
+                    {revisionInboxBadge}
+                  </span>
+                )}
               </Link>
             );
           })}

@@ -1,0 +1,367 @@
+INVENTORAX OS — GLOBAL FOUNDER REVISION INBOX
+
+Continue from the latest checkpoint.
+
+Do not rebuild:
+
+- contribution recompute
+- publication redraft
+- content revision tables
+- approve/reject/restore logic
+- invalidation engine
+- Change Intelligence panel
+- per-entity Revisions dialogs
+- role middleware
+- existing audit history
+
+Proceed automatically with the best recommended action.
+
+Execution loop:
+
+AUDIT
+→ REUSE
+→ REPAIR
+→ BUILD
+→ VERIFY
+→ FIX
+→ RETEST
+→ REPORT
+
+PRIMARY OBJECTIVE
+
+Create one global Founder Revision Inbox that surfaces every pending substantive revision requiring human judgment across the entire workspace.
+
+The founder must not need to open each contribution or publication record individually to discover pending revisions.
+
+==================================================
+1. AUDIT EXISTING REVIEW SURFACES
+==================================================
+
+Inspect:
+
+- contribution revisions
+- publication revisions
+- candidate review queue
+- founder review command center
+- Change Intelligence panel
+- per-entity revision dialogs
+- review decisions
+- invalidation records
+- audit events
+- role permissions
+
+Identify duplication and reuse existing components.
+
+Write:
+
+docs/GLOBAL_REVISION_INBOX_AUDIT.md
+
+==================================================
+2. GLOBAL REVISION QUERY
+==================================================
+
+Create a unified query returning:
+
+- contribution revisions
+- publication revisions
+- entity type
+- entity title
+- project attribution where available
+- triggering invalidation
+- reason for revision
+- changed fields
+- evidence changes
+- contradiction status
+- weakened-evidence status
+- creator
+- created date
+- current status
+- review urgency
+- reviewer recommendation
+- source analysis version
+
+Statuses:
+
+- DRAFT
+- PROPOSED
+- FOUNDER_REVIEW_REQUIRED
+- APPROVED
+- REJECTED
+- SUPERSEDED
+
+Filters:
+
+- all pending
+- contribution
+- publication
+- contradiction
+- weakened evidence
+- linked-invention change
+- project
+- age
+- status
+- reviewer
+- urgency
+
+==================================================
+3. FOUNDER REVISION INBOX UI
+==================================================
+
+Add a top-level navigation item:
+
+Revision Inbox
+
+Show:
+
+- pending total
+- contribution revisions
+- publication revisions
+- contradictions
+- weakened evidence
+- overdue reviews
+- approved today
+- rejected today
+
+Each row must support:
+
+- Open comparison
+- View evidence
+- View invalidation explanation
+- Approve
+- Reject
+- Restore prior revision where valid
+- Add review notes
+- Open source entity
+- Open related project
+
+Reuse the existing revision comparison component where possible.
+
+==================================================
+4. SAFE BULK ACTIONS
+==================================================
+
+Allow bulk actions only where safe.
+
+Allowed:
+
+- bulk reject with one shared reason
+- bulk assign reviewer
+- bulk mark reviewed without approval
+- bulk export revision summaries
+
+Do not allow:
+
+- bulk approve substantive revisions
+- bulk restore
+- bulk overwrite founder text
+
+Every bulk action must create individual audit events.
+
+==================================================
+5. REVIEW URGENCY
+==================================================
+
+Calculate deterministic urgency:
+
+CRITICAL:
+- contradiction affects approved contribution
+- removed evidence weakens an active publication claim
+- publication cites unsupported invention
+
+HIGH:
+- founder review required
+- linked invention changed
+- validation status dropped
+
+MEDIUM:
+- support added
+- numeric readiness changed materially
+
+LOW:
+- no substantive prose change
+- administrative metadata only
+
+Display the reason for urgency.
+
+Do not use opaque AI scoring for urgency.
+
+==================================================
+6. NOTIFICATIONS
+==================================================
+
+Add in-app notifications for:
+
+- new founder-review-required revision
+- critical contradiction
+- weakened evidence
+- failed recompute
+- revision awaiting review beyond configured age
+
+Do not send email or external notifications without explicit configuration.
+
+==================================================
+7. EXPORT
+==================================================
+
+Generate:
+
+- Revision Inbox Summary
+- Pending Contribution Revisions
+- Pending Publication Revisions
+- Contradiction Review Report
+- Weakened Evidence Report
+- Revision Decision Audit
+
+Formats:
+
+- DOCX
+- CSV
+- JSON
+- Markdown
+
+All exports must preserve:
+
+- entity
+- revision ID
+- changed fields
+- prior/proposed values
+- evidence
+- rationale
+- review state
+- audit references
+
+==================================================
+8. AUTHORIZATION
+==================================================
+
+FOUNDER:
+- approve
+- reject
+- restore
+- final decision
+
+ACADEMIC_REVIEWER:
+- review
+- comment
+- recommend
+- reject publication revision where already permitted
+- no final contribution approval
+
+ADMIN:
+- assign reviewers
+- run recomputation
+- no approval
+
+VIEWER:
+- read-only
+
+Test all boundaries.
+
+==================================================
+9. AUDIT INTEGRITY
+==================================================
+
+Every action must record:
+
+- actor
+- revision
+- entity
+- previous status
+- new status
+- notes
+- timestamp
+- affected fields
+- related invalidation
+- audit event
+
+No hidden state transitions.
+
+==================================================
+10. TESTING
+==================================================
+
+Add deterministic tests for:
+
+- mixed contribution/publication inbox
+- pending-only filter
+- contradiction filter
+- weakened-evidence filter
+- urgency ordering
+- project filter
+- approve contribution
+- reject publication
+- restore approved revision
+- bulk reject
+- reviewer assignment
+- unauthorized actions
+- audit-event creation
+- duplicate action protection
+- export generation
+- empty inbox
+
+Add browser E2E when supported:
+
+1. create contribution revision
+2. create publication revision
+3. open Revision Inbox
+4. inspect comparison
+5. approve one
+6. reject one
+7. verify counts update
+8. verify audit trail
+9. verify viewer cannot mutate
+
+==================================================
+11. FINAL VERIFICATION
+==================================================
+
+Run:
+
+- typecheck
+- schema validation
+- API tests
+- authorization tests
+- revision tests
+- export tests
+- frontend build
+- workflow restart
+- visual verification
+
+Confirm:
+
+- every pending revision is discoverable globally
+- no substantive revision is silently approved
+- counts match database state
+- urgency is explainable
+- audit history is complete
+- prior per-entity revision workflows still work
+- founder authority remains intact
+
+==================================================
+FINAL REPORT
+==================================================
+
+Generate:
+
+docs/GLOBAL_REVISION_INBOX_REPORT.md
+
+Include:
+
+1. Existing review-surface audit
+2. Unified query design
+3. Inbox UX
+4. Urgency rules
+5. Bulk-action safeguards
+6. Notifications
+7. Exports
+8. Authorization
+9. Test results
+10. Known limitations
+11. Production readiness
+12. Exact next recommended task
+
+Proceed now.
+
+Do not stop after planning.
+Do not stop after typecheck.
+Loop until the global inbox, safeguards, exports, and tests are verified.

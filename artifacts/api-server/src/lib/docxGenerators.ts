@@ -24,6 +24,12 @@ import {
 } from "@workspace/db";
 import type { DocxReportCounts } from "@workspace/api-zod";
 import { ObjectStorageService } from "./objectStorage";
+import {
+  getAllRevisionInboxItems,
+  summarizeRevisionInbox,
+  applyRevisionInboxFilters,
+  type RevisionInboxItem,
+} from "./revisionInbox";
 
 const objectStorageService = new ObjectStorageService();
 
@@ -36,6 +42,12 @@ export const DOCX_REPORT_TYPES = [
   "conflict_report",
   "publication_plan",
   "dissertation_plan",
+  "revision_inbox_summary",
+  "pending_contribution_revisions",
+  "pending_publication_revisions",
+  "contradiction_review",
+  "weakened_evidence_report",
+  "revision_decision_audit",
 ] as const;
 
 function heading(text: string, level: (typeof HeadingLevel)[keyof typeof HeadingLevel] = HeadingLevel.HEADING_1) {
@@ -262,6 +274,120 @@ async function buildDissertationPlan(scopeId?: string): Promise<{ doc: Document;
   return { doc: new Document({ sections: [{ children: sections }] }), isEmpty };
 }
 
+function urgencyBreakdownParagraph(items: RevisionInboxItem[]): string {
+  const counts: Record<string, number> = {};
+  for (const item of items) counts[item.urgency] = (counts[item.urgency] ?? 0) + 1;
+  return (["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const)
+    .map((u) => `${u}: ${counts[u] ?? 0}`)
+    .join(" | ");
+}
+
+async function buildRevisionInboxSummary(): Promise<{ doc: Document; isEmpty: boolean }> {
+  const items = await getAllRevisionInboxItems();
+  const summary = summarizeRevisionInbox(items);
+  const isEmpty = summary.totalPending === 0;
+  const sections: FileChild[] = [heading("InventoraX OS — Global Revision Inbox Summary")];
+  if (isEmpty) {
+    sections.push(para("There are no pending contribution or publication revisions across the workspace right now."));
+  } else {
+    sections.push(
+      para(
+        `Total pending: ${summary.totalPending} (contributions: ${summary.pendingContributionRevisions}, publications: ${summary.pendingPublicationRevisions})`,
+      ),
+    );
+    sections.push(para(`Contradictions flagged: ${summary.contradictions} | Weakened evidence: ${summary.weakenedEvidence} | Overdue (>14 days): ${summary.overdue}`));
+    sections.push(para(`Urgency breakdown — ${urgencyBreakdownParagraph(items.filter((i) => i.status !== "APPROVED" && i.status !== "REJECTED" && i.status !== "SUPERSEDED"))}`));
+    sections.push(para(`Decided today — approved: ${summary.approvedToday}, rejected: ${summary.rejectedToday}`));
+  }
+  return { doc: new Document({ sections: [{ children: sections }] }), isEmpty };
+}
+
+function revisionRow(item: RevisionInboxItem): string[] {
+  return [item.entityTitle, item.projectTitle ?? "n/a", item.status, item.urgency, String(item.ageDays), item.rationale.slice(0, 200)];
+}
+
+async function buildPendingContributionRevisions(): Promise<{ doc: Document; isEmpty: boolean }> {
+  const items = applyRevisionInboxFilters(await getAllRevisionInboxItems(), {
+    kind: ["contribution"],
+    status: ["DRAFT", "PROPOSED", "FOUNDER_REVIEW_REQUIRED"],
+  });
+  const isEmpty = items.length === 0;
+  const sections: FileChild[] = [heading("InventoraX OS — Pending Contribution Revisions")];
+  if (isEmpty) {
+    sections.push(para("No contribution revisions are currently pending review."));
+  } else {
+    sections.push(table(["Contribution", "Project", "Status", "Urgency", "Age (days)", "Rationale"], items.map(revisionRow)));
+  }
+  return { doc: new Document({ sections: [{ children: sections }] }), isEmpty };
+}
+
+async function buildPendingPublicationRevisions(): Promise<{ doc: Document; isEmpty: boolean }> {
+  const items = applyRevisionInboxFilters(await getAllRevisionInboxItems(), {
+    kind: ["publication"],
+    status: ["DRAFT", "PROPOSED", "FOUNDER_REVIEW_REQUIRED"],
+  });
+  const isEmpty = items.length === 0;
+  const sections: FileChild[] = [heading("InventoraX OS — Pending Publication Revisions")];
+  if (isEmpty) {
+    sections.push(para("No publication redraft revisions are currently pending review."));
+  } else {
+    sections.push(table(["Publication candidate", "Project", "Status", "Urgency", "Age (days)", "Rationale"], items.map(revisionRow)));
+  }
+  return { doc: new Document({ sections: [{ children: sections }] }), isEmpty };
+}
+
+async function buildContradictionReview(): Promise<{ doc: Document; isEmpty: boolean }> {
+  const items = applyRevisionInboxFilters(await getAllRevisionInboxItems(), { contradictionOnly: true });
+  const isEmpty = items.length === 0;
+  const sections: FileChild[] = [heading("InventoraX OS — Contradiction Review Report")];
+  if (isEmpty) {
+    sections.push(para("No revisions currently flag a contradiction in their underlying signals."));
+  } else {
+    sections.push(
+      table(["Entity", "Kind", "Project", "Status", "Urgency", "Rationale"], items.map((i) => [i.entityTitle, i.kind, i.projectTitle ?? "n/a", i.status, i.urgency, i.rationale.slice(0, 200)])),
+    );
+  }
+  return { doc: new Document({ sections: [{ children: sections }] }), isEmpty };
+}
+
+async function buildWeakenedEvidenceReport(): Promise<{ doc: Document; isEmpty: boolean }> {
+  const items = applyRevisionInboxFilters(await getAllRevisionInboxItems(), { weakenedEvidenceOnly: true });
+  const isEmpty = items.length === 0;
+  const sections: FileChild[] = [heading("InventoraX OS — Weakened Evidence Report")];
+  if (isEmpty) {
+    sections.push(para("No revisions currently indicate weakened or removed supporting evidence."));
+  } else {
+    sections.push(
+      table(["Entity", "Kind", "Project", "Status", "Urgency", "Rationale"], items.map((i) => [i.entityTitle, i.kind, i.projectTitle ?? "n/a", i.status, i.urgency, i.rationale.slice(0, 200)])),
+    );
+  }
+  return { doc: new Document({ sections: [{ children: sections }] }), isEmpty };
+}
+
+async function buildRevisionDecisionAudit(): Promise<{ doc: Document; isEmpty: boolean }> {
+  const items = (await getAllRevisionInboxItems()).filter((i) => i.reviewedBy || i.status === "APPROVED" || i.status === "REJECTED");
+  const isEmpty = items.length === 0;
+  const sections: FileChild[] = [heading("InventoraX OS — Revision Decision Audit")];
+  if (isEmpty) {
+    sections.push(para("No revision decisions (approve/reject/mark-reviewed) have been recorded yet."));
+  } else {
+    sections.push(
+      table(
+        ["Entity", "Kind", "Status", "Reviewed By", "Reviewed At", "Review Notes"],
+        items.map((i) => [
+          i.entityTitle,
+          i.kind,
+          i.status,
+          i.reviewedBy ?? "n/a",
+          i.reviewedAt ? i.reviewedAt.toISOString().slice(0, 10) : "n/a",
+          i.reviewNotes ?? "",
+        ]),
+      ),
+    );
+  }
+  return { doc: new Document({ sections: [{ children: sections }] }), isEmpty };
+}
+
 /**
  * Lightweight per-report-type record counts, used to drive the Exports
  * page's "no data" warning without pulling every evidence item, timeline
@@ -277,6 +403,7 @@ export async function getDocxReportCounts(): Promise<DocxReportCounts> {
     [conflicts],
     [publicationCandidates],
     [dissertationPlans],
+    revisionInboxItems,
   ] = await Promise.all([
     db.select({ count: count() }).from(inventionsTable),
     db.select({ count: count() }).from(projectsTable),
@@ -286,7 +413,10 @@ export async function getDocxReportCounts(): Promise<DocxReportCounts> {
     db.select({ count: count() }).from(sourceConflictsTable),
     db.select({ count: count() }).from(publicationCandidatesTable),
     db.select({ count: count() }).from(dissertationPlansTable),
+    getAllRevisionInboxItems(),
   ]);
+
+  const pending = applyRevisionInboxFilters(revisionInboxItems, { status: ["DRAFT", "PROPOSED", "FOUNDER_REVIEW_REQUIRED"] });
 
   return {
     invention_disclosure: inventions.count,
@@ -297,6 +427,12 @@ export async function getDocxReportCounts(): Promise<DocxReportCounts> {
     conflict_report: conflicts.count,
     publication_plan: publicationCandidates.count,
     dissertation_plan: dissertationPlans.count,
+    revision_inbox_summary: revisionInboxItems.length,
+    pending_contribution_revisions: pending.filter((i) => i.kind === "contribution").length,
+    pending_publication_revisions: pending.filter((i) => i.kind === "publication").length,
+    contradiction_review: revisionInboxItems.filter((i) => i.hasContradiction).length,
+    weakened_evidence_report: revisionInboxItems.filter((i) => i.hasWeakenedEvidence).length,
+    revision_decision_audit: revisionInboxItems.filter((i) => i.reviewedBy || i.status === "APPROVED" || i.status === "REJECTED").length,
   };
 }
 
@@ -321,6 +457,12 @@ const DOCX_REPORT_LABELS: Record<string, string> = {
   conflict_report: "Source conflict report",
   publication_plan: "Publication plan",
   dissertation_plan: "Dissertation plan",
+  revision_inbox_summary: "Global revision inbox summary",
+  pending_contribution_revisions: "Pending contribution revisions",
+  pending_publication_revisions: "Pending publication revisions",
+  contradiction_review: "Contradiction review report",
+  weakened_evidence_report: "Weakened evidence report",
+  revision_decision_audit: "Revision decision audit",
 };
 
 /**
@@ -337,6 +479,12 @@ const EMPTY_DETECTABLE_REPORT_TYPES = new Set([
   "conflict_report",
   "publication_plan",
   "dissertation_plan",
+  "revision_inbox_summary",
+  "pending_contribution_revisions",
+  "pending_publication_revisions",
+  "contradiction_review",
+  "weakened_evidence_report",
+  "revision_decision_audit",
 ]);
 
 /**
@@ -379,6 +527,24 @@ export async function generateDocxReport(params: {
       break;
     case "dissertation_plan":
       ({ doc, isEmpty } = await buildDissertationPlan(params.scopeId));
+      break;
+    case "revision_inbox_summary":
+      ({ doc, isEmpty } = await buildRevisionInboxSummary());
+      break;
+    case "pending_contribution_revisions":
+      ({ doc, isEmpty } = await buildPendingContributionRevisions());
+      break;
+    case "pending_publication_revisions":
+      ({ doc, isEmpty } = await buildPendingPublicationRevisions());
+      break;
+    case "contradiction_review":
+      ({ doc, isEmpty } = await buildContradictionReview());
+      break;
+    case "weakened_evidence_report":
+      ({ doc, isEmpty } = await buildWeakenedEvidenceReport());
+      break;
+    case "revision_decision_audit":
+      ({ doc, isEmpty } = await buildRevisionDecisionAudit());
       break;
     default:
       throw new Error(`Unsupported DOCX report type: ${params.reportType}`);

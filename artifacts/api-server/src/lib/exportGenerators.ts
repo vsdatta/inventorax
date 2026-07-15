@@ -1,8 +1,8 @@
 import { db, inventionsTable, projectsTable, evidenceItemsTable } from "@workspace/db";
 import { ObjectStorageService } from "./objectStorage";
-import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { generateDocxReport, isProjectAuditSparse } from "./docxGenerators";
+import { getAllRevisionInboxItems, applyRevisionInboxFilters, summarizeRevisionInbox } from "./revisionInbox";
 
 const objectStorageService = new ObjectStorageService();
 
@@ -119,7 +119,64 @@ const DOCX_SCOPE_REPORT_MAP = {
   invention_registry: "invention_disclosure",
   project_audit: "forensic_report",
   evidence_bundle: "evidence_report",
+  revision_inbox_summary: "revision_inbox_summary",
+  pending_contribution_revisions: "pending_contribution_revisions",
+  pending_publication_revisions: "pending_publication_revisions",
+  contradiction_review: "contradiction_review",
+  weakened_evidence_report: "weakened_evidence_report",
+  revision_decision_audit: "revision_decision_audit",
 } as const;
+
+export type ExportScope = keyof typeof DOCX_SCOPE_REPORT_MAP;
+
+const REVISION_INBOX_SCOPES = new Set<ExportScope>([
+  "revision_inbox_summary",
+  "pending_contribution_revisions",
+  "pending_publication_revisions",
+  "contradiction_review",
+  "weakened_evidence_report",
+  "revision_decision_audit",
+]);
+
+/**
+ * Builds the flat CSV/JSON/MD row set for one of the six revision-inbox
+ * export scopes, reusing the same normalized items + filters the inbox API
+ * and its DOCX reports already use — never a separate query.
+ */
+async function buildRevisionInboxExportRows(scope: ExportScope): Promise<{ rows: Record<string, unknown>[]; sparseNotice: string | null }> {
+  const allItems = await getAllRevisionInboxItems();
+  const pendingStatuses = ["DRAFT", "PROPOSED", "FOUNDER_REVIEW_REQUIRED"] as const;
+
+  let items = allItems;
+  let emptyMessage = "There is no revision inbox data yet.";
+  if (scope === "revision_inbox_summary") {
+    const summary = summarizeRevisionInbox(allItems);
+    return {
+      rows: [summary as unknown as Record<string, unknown>],
+      sparseNotice: summary.totalPending === 0 ? "There are no pending revisions across the workspace right now." : null,
+    };
+  } else if (scope === "pending_contribution_revisions") {
+    items = applyRevisionInboxFilters(allItems, { kind: ["contribution"], status: [...pendingStatuses] });
+    emptyMessage = "No contribution revisions are currently pending review.";
+  } else if (scope === "pending_publication_revisions") {
+    items = applyRevisionInboxFilters(allItems, { kind: ["publication"], status: [...pendingStatuses] });
+    emptyMessage = "No publication redraft revisions are currently pending review.";
+  } else if (scope === "contradiction_review") {
+    items = applyRevisionInboxFilters(allItems, { contradictionOnly: true });
+    emptyMessage = "No revisions currently flag a contradiction.";
+  } else if (scope === "weakened_evidence_report") {
+    items = applyRevisionInboxFilters(allItems, { weakenedEvidenceOnly: true });
+    emptyMessage = "No revisions currently indicate weakened or removed supporting evidence.";
+  } else if (scope === "revision_decision_audit") {
+    items = allItems.filter((i) => i.reviewedBy || i.status === "APPROVED" || i.status === "REJECTED");
+    emptyMessage = "No revision decisions have been recorded yet.";
+  }
+
+  return {
+    rows: items as unknown as Record<string, unknown>[],
+    sparseNotice: items.length === 0 ? emptyMessage : null,
+  };
+}
 
 /**
  * Generates a real export file (CSV/JSON/MD/DOCX) and uploads it to object
@@ -127,7 +184,7 @@ const DOCX_SCOPE_REPORT_MAP = {
  */
 export async function generateExport(params: {
   exportType: "csv" | "json" | "md" | "docx";
-  scope: "invention_registry" | "project_audit" | "evidence_bundle";
+  scope: ExportScope;
   scopeId?: string | null;
 }): Promise<{ objectPath: string; note?: string }> {
   if (params.exportType === "docx") {
@@ -144,7 +201,9 @@ export async function generateExport(params: {
   let rows: Record<string, unknown>[] = [];
   let sparseNotice: string | null = null;
 
-  if (params.scope === "invention_registry") {
+  if (REVISION_INBOX_SCOPES.has(params.scope)) {
+    ({ rows, sparseNotice } = await buildRevisionInboxExportRows(params.scope));
+  } else if (params.scope === "invention_registry") {
     rows = await db.select().from(inventionsTable);
     if (rows.length === 0) {
       sparseNotice =

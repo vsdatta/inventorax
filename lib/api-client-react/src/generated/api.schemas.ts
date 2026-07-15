@@ -506,6 +506,18 @@ export interface DocxReportCounts {
   publication_plan: number;
   /** Count of dissertation plans */
   dissertation_plan: number;
+  /** Count of all revision inbox items (contribution + publication) */
+  revision_inbox_summary: number;
+  /** Count of pending contribution revisions */
+  pending_contribution_revisions: number;
+  /** Count of pending publication revisions */
+  pending_publication_revisions: number;
+  /** Count of revisions flagging a contradiction */
+  contradiction_review: number;
+  /** Count of revisions flagging weakened evidence */
+  weakened_evidence_report: number;
+  /** Count of revisions with a recorded review decision */
+  revision_decision_audit: number;
 }
 
 export type ExportInputExportType = typeof ExportInputExportType[keyof typeof ExportInputExportType];
@@ -525,6 +537,12 @@ export const ExportInputScope = {
   invention_registry: 'invention_registry',
   project_audit: 'project_audit',
   evidence_bundle: 'evidence_bundle',
+  revision_inbox_summary: 'revision_inbox_summary',
+  pending_contribution_revisions: 'pending_contribution_revisions',
+  pending_publication_revisions: 'pending_publication_revisions',
+  contradiction_review: 'contradiction_review',
+  weakened_evidence_report: 'weakened_evidence_report',
+  revision_decision_audit: 'revision_decision_audit',
 } as const;
 
 export interface ExportInput {
@@ -999,6 +1017,8 @@ export interface ContributionRevision {
   reviewNotes?: string | null;
   /** @nullable */
   auditEventId?: string | null;
+  /** @nullable */
+  assignedReviewer?: string | null;
 }
 
 export type EvidenceAssessmentStatus = typeof EvidenceAssessmentStatus[keyof typeof EvidenceAssessmentStatus];
@@ -1560,6 +1580,145 @@ export interface PublicationRevision {
   reviewNotes?: string | null;
   /** @nullable */
   auditEventId?: string | null;
+  /** @nullable */
+  assignedReviewer?: string | null;
+}
+
+export type RevisionInboxItemKind = typeof RevisionInboxItemKind[keyof typeof RevisionInboxItemKind];
+
+
+export const RevisionInboxItemKind = {
+  contribution: 'contribution',
+  publication: 'publication',
+} as const;
+
+export type RevisionInboxItemStatus = typeof RevisionInboxItemStatus[keyof typeof RevisionInboxItemStatus];
+
+
+export const RevisionInboxItemStatus = {
+  DRAFT: 'DRAFT',
+  PROPOSED: 'PROPOSED',
+  FOUNDER_REVIEW_REQUIRED: 'FOUNDER_REVIEW_REQUIRED',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  SUPERSEDED: 'SUPERSEDED',
+} as const;
+
+export type RevisionInboxItemUrgency = typeof RevisionInboxItemUrgency[keyof typeof RevisionInboxItemUrgency];
+
+
+export const RevisionInboxItemUrgency = {
+  CRITICAL: 'CRITICAL',
+  HIGH: 'HIGH',
+  MEDIUM: 'MEDIUM',
+  LOW: 'LOW',
+} as const;
+
+export interface RevisionInboxItem {
+  id: string;
+  kind: RevisionInboxItemKind;
+  entityId: string;
+  entityTitle: string;
+  /** @nullable */
+  projectId?: string | null;
+  /** @nullable */
+  projectTitle?: string | null;
+  status: RevisionInboxItemStatus;
+  changedFields: string[];
+  unchangedFields: string[];
+  rationale: string;
+  /** @nullable */
+  aiAssistanceDisclosure?: string | null;
+  /** @nullable */
+  createdBy?: string | null;
+  createdAt: string;
+  /** @nullable */
+  reviewedBy?: string | null;
+  /** @nullable */
+  reviewedAt?: string | null;
+  /** @nullable */
+  reviewNotes?: string | null;
+  /** @nullable */
+  assignedReviewer?: string | null;
+  /** @nullable */
+  invalidationRecordId?: string | null;
+  /** @nullable */
+  auditEventId?: string | null;
+  hasContradiction: boolean;
+  hasWeakenedEvidence: boolean;
+  hasLinkedInventionChange: boolean;
+  ageDays: number;
+  urgency: RevisionInboxItemUrgency;
+  urgencyReasons: string[];
+}
+
+export type RevisionInboxSummaryByUrgency = {
+  CRITICAL?: number;
+  HIGH?: number;
+  MEDIUM?: number;
+  LOW?: number;
+};
+
+export interface RevisionInboxSummary {
+  totalPending: number;
+  pendingContributionRevisions: number;
+  pendingPublicationRevisions: number;
+  contradictions: number;
+  weakenedEvidence: number;
+  overdue: number;
+  approvedToday: number;
+  rejectedToday: number;
+  byUrgency: RevisionInboxSummaryByUrgency;
+}
+
+export type RevisionInboxItemRefKind = typeof RevisionInboxItemRefKind[keyof typeof RevisionInboxItemRefKind];
+
+
+export const RevisionInboxItemRefKind = {
+  contribution: 'contribution',
+  publication: 'publication',
+} as const;
+
+export interface RevisionInboxItemRef {
+  id: string;
+  kind: RevisionInboxItemRefKind;
+}
+
+export type RevisionInboxBulkOutcomeKind = typeof RevisionInboxBulkOutcomeKind[keyof typeof RevisionInboxBulkOutcomeKind];
+
+
+export const RevisionInboxBulkOutcomeKind = {
+  contribution: 'contribution',
+  publication: 'publication',
+} as const;
+
+export interface RevisionInboxBulkOutcome {
+  id: string;
+  kind: RevisionInboxBulkOutcomeKind;
+  ok: boolean;
+  error?: string;
+}
+
+export interface RevisionInboxBulkResult {
+  succeeded: number;
+  failed: number;
+  outcomes: RevisionInboxBulkOutcome[];
+}
+
+export interface RevisionInboxBulkRejectInput {
+  items: RevisionInboxItemRef[];
+  reviewNotes?: string;
+}
+
+export interface RevisionInboxBulkAssignInput {
+  items: RevisionInboxItemRef[];
+  /** @minLength 1 */
+  assignee: string;
+}
+
+export interface RevisionInboxBulkMarkReviewedInput {
+  items: RevisionInboxItemRef[];
+  reviewNotes?: string;
 }
 
 export type DissertationPlanOverallReadiness = typeof DissertationPlanOverallReadiness[keyof typeof DissertationPlanOverallReadiness];
@@ -1690,6 +1849,12 @@ export const DocxExportInputReportType = {
   conflict_report: 'conflict_report',
   publication_plan: 'publication_plan',
   dissertation_plan: 'dissertation_plan',
+  revision_inbox_summary: 'revision_inbox_summary',
+  pending_contribution_revisions: 'pending_contribution_revisions',
+  pending_publication_revisions: 'pending_publication_revisions',
+  contradiction_review: 'contradiction_review',
+  weakened_evidence_report: 'weakened_evidence_report',
+  revision_decision_audit: 'revision_decision_audit',
 } as const;
 
 export interface DocxExportInput {
@@ -2072,4 +2237,46 @@ entityId?: string;
 export type ListCitationsParams = {
 sourceId?: string;
 };
+
+export type ListRevisionInboxParams = {
+status?: ListRevisionInboxStatusItem[];
+kind?: ListRevisionInboxKindItem[];
+contradictionOnly?: boolean;
+weakenedEvidenceOnly?: boolean;
+linkedInventionChangeOnly?: boolean;
+projectId?: string;
+reviewer?: string;
+minAgeDays?: number;
+urgency?: ListRevisionInboxUrgencyItem[];
+};
+
+export type ListRevisionInboxStatusItem = typeof ListRevisionInboxStatusItem[keyof typeof ListRevisionInboxStatusItem];
+
+
+export const ListRevisionInboxStatusItem = {
+  DRAFT: 'DRAFT',
+  PROPOSED: 'PROPOSED',
+  FOUNDER_REVIEW_REQUIRED: 'FOUNDER_REVIEW_REQUIRED',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  SUPERSEDED: 'SUPERSEDED',
+} as const;
+
+export type ListRevisionInboxKindItem = typeof ListRevisionInboxKindItem[keyof typeof ListRevisionInboxKindItem];
+
+
+export const ListRevisionInboxKindItem = {
+  contribution: 'contribution',
+  publication: 'publication',
+} as const;
+
+export type ListRevisionInboxUrgencyItem = typeof ListRevisionInboxUrgencyItem[keyof typeof ListRevisionInboxUrgencyItem];
+
+
+export const ListRevisionInboxUrgencyItem = {
+  CRITICAL: 'CRITICAL',
+  HIGH: 'HIGH',
+  MEDIUM: 'MEDIUM',
+  LOW: 'LOW',
+} as const;
 

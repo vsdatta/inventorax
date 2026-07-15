@@ -46,6 +46,10 @@ export const contributionRevisionsTable = pgTable("contribution_revisions", {
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
   reviewNotes: text("review_notes"),
   auditEventId: text("audit_event_id"),
+  // Optional reviewer assignment for the Global Revision Inbox — same
+  // convention as research_gaps.assignee. Purely advisory (who should look
+  // at this next); never gates approve/reject/restore authorization.
+  assignedReviewer: text("assigned_reviewer"),
 });
 
 // A proposed re-draft of a publication_candidates row. Same shape/safety
@@ -73,6 +77,7 @@ export const publicationRevisionsTable = pgTable("publication_revisions", {
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
   reviewNotes: text("review_notes"),
   auditEventId: text("audit_event_id"),
+  assignedReviewer: text("assigned_reviewer"),
 });
 
 export const insertContributionRevisionSchema = createInsertSchema(contributionRevisionsTable).omit({

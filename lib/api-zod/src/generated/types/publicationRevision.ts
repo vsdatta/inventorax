@@ -43,4 +43,6 @@ export interface PublicationRevision {
   reviewNotes?: string | null;
   /** @nullable */
   auditEventId?: string | null;
+  /** @nullable */
+  assignedReviewer?: string | null;
 }

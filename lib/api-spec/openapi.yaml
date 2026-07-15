@@ -60,6 +60,8 @@ tags:
     description: Founder/reviewer role management
   - name: drive-permissions
     description: Google Drive permission-upgrade readiness
+  - name: revision-inbox
+    description: Global Founder Revision Inbox — cross-workspace pending revision feed
 paths:
   /healthz:
     get:
@@ -1926,6 +1928,128 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/RegistryImportBatch" }
 
+  /revision-inbox:
+    get:
+      operationId: listRevisionInbox
+      tags: [revision-inbox]
+      summary: >-
+        Global Founder Revision Inbox — every pending contribution and
+        publication revision across the whole workspace, normalized and
+        urgency-scored. Any authenticated role may read.
+      parameters:
+        - name: status
+          in: query
+          schema: { type: array, items: { type: string, enum: [DRAFT, PROPOSED, FOUNDER_REVIEW_REQUIRED, APPROVED, REJECTED, SUPERSEDED] } }
+          style: form
+          explode: true
+        - name: kind
+          in: query
+          schema: { type: array, items: { type: string, enum: [contribution, publication] } }
+          style: form
+          explode: true
+        - name: contradictionOnly
+          in: query
+          schema: { type: boolean }
+        - name: weakenedEvidenceOnly
+          in: query
+          schema: { type: boolean }
+        - name: linkedInventionChangeOnly
+          in: query
+          schema: { type: boolean }
+        - name: projectId
+          in: query
+          schema: { type: string }
+        - name: reviewer
+          in: query
+          schema: { type: string }
+        - name: minAgeDays
+          in: query
+          schema: { type: integer }
+        - name: urgency
+          in: query
+          schema: { type: array, items: { type: string, enum: [CRITICAL, HIGH, MEDIUM, LOW] } }
+          style: form
+          explode: true
+      responses:
+        "200":
+          description: Filtered, urgency-sorted inbox items
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/RevisionInboxItem" } }
+
+  /revision-inbox/summary:
+    get:
+      operationId: getRevisionInboxSummary
+      tags: [revision-inbox]
+      summary: Counts for the inbox summary cards and nav notification badge
+      responses:
+        "200":
+          description: Summary counts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RevisionInboxSummary" }
+
+  /revision-inbox/bulk-reject:
+    post:
+      operationId: bulkRejectRevisionInboxItems
+      tags: [revision-inbox]
+      summary: >-
+        Reject selected revisions. Per-item authorization mirrors the
+        single-item reject routes exactly (contribution: FOUNDER only;
+        publication: FOUNDER or ACADEMIC_REVIEWER) — a mixed batch can
+        partially succeed with per-item errors, never a silent no-op.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RevisionInboxBulkRejectInput" }
+      responses:
+        "200":
+          description: Per-item outcome
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RevisionInboxBulkResult" }
+
+  /revision-inbox/bulk-assign:
+    post:
+      operationId: bulkAssignRevisionInboxReviewer
+      tags: [revision-inbox]
+      summary: ADMIN/FOUNDER-only. Sets an advisory assigned reviewer on selected revisions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RevisionInboxBulkAssignInput" }
+      responses:
+        "200":
+          description: Per-item outcome
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RevisionInboxBulkResult" }
+        "403":
+          description: Forbidden — requires ADMIN or FOUNDER role
+
+  /revision-inbox/bulk-mark-reviewed:
+    post:
+      operationId: bulkMarkRevisionInboxReviewed
+      tags: [revision-inbox]
+      summary: >-
+        Records that a reviewer looked at selected revisions without
+        approving or rejecting them; leaves status untouched.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RevisionInboxBulkMarkReviewedInput" }
+      responses:
+        "200":
+          description: Per-item outcome
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RevisionInboxBulkResult" }
+        "403":
+          description: Forbidden — requires a reviewer-tier role or FOUNDER
+
   /portfolios/reconciliation:
     get:
       operationId: getPortfolioReconciliation
@@ -2324,6 +2448,12 @@ components:
           conflict_report,
           publication_plan,
           dissertation_plan,
+          revision_inbox_summary,
+          pending_contribution_revisions,
+          pending_publication_revisions,
+          contradiction_review,
+          weakened_evidence_report,
+          revision_decision_audit,
         ]
       properties:
         invention_disclosure: { type: integer, description: "Count of inventions" }
@@ -2334,13 +2464,32 @@ components:
         conflict_report: { type: integer, description: "Count of source conflicts" }
         publication_plan: { type: integer, description: "Count of publication candidates" }
         dissertation_plan: { type: integer, description: "Count of dissertation plans" }
+        revision_inbox_summary: { type: integer, description: "Count of all revision inbox items (contribution + publication)" }
+        pending_contribution_revisions: { type: integer, description: "Count of pending contribution revisions" }
+        pending_publication_revisions: { type: integer, description: "Count of pending publication revisions" }
+        contradiction_review: { type: integer, description: "Count of revisions flagging a contradiction" }
+        weakened_evidence_report: { type: integer, description: "Count of revisions flagging weakened evidence" }
+        revision_decision_audit: { type: integer, description: "Count of revisions with a recorded review decision" }
 
     ExportInput:
       type: object
       required: [exportType, scope]
       properties:
         exportType: { type: string, enum: [csv, json, md, docx] }
-        scope: { type: string, enum: [invention_registry, project_audit, evidence_bundle] }
+        scope:
+          type: string
+          enum:
+            [
+              invention_registry,
+              project_audit,
+              evidence_bundle,
+              revision_inbox_summary,
+              pending_contribution_revisions,
+              pending_publication_revisions,
+              contradiction_review,
+              weakened_evidence_report,
+              revision_decision_audit,
+            ]
         scopeId: { type: string }
 
     RequestUploadUrlInput:
@@ -2655,6 +2804,7 @@ components:
         reviewedAt: { type: ["string", "null"], format: date-time }
         reviewNotes: { type: ["string", "null"] }
         auditEventId: { type: ["string", "null"] }
+        assignedReviewer: { type: ["string", "null"] }
 
     EvidenceAssessment:
       type: object
@@ -2924,6 +3074,102 @@ components:
         reviewedAt: { type: ["string", "null"], format: date-time }
         reviewNotes: { type: ["string", "null"] }
         auditEventId: { type: ["string", "null"] }
+        assignedReviewer: { type: ["string", "null"] }
+
+    RevisionInboxItem:
+      type: object
+      required: [id, kind, entityId, entityTitle, status, changedFields, unchangedFields, rationale, createdAt, hasContradiction, hasWeakenedEvidence, hasLinkedInventionChange, ageDays, urgency, urgencyReasons]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [contribution, publication] }
+        entityId: { type: string }
+        entityTitle: { type: string }
+        projectId: { type: ["string", "null"] }
+        projectTitle: { type: ["string", "null"] }
+        status: { type: string, enum: [DRAFT, PROPOSED, FOUNDER_REVIEW_REQUIRED, APPROVED, REJECTED, SUPERSEDED] }
+        changedFields: { type: array, items: { type: string } }
+        unchangedFields: { type: array, items: { type: string } }
+        rationale: { type: string }
+        aiAssistanceDisclosure: { type: ["string", "null"] }
+        createdBy: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        reviewedBy: { type: ["string", "null"] }
+        reviewedAt: { type: ["string", "null"], format: date-time }
+        reviewNotes: { type: ["string", "null"] }
+        assignedReviewer: { type: ["string", "null"] }
+        invalidationRecordId: { type: ["string", "null"] }
+        auditEventId: { type: ["string", "null"] }
+        hasContradiction: { type: boolean }
+        hasWeakenedEvidence: { type: boolean }
+        hasLinkedInventionChange: { type: boolean }
+        ageDays: { type: integer }
+        urgency: { type: string, enum: [CRITICAL, HIGH, MEDIUM, LOW] }
+        urgencyReasons: { type: array, items: { type: string } }
+
+    RevisionInboxSummary:
+      type: object
+      required: [totalPending, pendingContributionRevisions, pendingPublicationRevisions, contradictions, weakenedEvidence, overdue, approvedToday, rejectedToday, byUrgency]
+      properties:
+        totalPending: { type: integer }
+        pendingContributionRevisions: { type: integer }
+        pendingPublicationRevisions: { type: integer }
+        contradictions: { type: integer }
+        weakenedEvidence: { type: integer }
+        overdue: { type: integer }
+        approvedToday: { type: integer }
+        rejectedToday: { type: integer }
+        byUrgency:
+          type: object
+          properties:
+            CRITICAL: { type: integer }
+            HIGH: { type: integer }
+            MEDIUM: { type: integer }
+            LOW: { type: integer }
+
+    RevisionInboxItemRef:
+      type: object
+      required: [id, kind]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [contribution, publication] }
+
+    RevisionInboxBulkOutcome:
+      type: object
+      required: [id, kind, ok]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [contribution, publication] }
+        ok: { type: boolean }
+        error: { type: string }
+
+    RevisionInboxBulkResult:
+      type: object
+      required: [succeeded, failed, outcomes]
+      properties:
+        succeeded: { type: integer }
+        failed: { type: integer }
+        outcomes: { type: array, items: { $ref: "#/components/schemas/RevisionInboxBulkOutcome" } }
+
+    RevisionInboxBulkRejectInput:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/RevisionInboxItemRef" } }
+        reviewNotes: { type: string }
+
+    RevisionInboxBulkAssignInput:
+      type: object
+      required: [items, assignee]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/RevisionInboxItemRef" } }
+        assignee: { type: string, minLength: 1 }
+
+    RevisionInboxBulkMarkReviewedInput:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/RevisionInboxItemRef" } }
+        reviewNotes: { type: string }
 
     DissertationPlan:
       type: object
@@ -3003,7 +3249,23 @@ components:
       properties:
         reportType:
           type: string
-          enum: [invention_disclosure, forensic_report, contribution_report, evidence_report, timeline_report, conflict_report, publication_plan, dissertation_plan]
+          enum:
+            [
+              invention_disclosure,
+              forensic_report,
+              contribution_report,
+              evidence_report,
+              timeline_report,
+              conflict_report,
+              publication_plan,
+              dissertation_plan,
+              revision_inbox_summary,
+              pending_contribution_revisions,
+              pending_publication_revisions,
+              contradiction_review,
+              weakened_evidence_report,
+              revision_decision_audit,
+            ]
         scopeId: { type: string }
 
     CodeSymbol:
