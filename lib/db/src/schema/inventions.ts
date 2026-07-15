@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -70,8 +70,17 @@ export const insertInventionSchema = createInsertSchema(inventionsTable).omit(
 export type InsertInvention = z.infer<typeof insertInventionSchema>;
 export type Invention = typeof inventionsTable.$inferSelect;
 
+// Where a candidate row came from. Registry-import rows are exactly as
+// unreviewed as audit-extracted ones — this is provenance only, it never
+// changes how review works or skips founder review.
+export const CANDIDATE_ORIGINS = ["audit_extracted", "registry_import"] as const;
+
 // Unreviewed, machine-proposed inventions surfaced from extraction/forensic
-// audit. Every candidate requires an explicit founder review action.
+// audit, OR rows brought in via a founder-uploaded registry CSV/spreadsheet
+// (see registryImportBatchesTable). Either way, every candidate requires an
+// explicit founder review action before it can become a real `inventions`
+// row — a bulk registry import lands rows here, never directly in
+// `inventions`, preserving the single founder-gated mutation path.
 export const inventionCandidatesTable = pgTable("invention_candidates", {
   id: text("id").primaryKey(),
   projectId: text("project_id"),
@@ -85,6 +94,11 @@ export const inventionCandidatesTable = pgTable("invention_candidates", {
   reviewedBy: text("reviewed_by"),
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
   reviewNotes: text("review_notes"),
+  origin: text("origin").notNull().default("audit_extracted"), // audit_extracted|registry_import
+  portfolioId: text("portfolio_id"), // set only for origin=registry_import
+  originalId: text("original_id"), // declared registry id, e.g. "INV-014"
+  sourceDocument: text("source_document"), // free-text provenance note for the row, e.g. filename/column source
+  importBatchId: text("import_batch_id"), // groups rows from one CSV upload; see registryImportBatchesTable
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -97,3 +111,32 @@ export type InsertInventionCandidate = z.infer<
   typeof insertInventionCandidateSchema
 >;
 export type InventionCandidate = typeof inventionCandidatesTable.$inferSelect;
+
+// One row per CSV/spreadsheet registry-import upload for a declared
+// portfolio (see portfoliosTable). Never mutates `inventions` directly —
+// it only ever produces `invention_candidates` rows (origin=registry_import)
+// that then go through the exact same founder-gated review/promotion path
+// as any audit-extracted candidate. `errors` records exactly which row
+// failed and why, so malformed rows are reported rather than silently
+// dropped or guessed at.
+export const registryImportBatchesTable = pgTable("registry_import_batches", {
+  id: text("id").primaryKey(),
+  portfolioId: text("portfolio_id").notNull(),
+  filename: text("filename").notNull(),
+  uploadedBy: text("uploaded_by").notNull(),
+  totalRows: integer("total_rows").notNull(),
+  importedCount: integer("imported_count").notNull(),
+  failedCount: integer("failed_count").notNull(),
+  errors: text("errors").array(), // one formatted "row N: <reason>" string per failed row
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const insertRegistryImportBatchSchema = createInsertSchema(
+  registryImportBatchesTable,
+).omit({ createdAt: true });
+export type InsertRegistryImportBatch = z.infer<
+  typeof insertRegistryImportBatchSchema
+>;
+export type RegistryImportBatch = typeof registryImportBatchesTable.$inferSelect;

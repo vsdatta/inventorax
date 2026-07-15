@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { db, portfoliosTable } from "@workspace/db";
-import { asc } from "drizzle-orm";
+import { db, portfoliosTable, inventionCandidatesTable } from "@workspace/db";
+import { asc, eq, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
@@ -132,21 +132,32 @@ router.get(
   async (_req: Request, res: Response): Promise<void> => {
     await ensurePortfoliosSeeded();
 
-    const portfolios = await db
-      .select()
-      .from(portfoliosTable)
-      .orderBy(asc(portfoliosTable.name));
+    const [portfolios, importedCounts] = await Promise.all([
+      db.select().from(portfoliosTable).orderBy(asc(portfoliosTable.name)),
+      db
+        .select({
+          portfolioId: inventionCandidatesTable.portfolioId,
+          count: sql<number>`count(*)`,
+        })
+        .from(inventionCandidatesTable)
+        .where(eq(inventionCandidatesTable.origin, "registry_import"))
+        .groupBy(inventionCandidatesTable.portfolioId),
+    ]);
+    const importedCountByPortfolio = new Map(
+      importedCounts.map((r) => [r.portfolioId, Number(r.count)]),
+    );
 
-    // Item-level import/matching lands in a later milestone (bulk registry
-    // import + reconciliation dashboard). Until then every portfolio is
-    // honestly reported as 0 imported/matched rather than fabricated.
+    // importedCount reflects real registry-import rows landed as candidates
+    // (Milestone F2). matchedCount — reconciling those against audit-derived
+    // candidates — is a later refinement (out of scope here), so it's
+    // reported honestly as 0 rather than guessed.
     res.json({
       portfolios: portfolios.map((p) => ({
         id: p.id,
         name: p.name,
         declaredCount: p.declaredCount,
         declaredCountConfirmed: p.declaredCountConfirmed,
-        importedCount: 0,
+        importedCount: importedCountByPortfolio.get(p.id) ?? 0,
         matchedCount: 0,
         relationshipNotes: p.relationshipNotes,
       })),

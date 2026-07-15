@@ -5,6 +5,7 @@
  * InventoraX OS API — the Evidence-Based Research, Invention, Patent-Support, Academic Publishing, Knowledge Graph, and Commercialization Operating System.
  * OpenAPI spec version: 0.1.0
  */
+import type { InventionCandidateOrigin } from './inventionCandidateOrigin';
 
 export interface InventionCandidate {
   id: string;
@@ -24,5 +25,14 @@ export interface InventionCandidate {
   reviewedAt?: Date | null;
   /** @nullable */
   reviewNotes?: string | null;
+  origin?: InventionCandidateOrigin;
+  /** @nullable */
+  portfolioId?: string | null;
+  /** @nullable */
+  originalId?: string | null;
+  /** @nullable */
+  sourceDocument?: string | null;
+  /** @nullable */
+  importBatchId?: string | null;
   createdAt: Date;
 }

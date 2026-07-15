@@ -313,6 +313,14 @@ export interface InventionUpdate {
   locked?: boolean;
 }
 
+export type InventionCandidateOrigin = typeof InventionCandidateOrigin[keyof typeof InventionCandidateOrigin];
+
+
+export const InventionCandidateOrigin = {
+  audit_extracted: 'audit_extracted',
+  registry_import: 'registry_import',
+} as const;
+
 export interface InventionCandidate {
   id: string;
   /** @nullable */
@@ -331,6 +339,15 @@ export interface InventionCandidate {
   reviewedAt?: string | null;
   /** @nullable */
   reviewNotes?: string | null;
+  origin?: InventionCandidateOrigin;
+  /** @nullable */
+  portfolioId?: string | null;
+  /** @nullable */
+  originalId?: string | null;
+  /** @nullable */
+  sourceDocument?: string | null;
+  /** @nullable */
+  importBatchId?: string | null;
   createdAt: string;
 }
 
@@ -360,6 +377,29 @@ export interface CandidateReviewInput {
   title?: string;
   familyId?: string;
   mergeIntoInventionId?: string;
+}
+
+export interface RegistryImportInput {
+  objectPath: string;
+  filename: string;
+}
+
+export interface RegistryImportBatch {
+  id: string;
+  portfolioId: string;
+  filename: string;
+  uploadedBy: string;
+  totalRows: number;
+  importedCount: number;
+  failedCount: number;
+  errors?: string[];
+  createdAt: string;
+}
+
+export interface RegistryImportResult {
+  batch: RegistryImportBatch;
+  imported: InventionCandidate[];
+  errors: string[];
 }
 
 export type ReconciliationMetricsByStatus = {[key: string]: number};

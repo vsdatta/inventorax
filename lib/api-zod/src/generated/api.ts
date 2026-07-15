@@ -853,6 +853,11 @@ export const ListCandidatesResponseItem = zod.object({
   "reviewedBy": zod.string().nullish(),
   "reviewedAt": zod.coerce.date().nullish(),
   "reviewNotes": zod.string().nullish(),
+  "origin": zod.enum(['audit_extracted', 'registry_import']).optional(),
+  "portfolioId": zod.string().nullish(),
+  "originalId": zod.string().nullish(),
+  "sourceDocument": zod.string().nullish(),
+  "importBatchId": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 })
 export const ListCandidatesResponse = zod.array(ListCandidatesResponseItem)
@@ -877,6 +882,11 @@ export const GetCandidateResponse = zod.object({
   "reviewedBy": zod.string().nullish(),
   "reviewedAt": zod.coerce.date().nullish(),
   "reviewNotes": zod.string().nullish(),
+  "origin": zod.enum(['audit_extracted', 'registry_import']).optional(),
+  "portfolioId": zod.string().nullish(),
+  "originalId": zod.string().nullish(),
+  "sourceDocument": zod.string().nullish(),
+  "importBatchId": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 }).and(zod.object({
   "evidence": zod.array(zod.object({
@@ -919,6 +929,11 @@ export const ReviewCandidateResponse = zod.object({
   "reviewedBy": zod.string().nullish(),
   "reviewedAt": zod.coerce.date().nullish(),
   "reviewNotes": zod.string().nullish(),
+  "origin": zod.enum(['audit_extracted', 'registry_import']).optional(),
+  "portfolioId": zod.string().nullish(),
+  "originalId": zod.string().nullish(),
+  "sourceDocument": zod.string().nullish(),
+  "importBatchId": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 })
 
@@ -1086,6 +1101,11 @@ export const GetFounderReviewQueueResponse = zod.object({
   "reviewedBy": zod.string().nullish(),
   "reviewedAt": zod.coerce.date().nullish(),
   "reviewNotes": zod.string().nullish(),
+  "origin": zod.enum(['audit_extracted', 'registry_import']).optional(),
+  "portfolioId": zod.string().nullish(),
+  "originalId": zod.string().nullish(),
+  "sourceDocument": zod.string().nullish(),
+  "importBatchId": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 })).optional(),
   "pendingCandidatesTotal": zod.number(),
@@ -1101,6 +1121,11 @@ export const GetFounderReviewQueueResponse = zod.object({
   "reviewedBy": zod.string().nullish(),
   "reviewedAt": zod.coerce.date().nullish(),
   "reviewNotes": zod.string().nullish(),
+  "origin": zod.enum(['audit_extracted', 'registry_import']).optional(),
+  "portfolioId": zod.string().nullish(),
+  "originalId": zod.string().nullish(),
+  "sourceDocument": zod.string().nullish(),
+  "importBatchId": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 })).optional(),
   "needsEvidenceCandidatesTotal": zod.number(),
@@ -2538,5 +2563,73 @@ export const RequestUploadUrlResponse = zod.object({
   "uploadURL": zod.string(),
   "objectPath": zod.string()
 })
+
+
+/**
+ * @summary Bulk-import a declared portfolio's registry CSV/spreadsheet as review candidates (never as inventions directly)
+ */
+export const ImportPortfolioRegistryParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ImportPortfolioRegistryBody = zod.object({
+  "objectPath": zod.string(),
+  "filename": zod.string()
+})
+
+export const ImportPortfolioRegistryResponse = zod.object({
+  "batch": zod.object({
+  "id": zod.string(),
+  "portfolioId": zod.string(),
+  "filename": zod.string(),
+  "uploadedBy": zod.string(),
+  "totalRows": zod.number(),
+  "importedCount": zod.number(),
+  "failedCount": zod.number(),
+  "errors": zod.array(zod.string()).optional(),
+  "createdAt": zod.coerce.date()
+}),
+  "imported": zod.array(zod.object({
+  "id": zod.string(),
+  "projectId": zod.string().nullish(),
+  "sourceId": zod.string().nullish(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "rationale": zod.string().nullish(),
+  "similarInventionIds": zod.array(zod.string()).optional(),
+  "status": zod.string(),
+  "reviewedBy": zod.string().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "reviewNotes": zod.string().nullish(),
+  "origin": zod.enum(['audit_extracted', 'registry_import']).optional(),
+  "portfolioId": zod.string().nullish(),
+  "originalId": zod.string().nullish(),
+  "sourceDocument": zod.string().nullish(),
+  "importBatchId": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})),
+  "errors": zod.array(zod.string())
+})
+
+
+/**
+ * @summary List past registry-import batches for a portfolio
+ */
+export const ListRegistryImportBatchesParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ListRegistryImportBatchesResponseItem = zod.object({
+  "id": zod.string(),
+  "portfolioId": zod.string(),
+  "filename": zod.string(),
+  "uploadedBy": zod.string(),
+  "totalRows": zod.number(),
+  "importedCount": zod.number(),
+  "failedCount": zod.number(),
+  "errors": zod.array(zod.string()).optional(),
+  "createdAt": zod.coerce.date()
+})
+export const ListRegistryImportBatchesResponse = zod.array(ListRegistryImportBatchesResponseItem)
 
 

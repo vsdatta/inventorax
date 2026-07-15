@@ -1576,6 +1576,49 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/RequestUploadUrlResult" }
 
+  /portfolios/{id}/registry-import:
+    post:
+      operationId: importPortfolioRegistry
+      tags: [portfolios]
+      summary: Bulk-import a declared portfolio's registry CSV/spreadsheet as review candidates (never as inventions directly)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegistryImportInput" }
+      responses:
+        "200":
+          description: Import result — successfully-imported candidates plus any per-row errors
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RegistryImportResult" }
+        "404":
+          description: Portfolio not found
+
+  /portfolios/{id}/registry-import-batches:
+    get:
+      operationId: listRegistryImportBatches
+      tags: [portfolios]
+      summary: List past registry-import batches for a portfolio
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Import batches
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/RegistryImportBatch" }
+
 components:
   schemas:
     HealthStatus:
@@ -1796,6 +1839,11 @@ components:
         reviewedBy: { type: ["string", "null"] }
         reviewedAt: { type: ["string", "null"], format: date-time }
         reviewNotes: { type: ["string", "null"] }
+        origin: { type: string, enum: [audit_extracted, registry_import] }
+        portfolioId: { type: ["string", "null"] }
+        originalId: { type: ["string", "null"] }
+        sourceDocument: { type: ["string", "null"] }
+        importBatchId: { type: ["string", "null"] }
         createdAt: { type: string, format: date-time }
 
     InventionCandidateDetail:
@@ -1819,6 +1867,41 @@ components:
         title: { type: string }
         familyId: { type: string }
         mergeIntoInventionId: { type: string }
+
+    RegistryImportInput:
+      type: object
+      required: [objectPath, filename]
+      properties:
+        objectPath: { type: string }
+        filename: { type: string }
+
+    RegistryImportBatch:
+      type: object
+      required: [id, portfolioId, filename, uploadedBy, totalRows, importedCount, failedCount, createdAt]
+      properties:
+        id: { type: string }
+        portfolioId: { type: string }
+        filename: { type: string }
+        uploadedBy: { type: string }
+        totalRows: { type: integer }
+        importedCount: { type: integer }
+        failedCount: { type: integer }
+        errors:
+          type: array
+          items: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    RegistryImportResult:
+      type: object
+      required: [batch, imported, errors]
+      properties:
+        batch: { $ref: "#/components/schemas/RegistryImportBatch" }
+        imported:
+          type: array
+          items: { $ref: "#/components/schemas/InventionCandidate" }
+        errors:
+          type: array
+          items: { type: string }
 
     EvidenceItem:
       type: object

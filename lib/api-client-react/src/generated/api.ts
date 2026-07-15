@@ -88,6 +88,9 @@ import type {
   PublicationCandidateInput,
   PublicationCandidateUpdateInput,
   ReconciliationMetrics,
+  RegistryImportBatch,
+  RegistryImportInput,
+  RegistryImportResult,
   RequestUploadUrlInput,
   RequestUploadUrlResult,
   RerunOptions,
@@ -6510,4 +6513,153 @@ export const useRequestUploadUrl = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getRequestUploadUrlMutationOptions(options));
     }
+
+export const getImportPortfolioRegistryUrl = (id: string,) => {
+
+
+
+
+  return `/api/portfolios/${id}/registry-import`
+}
+
+/**
+ * @summary Bulk-import a declared portfolio's registry CSV/spreadsheet as review candidates (never as inventions directly)
+ */
+export const importPortfolioRegistry = async (id: string,
+    registryImportInput: RegistryImportInput, options?: RequestInit): Promise<RegistryImportResult> => {
+
+  return customFetch<RegistryImportResult>(getImportPortfolioRegistryUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(registryImportInput)
+  }
+);}
+
+
+
+
+
+export const getImportPortfolioRegistryMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importPortfolioRegistry>>, TError,{id: string;data: BodyType<RegistryImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importPortfolioRegistry>>, TError,{id: string;data: BodyType<RegistryImportInput>}, TContext> => {
+
+const mutationKey = ['importPortfolioRegistry'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importPortfolioRegistry>>, {id: string;data: BodyType<RegistryImportInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  importPortfolioRegistry(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportPortfolioRegistryMutationResult = NonNullable<Awaited<ReturnType<typeof importPortfolioRegistry>>>
+    export type ImportPortfolioRegistryMutationBody = BodyType<RegistryImportInput>
+    export type ImportPortfolioRegistryMutationError = ErrorType<void>
+
+    /**
+ * @summary Bulk-import a declared portfolio's registry CSV/spreadsheet as review candidates (never as inventions directly)
+ */
+export const useImportPortfolioRegistry = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importPortfolioRegistry>>, TError,{id: string;data: BodyType<RegistryImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof importPortfolioRegistry>>,
+        TError,
+        {id: string;data: BodyType<RegistryImportInput>},
+        TContext
+      > => {
+      return useMutation(getImportPortfolioRegistryMutationOptions(options));
+    }
+
+export const getListRegistryImportBatchesUrl = (id: string,) => {
+
+
+
+
+  return `/api/portfolios/${id}/registry-import-batches`
+}
+
+/**
+ * @summary List past registry-import batches for a portfolio
+ */
+export const listRegistryImportBatches = async (id: string, options?: RequestInit): Promise<RegistryImportBatch[]> => {
+
+  return customFetch<RegistryImportBatch[]>(getListRegistryImportBatchesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListRegistryImportBatchesQueryKey = (id: string,) => {
+    return [
+    `/api/portfolios/${id}/registry-import-batches`
+    ] as const;
+    }
+
+
+export const getListRegistryImportBatchesQueryOptions = <TData = Awaited<ReturnType<typeof listRegistryImportBatches>>, TError = ErrorType<unknown>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRegistryImportBatches>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRegistryImportBatchesQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRegistryImportBatches>>> = ({ signal }) => listRegistryImportBatches(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRegistryImportBatches>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListRegistryImportBatchesQueryResult = NonNullable<Awaited<ReturnType<typeof listRegistryImportBatches>>>
+export type ListRegistryImportBatchesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List past registry-import batches for a portfolio
+ */
+
+export function useListRegistryImportBatches<TData = Awaited<ReturnType<typeof listRegistryImportBatches>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRegistryImportBatches>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListRegistryImportBatchesQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
