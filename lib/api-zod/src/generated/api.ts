@@ -3371,6 +3371,320 @@ export const ReopenNotificationResponse = zod.object({
 
 
 /**
+ * @summary "My Jobs" (default) or "Workspace Jobs" (`scope=all`, FOUNDER/ADMIN only). Reviewers additionally see jobs for projects with a FOUNDER_REVIEW_REQUIRED revision in their own domain.
+ */
+export const listJobRunsQueryScopeDefault = `mine`;
+
+export const ListJobRunsQueryParams = zod.object({
+  "scope": zod.enum(['mine', 'all']).default(listJobRunsQueryScopeDefault),
+  "projectId": zod.coerce.string().optional()
+})
+
+export const listJobRunsResponseProgressPercentMin = 0;
+export const listJobRunsResponseProgressPercentMax = 100;
+
+
+
+export const ListJobRunsResponseItem = zod.object({
+  "id": zod.string(),
+  "projectId": zod.string(),
+  "sourceId": zod.string(),
+  "initiatedBy": zod.string().describe('Clerk user id, or \"SYSTEM\"\/\"UNKNOWN\" for system\/backfilled runs'),
+  "initiatedAt": zod.coerce.date(),
+  "analysisMode": zod.enum(['full_rebuild', 'changes_only', 're_evaluate']),
+  "status": zod.enum(['QUEUED', 'RUNNING', 'PAUSED', 'COMPLETED', 'COMPLETED_WITH_WARNINGS', 'FAILED', 'CANCELLED']),
+  "currentPhase": zod.string().nullish(),
+  "lastCompletedPhase": zod.string().nullish(),
+  "progressPercent": zod.number().min(listJobRunsResponseProgressPercentMin).max(listJobRunsResponseProgressPercentMax),
+  "pauseRequested": zod.boolean(),
+  "cancelRequested": zod.boolean(),
+  "retryOfJobRunId": zod.string().nullish(),
+  "resumedFromJobRunId": zod.string().nullish(),
+  "startedAt": zod.coerce.date().nullish(),
+  "completedAt": zod.coerce.date().nullish(),
+  "failedAt": zod.coerce.date().nullish(),
+  "pausedAt": zod.coerce.date().nullish(),
+  "cancelledAt": zod.coerce.date().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "warningCount": zod.number().optional(),
+  "filesProcessed": zod.number().nullish(),
+  "filesSkipped": zod.number().nullish(),
+  "evidenceCreated": zod.number().optional(),
+  "candidatesCreated": zod.number().optional(),
+  "revisionsCreated": zod.number().optional(),
+  "reportObjectPath": zod.string().nullish(),
+  "auditEventId": zod.string().nullish(),
+  "backfilled": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('One execution attempt against a project. A project can accumulate several job_run rows over its life (original run, a paused\/resumed continuation, a retried failed stage) — each individually attributable to whoever started\/controlled it.')
+export const ListJobRunsResponse = zod.array(ListJobRunsResponseItem)
+
+
+/**
+ * @summary Get a single job run by id
+ */
+export const GetJobRunParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const getJobRunResponseProgressPercentMin = 0;
+export const getJobRunResponseProgressPercentMax = 100;
+
+
+
+export const GetJobRunResponse = zod.object({
+  "id": zod.string(),
+  "projectId": zod.string(),
+  "sourceId": zod.string(),
+  "initiatedBy": zod.string().describe('Clerk user id, or \"SYSTEM\"\/\"UNKNOWN\" for system\/backfilled runs'),
+  "initiatedAt": zod.coerce.date(),
+  "analysisMode": zod.enum(['full_rebuild', 'changes_only', 're_evaluate']),
+  "status": zod.enum(['QUEUED', 'RUNNING', 'PAUSED', 'COMPLETED', 'COMPLETED_WITH_WARNINGS', 'FAILED', 'CANCELLED']),
+  "currentPhase": zod.string().nullish(),
+  "lastCompletedPhase": zod.string().nullish(),
+  "progressPercent": zod.number().min(getJobRunResponseProgressPercentMin).max(getJobRunResponseProgressPercentMax),
+  "pauseRequested": zod.boolean(),
+  "cancelRequested": zod.boolean(),
+  "retryOfJobRunId": zod.string().nullish(),
+  "resumedFromJobRunId": zod.string().nullish(),
+  "startedAt": zod.coerce.date().nullish(),
+  "completedAt": zod.coerce.date().nullish(),
+  "failedAt": zod.coerce.date().nullish(),
+  "pausedAt": zod.coerce.date().nullish(),
+  "cancelledAt": zod.coerce.date().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "warningCount": zod.number().optional(),
+  "filesProcessed": zod.number().nullish(),
+  "filesSkipped": zod.number().nullish(),
+  "evidenceCreated": zod.number().optional(),
+  "candidatesCreated": zod.number().optional(),
+  "revisionsCreated": zod.number().optional(),
+  "reportObjectPath": zod.string().nullish(),
+  "auditEventId": zod.string().nullish(),
+  "backfilled": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('One execution attempt against a project. A project can accumulate several job_run rows over its life (original run, a paused\/resumed continuation, a retried failed stage) — each individually attributable to whoever started\/controlled it.')
+
+
+/**
+ * @summary Full append-only audit trail for a job run and its underlying project
+ */
+export const GetJobRunAuditTrailParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetJobRunAuditTrailResponseItem = zod.object({
+  "id": zod.string(),
+  "actorUserId": zod.string().nullish(),
+  "action": zod.string(),
+  "entityType": zod.string(),
+  "entityId": zod.string().nullish(),
+  "metadata": zod.unknown().optional(),
+  "createdAt": zod.coerce.date()
+})
+export const GetJobRunAuditTrailResponse = zod.array(GetJobRunAuditTrailResponseItem)
+
+
+/**
+ * @summary Cooperatively requests a pause — takes effect at the next phase boundary, never mid-operation. FOUNDER/ADMIN may pause any job; others may only pause a job they initiated.
+ */
+export const PauseJobRunParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const pauseJobRunResponseProgressPercentMin = 0;
+export const pauseJobRunResponseProgressPercentMax = 100;
+
+
+
+export const PauseJobRunResponse = zod.object({
+  "id": zod.string(),
+  "projectId": zod.string(),
+  "sourceId": zod.string(),
+  "initiatedBy": zod.string().describe('Clerk user id, or \"SYSTEM\"\/\"UNKNOWN\" for system\/backfilled runs'),
+  "initiatedAt": zod.coerce.date(),
+  "analysisMode": zod.enum(['full_rebuild', 'changes_only', 're_evaluate']),
+  "status": zod.enum(['QUEUED', 'RUNNING', 'PAUSED', 'COMPLETED', 'COMPLETED_WITH_WARNINGS', 'FAILED', 'CANCELLED']),
+  "currentPhase": zod.string().nullish(),
+  "lastCompletedPhase": zod.string().nullish(),
+  "progressPercent": zod.number().min(pauseJobRunResponseProgressPercentMin).max(pauseJobRunResponseProgressPercentMax),
+  "pauseRequested": zod.boolean(),
+  "cancelRequested": zod.boolean(),
+  "retryOfJobRunId": zod.string().nullish(),
+  "resumedFromJobRunId": zod.string().nullish(),
+  "startedAt": zod.coerce.date().nullish(),
+  "completedAt": zod.coerce.date().nullish(),
+  "failedAt": zod.coerce.date().nullish(),
+  "pausedAt": zod.coerce.date().nullish(),
+  "cancelledAt": zod.coerce.date().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "warningCount": zod.number().optional(),
+  "filesProcessed": zod.number().nullish(),
+  "filesSkipped": zod.number().nullish(),
+  "evidenceCreated": zod.number().optional(),
+  "candidatesCreated": zod.number().optional(),
+  "revisionsCreated": zod.number().optional(),
+  "reportObjectPath": zod.string().nullish(),
+  "auditEventId": zod.string().nullish(),
+  "backfilled": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('One execution attempt against a project. A project can accumulate several job_run rows over its life (original run, a paused\/resumed continuation, a retried failed stage) — each individually attributable to whoever started\/controlled it.')
+
+
+/**
+ * @summary Cooperatively requests a cancel (or cancels immediately if the job is QUEUED or already PAUSED). Never deletes completed output/history.
+ */
+export const CancelJobRunParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const cancelJobRunResponseProgressPercentMin = 0;
+export const cancelJobRunResponseProgressPercentMax = 100;
+
+
+
+export const CancelJobRunResponse = zod.object({
+  "id": zod.string(),
+  "projectId": zod.string(),
+  "sourceId": zod.string(),
+  "initiatedBy": zod.string().describe('Clerk user id, or \"SYSTEM\"\/\"UNKNOWN\" for system\/backfilled runs'),
+  "initiatedAt": zod.coerce.date(),
+  "analysisMode": zod.enum(['full_rebuild', 'changes_only', 're_evaluate']),
+  "status": zod.enum(['QUEUED', 'RUNNING', 'PAUSED', 'COMPLETED', 'COMPLETED_WITH_WARNINGS', 'FAILED', 'CANCELLED']),
+  "currentPhase": zod.string().nullish(),
+  "lastCompletedPhase": zod.string().nullish(),
+  "progressPercent": zod.number().min(cancelJobRunResponseProgressPercentMin).max(cancelJobRunResponseProgressPercentMax),
+  "pauseRequested": zod.boolean(),
+  "cancelRequested": zod.boolean(),
+  "retryOfJobRunId": zod.string().nullish(),
+  "resumedFromJobRunId": zod.string().nullish(),
+  "startedAt": zod.coerce.date().nullish(),
+  "completedAt": zod.coerce.date().nullish(),
+  "failedAt": zod.coerce.date().nullish(),
+  "pausedAt": zod.coerce.date().nullish(),
+  "cancelledAt": zod.coerce.date().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "warningCount": zod.number().optional(),
+  "filesProcessed": zod.number().nullish(),
+  "filesSkipped": zod.number().nullish(),
+  "evidenceCreated": zod.number().optional(),
+  "candidatesCreated": zod.number().optional(),
+  "revisionsCreated": zod.number().optional(),
+  "reportObjectPath": zod.string().nullish(),
+  "auditEventId": zod.string().nullish(),
+  "backfilled": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('One execution attempt against a project. A project can accumulate several job_run rows over its life (original run, a paused\/resumed continuation, a retried failed stage) — each individually attributable to whoever started\/controlled it.')
+
+
+/**
+ * @summary Resumes a PAUSED job run: creates a new job_run row continuing the same project from its checkpoint (the paused row is preserved, immutable). Only valid on PAUSED jobs.
+ */
+export const ResumeJobRunParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const resumeJobRunResponseProgressPercentMin = 0;
+export const resumeJobRunResponseProgressPercentMax = 100;
+
+
+
+export const ResumeJobRunResponse = zod.object({
+  "id": zod.string(),
+  "projectId": zod.string(),
+  "sourceId": zod.string(),
+  "initiatedBy": zod.string().describe('Clerk user id, or \"SYSTEM\"\/\"UNKNOWN\" for system\/backfilled runs'),
+  "initiatedAt": zod.coerce.date(),
+  "analysisMode": zod.enum(['full_rebuild', 'changes_only', 're_evaluate']),
+  "status": zod.enum(['QUEUED', 'RUNNING', 'PAUSED', 'COMPLETED', 'COMPLETED_WITH_WARNINGS', 'FAILED', 'CANCELLED']),
+  "currentPhase": zod.string().nullish(),
+  "lastCompletedPhase": zod.string().nullish(),
+  "progressPercent": zod.number().min(resumeJobRunResponseProgressPercentMin).max(resumeJobRunResponseProgressPercentMax),
+  "pauseRequested": zod.boolean(),
+  "cancelRequested": zod.boolean(),
+  "retryOfJobRunId": zod.string().nullish(),
+  "resumedFromJobRunId": zod.string().nullish(),
+  "startedAt": zod.coerce.date().nullish(),
+  "completedAt": zod.coerce.date().nullish(),
+  "failedAt": zod.coerce.date().nullish(),
+  "pausedAt": zod.coerce.date().nullish(),
+  "cancelledAt": zod.coerce.date().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "warningCount": zod.number().optional(),
+  "filesProcessed": zod.number().nullish(),
+  "filesSkipped": zod.number().nullish(),
+  "evidenceCreated": zod.number().optional(),
+  "candidatesCreated": zod.number().optional(),
+  "revisionsCreated": zod.number().optional(),
+  "reportObjectPath": zod.string().nullish(),
+  "auditEventId": zod.string().nullish(),
+  "backfilled": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('One execution attempt against a project. A project can accumulate several job_run rows over its life (original run, a paused\/resumed continuation, a retried failed stage) — each individually attributable to whoever started\/controlled it.')
+
+
+/**
+ * @summary Retries a FAILED job run's remaining stage when checkpoint-compatible (creates a new job_run row); otherwise responds 409 recommending a Full Rebuild instead.
+ */
+export const RetryJobRunParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const retryJobRunResponseProgressPercentMin = 0;
+export const retryJobRunResponseProgressPercentMax = 100;
+
+
+
+export const RetryJobRunResponse = zod.object({
+  "id": zod.string(),
+  "projectId": zod.string(),
+  "sourceId": zod.string(),
+  "initiatedBy": zod.string().describe('Clerk user id, or \"SYSTEM\"\/\"UNKNOWN\" for system\/backfilled runs'),
+  "initiatedAt": zod.coerce.date(),
+  "analysisMode": zod.enum(['full_rebuild', 'changes_only', 're_evaluate']),
+  "status": zod.enum(['QUEUED', 'RUNNING', 'PAUSED', 'COMPLETED', 'COMPLETED_WITH_WARNINGS', 'FAILED', 'CANCELLED']),
+  "currentPhase": zod.string().nullish(),
+  "lastCompletedPhase": zod.string().nullish(),
+  "progressPercent": zod.number().min(retryJobRunResponseProgressPercentMin).max(retryJobRunResponseProgressPercentMax),
+  "pauseRequested": zod.boolean(),
+  "cancelRequested": zod.boolean(),
+  "retryOfJobRunId": zod.string().nullish(),
+  "resumedFromJobRunId": zod.string().nullish(),
+  "startedAt": zod.coerce.date().nullish(),
+  "completedAt": zod.coerce.date().nullish(),
+  "failedAt": zod.coerce.date().nullish(),
+  "pausedAt": zod.coerce.date().nullish(),
+  "cancelledAt": zod.coerce.date().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "warningCount": zod.number().optional(),
+  "filesProcessed": zod.number().nullish(),
+  "filesSkipped": zod.number().nullish(),
+  "evidenceCreated": zod.number().optional(),
+  "candidatesCreated": zod.number().optional(),
+  "revisionsCreated": zod.number().optional(),
+  "reportObjectPath": zod.string().nullish(),
+  "auditEventId": zod.string().nullish(),
+  "backfilled": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('One execution attempt against a project. A project can accumulate several job_run rows over its life (original run, a paused\/resumed continuation, a retried failed stage) — each individually attributable to whoever started\/controlled it.')
+
+
+/**
+ * @summary FOUNDER-only — idempotently creates job_run rows for historical projects that predate this feature
+ */
+export const BackfillJobRunsResponse = zod.object({
+  "created": zod.number(),
+  "skipped": zod.number()
+})
+
+
+/**
  * @summary Per-portfolio reconciliation breakdown — declared vs imported vs unique vs verified vs implemented vs duplicate, plus next action and confidence
  */
 export const GetPortfolioReconciliationResponse = zod.object({

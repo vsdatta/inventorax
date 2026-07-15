@@ -39,6 +39,7 @@ import { FounderReviewPage } from '@/pages/founder-review';
 import { InventionFamiliesPage } from '@/pages/invention-families';
 import { PortfolioReconciliationPage } from '@/pages/portfolio-reconciliation';
 import { RevisionInboxPage } from '@/pages/revision-inbox';
+import { JobsPage } from '@/pages/jobs';
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -161,6 +162,7 @@ function AuthenticatedApp() {
         <Route path="/" component={DashboardPage} />
         <Route path="/sources" component={SourceVaultPage} />
         <Route path="/projects" component={ProjectAuditsPage} />
+        <Route path="/jobs" component={JobsPage} />
         <Route path="/projects/:id" component={ProjectDetailPage} />
         <Route path="/candidates" component={CandidateReviewPage} />
         <Route path="/inventions" component={InventionRegistryPage} />

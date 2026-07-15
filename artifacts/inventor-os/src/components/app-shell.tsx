@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   PieChart,
   Inbox,
+  ListTodo,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useGetRevisionInboxSummary } from '@workspace/api-client-react';
@@ -31,6 +32,7 @@ const NAV_ITEMS = [
   { href: '/', label: 'Analyze & Build', icon: LayoutDashboard },
   { href: '/sources', label: 'Source Vault', icon: FolderArchive },
   { href: '/projects', label: 'Project Audits', icon: FileSearch2 },
+  { href: '/jobs', label: 'Jobs', icon: ListTodo },
   { href: '/candidates', label: 'Review Queue', icon: ListChecks },
   { href: '/inventions', label: 'Invention Registry', icon: BookMarked },
   { href: '/knowledge-graph', label: 'Knowledge Graph', icon: Share2 },

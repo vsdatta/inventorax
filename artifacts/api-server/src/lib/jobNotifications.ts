@@ -12,6 +12,10 @@ export interface EmitJobNotificationParams {
   auditEvent: AuditEvent;
   outcome: JobOutcome;
   errorMessage?: string | null;
+  /** The job_run row this transition belongs to — see jobRunControl.ts. */
+  jobRunId?: string;
+  /** Who started the run ("SYSTEM"/"UNKNOWN" for system/backfilled runs). */
+  initiatedBy?: string;
 }
 
 /**
@@ -21,21 +25,33 @@ export interface EmitJobNotificationParams {
  * produced founder-review-required revisions, since that's the event they
  * care about (see roles-and-ownership section of the notification spec).
  *
- * KNOWN LIMITATION: the schema has no per-project ownership/initiator
- * column (single shared workspace + global roles — see memory:
- * requireRole-implicit-founder / the roles.ts doc comment), so CONTRIBUTOR
- * and VIEWER cannot be scoped to "jobs they initiated" today. They receive
- * no job-completion notifications until initiator tracking exists.
+ * Initiator tracking (job_runs.initiatedBy) closes the gap this comment
+ * used to document: the initiator is now always added to the recipient
+ * set below (deduplicated against FOUNDER/ADMIN/reviewers so a founder who
+ * starts their own job never gets two rows for the same transition), even
+ * when they hold CONTRIBUTOR/VIEWER — the whole point of ownership is that
+ * whoever started a job hears about it regardless of role.
  */
 const OPERATIONAL_ROLES = ["FOUNDER", "ADMIN"] as const;
 const REVIEWER_ROLES = ["RESEARCH_REVIEWER", "PATENT_REVIEWER", "ACADEMIC_REVIEWER"] as const;
 
-async function recipientsFor(reviewRequired: boolean): Promise<string[]> {
+async function recipientsFor(reviewRequired: boolean, initiatedBy?: string): Promise<string[]> {
   const allUsers = await db.select().from(usersTable);
   const allowed: readonly string[] = reviewRequired
     ? [...OPERATIONAL_ROLES, ...REVIEWER_ROLES]
     : OPERATIONAL_ROLES;
-  return allUsers.filter((u) => allowed.includes((u.role ?? "").toUpperCase())).map((u) => u.id);
+  const roleRecipients = allUsers
+    .filter((u) => allowed.includes((u.role ?? "").toUpperCase()))
+    .map((u) => u.id);
+  const recipients = new Set(roleRecipients);
+  // SYSTEM/UNKNOWN are not real user ids — never insert them as a
+  // notification recipient (that would 401 every downstream query scoped
+  // by recipientUserId, and there is no such user to notify anyway).
+  if (initiatedBy && initiatedBy !== "SYSTEM" && initiatedBy !== "UNKNOWN") {
+    const initiatorExists = allUsers.some((u) => u.id === initiatedBy);
+    if (initiatorExists) recipients.add(initiatedBy);
+  }
+  return [...recipients];
 }
 
 function buildMessage(params: {
@@ -81,7 +97,7 @@ function buildMessage(params: {
  * idempotency (see notifications.ts schema doc) holds.
  */
 export async function emitJobCompletionNotification(params: EmitJobNotificationParams): Promise<void> {
-  const { project, auditEvent, outcome, errorMessage } = params;
+  const { project, auditEvent, outcome, errorMessage, jobRunId, initiatedBy } = params;
 
   let founderReviewCount = 0;
   let reviewCriticalCount = 0;
@@ -144,10 +160,25 @@ export async function emitJobCompletionNotification(params: EmitJobNotificationP
     reportObjectPath: project.reportObjectPath ?? null,
     errorMessage: errorMessage ?? null,
     rejectionReason: project.rejectionReason ?? null,
+    jobRunId: jobRunId ?? null,
+    initiatedBy: initiatedBy ?? null,
+    currentPhase: project.currentPhase ?? null,
+    resumeAvailable: outcome === "paused",
+    retryAvailable: outcome === "failed",
+    progressPercent: outcome === "paused" || outcome === "cancelled" ? project.completedBatches && project.totalBatches
+      ? Math.round((project.completedBatches / project.totalBatches) * 100)
+      : null : null,
     message,
   };
 
-  const recipients = await recipientsFor(reviewRequired);
+  // Re-keyed to recipientUserId + jobRunId + this exact terminal transition
+  // (falling back to the audit event id when no job_run is available, e.g.
+  // very old call sites) — see notifications.ts schema doc + memory:
+  // change-set-reused-audit-event for why the audit event id alone was the
+  // prior idempotency anchor.
+  const transitionKey = jobRunId ? `${jobRunId}:${eventType}` : auditEvent.id;
+
+  const recipients = await recipientsFor(reviewRequired, initiatedBy);
   if (recipients.length === 0) return;
 
   const rows = recipients.map((recipientUserId) => ({
@@ -156,9 +187,10 @@ export async function emitJobCompletionNotification(params: EmitJobNotificationP
     eventType,
     projectId: project.id,
     sourceId: project.sourceId,
+    jobRunId: jobRunId ?? null,
     auditEventId: auditEvent.id,
     payload,
-    dedupeKey: `${auditEvent.id}:${recipientUserId}`,
+    dedupeKey: `${transitionKey}:${recipientUserId}`,
   }));
 
   await db.insert(notificationsTable).values(rows).onConflictDoNothing({

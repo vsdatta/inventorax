@@ -2193,6 +2193,188 @@ paths:
         "404":
           description: Not found, or not owned by the calling user
 
+  /job-runs:
+    get:
+      operationId: listJobRuns
+      tags: [jobRuns]
+      summary: >-
+        "My Jobs" (default) or "Workspace Jobs" (`scope=all`, FOUNDER/ADMIN
+        only). Reviewers additionally see jobs for projects with a
+        FOUNDER_REVIEW_REQUIRED revision in their own domain.
+      parameters:
+        - name: scope
+          in: query
+          schema: { type: string, enum: [mine, all], default: mine }
+        - name: projectId
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Job runs, newest first
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/JobRun" } }
+        "403":
+          description: scope=all requested by a non-FOUNDER/ADMIN role
+
+  /job-runs/{id}:
+    get:
+      operationId: getJobRun
+      tags: [jobRuns]
+      summary: Get a single job run by id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Job run
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobRun" }
+        "404":
+          description: Not found
+
+  /job-runs/{id}/audit-trail:
+    get:
+      operationId: getJobRunAuditTrail
+      tags: [jobRuns]
+      summary: Full append-only audit trail for a job run and its underlying project
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Audit events, oldest first
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AuditEvent" } }
+        "404":
+          description: Not found
+
+  /job-runs/{id}/pause:
+    post:
+      operationId: pauseJobRun
+      tags: [jobRuns]
+      summary: >-
+        Cooperatively requests a pause — takes effect at the next phase
+        boundary, never mid-operation. FOUNDER/ADMIN may pause any job;
+        others may only pause a job they initiated.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Pause requested
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobRun" }
+        "403":
+          description: Not your job, and you are not FOUNDER/ADMIN
+        "404":
+          description: Not found
+        "409":
+          description: Job is not in a pausable status
+
+  /job-runs/{id}/cancel:
+    post:
+      operationId: cancelJobRun
+      tags: [jobRuns]
+      summary: >-
+        Cooperatively requests a cancel (or cancels immediately if the job
+        is QUEUED or already PAUSED). Never deletes completed output/history.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Cancelled or cancel requested
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobRun" }
+        "403":
+          description: Not your job, and you are not FOUNDER/ADMIN
+        "404":
+          description: Not found
+        "409":
+          description: Job is already in a terminal status
+
+  /job-runs/{id}/resume:
+    post:
+      operationId: resumeJobRun
+      tags: [jobRuns]
+      summary: >-
+        Resumes a PAUSED job run: creates a new job_run row continuing the
+        same project from its checkpoint (the paused row is preserved,
+        immutable). Only valid on PAUSED jobs.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "201":
+          description: New job run created and resumed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobRun" }
+        "403":
+          description: Not your job, and you are not FOUNDER/ADMIN
+        "404":
+          description: Not found
+        "409":
+          description: Job is not PAUSED
+
+  /job-runs/{id}/retry:
+    post:
+      operationId: retryJobRun
+      tags: [jobRuns]
+      summary: >-
+        Retries a FAILED job run's remaining stage when checkpoint-compatible
+        (creates a new job_run row); otherwise responds 409 recommending a
+        Full Rebuild instead.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "201":
+          description: New job run created and retried
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobRun" }
+        "403":
+          description: Not your job, and you are not FOUNDER/ADMIN
+        "404":
+          description: Not found
+        "409":
+          description: Job is not FAILED, or not checkpoint-compatible for a stage retry
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobRunRetryRejection" }
+
+  /job-runs/backfill:
+    post:
+      operationId: backfillJobRuns
+      tags: [jobRuns]
+      summary: FOUNDER-only — idempotently creates job_run rows for historical projects that predate this feature
+      responses:
+        "200":
+          description: Backfill result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobRunBackfillResult" }
+        "403":
+          description: Not FOUNDER
+
   /portfolios/reconciliation:
     get:
       operationId: getPortfolioReconciliation
@@ -3290,6 +3472,66 @@ components:
       required: [updated]
       properties:
         updated: { type: integer }
+
+    JobRunStatus:
+      type: string
+      enum: [QUEUED, RUNNING, PAUSED, COMPLETED, COMPLETED_WITH_WARNINGS, FAILED, CANCELLED]
+
+    JobRun:
+      type: object
+      description: >-
+        One execution attempt against a project. A project can accumulate
+        several job_run rows over its life (original run, a paused/resumed
+        continuation, a retried failed stage) — each individually
+        attributable to whoever started/controlled it.
+      required: [id, projectId, sourceId, initiatedBy, initiatedAt, analysisMode, status, progressPercent, pauseRequested, cancelRequested, backfilled, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        projectId: { type: string }
+        sourceId: { type: string }
+        initiatedBy: { type: string, description: 'Clerk user id, or "SYSTEM"/"UNKNOWN" for system/backfilled runs' }
+        initiatedAt: { type: string, format: date-time }
+        analysisMode: { type: string, enum: [full_rebuild, changes_only, re_evaluate] }
+        status: { $ref: "#/components/schemas/JobRunStatus" }
+        currentPhase: { type: ["string", "null"] }
+        lastCompletedPhase: { type: ["string", "null"] }
+        progressPercent: { type: integer, minimum: 0, maximum: 100 }
+        pauseRequested: { type: boolean }
+        cancelRequested: { type: boolean }
+        retryOfJobRunId: { type: ["string", "null"] }
+        resumedFromJobRunId: { type: ["string", "null"] }
+        startedAt: { type: ["string", "null"], format: date-time }
+        completedAt: { type: ["string", "null"], format: date-time }
+        failedAt: { type: ["string", "null"], format: date-time }
+        pausedAt: { type: ["string", "null"], format: date-time }
+        cancelledAt: { type: ["string", "null"], format: date-time }
+        errorMessage: { type: ["string", "null"] }
+        warningCount: { type: integer }
+        filesProcessed: { type: ["integer", "null"] }
+        filesSkipped: { type: ["integer", "null"] }
+        evidenceCreated: { type: integer }
+        candidatesCreated: { type: integer }
+        revisionsCreated: { type: integer }
+        reportObjectPath: { type: ["string", "null"] }
+        auditEventId: { type: ["string", "null"] }
+        backfilled: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    JobRunRetryRejection:
+      type: object
+      required: [error, recommendation]
+      properties:
+        error: { type: string }
+        recommendation: { type: string, enum: [full_rebuild, reupload_or_reevaluate] }
+        lastCompletedPhase: { type: ["string", "null"] }
+
+    JobRunBackfillResult:
+      type: object
+      required: [created, skipped]
+      properties:
+        created: { type: integer }
+        skipped: { type: integer }
 
     RevisionInboxItem:
       type: object

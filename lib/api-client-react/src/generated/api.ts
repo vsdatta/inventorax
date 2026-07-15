@@ -72,6 +72,9 @@ import type {
   InventionFamiliesResult,
   InventionReadinessSummary,
   InventionUpdate,
+  JobRun,
+  JobRunBackfillResult,
+  JobRunRetryRejection,
   ListAuditEventsParams,
   ListCandidatesParams,
   ListCitationsParams,
@@ -81,6 +84,7 @@ import type {
   ListEvidenceAssessmentsParams,
   ListEvidenceParams,
   ListInventionsParams,
+  ListJobRunsParams,
   ListNotificationsParams,
   ListResearchContributionsParams,
   ListResearchDecisionsParams,
@@ -8487,6 +8491,599 @@ export const useReopenNotification = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getReopenNotificationMutationOptions(options));
+    }
+
+export const getListJobRunsUrl = (params?: ListJobRunsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/job-runs?${stringifiedParams}` : `/api/job-runs`
+}
+
+/**
+ * @summary "My Jobs" (default) or "Workspace Jobs" (`scope=all`, FOUNDER/ADMIN only). Reviewers additionally see jobs for projects with a FOUNDER_REVIEW_REQUIRED revision in their own domain.
+ */
+export const listJobRuns = async (params?: ListJobRunsParams, options?: RequestInit): Promise<JobRun[]> => {
+
+  return customFetch<JobRun[]>(getListJobRunsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListJobRunsQueryKey = (params?: ListJobRunsParams,) => {
+    return [
+    `/api/job-runs`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListJobRunsQueryOptions = <TData = Awaited<ReturnType<typeof listJobRuns>>, TError = ErrorType<void>>(params?: ListJobRunsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listJobRuns>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListJobRunsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listJobRuns>>> = ({ signal }) => listJobRuns(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listJobRuns>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListJobRunsQueryResult = NonNullable<Awaited<ReturnType<typeof listJobRuns>>>
+export type ListJobRunsQueryError = ErrorType<void>
+
+
+/**
+ * @summary "My Jobs" (default) or "Workspace Jobs" (`scope=all`, FOUNDER/ADMIN only). Reviewers additionally see jobs for projects with a FOUNDER_REVIEW_REQUIRED revision in their own domain.
+ */
+
+export function useListJobRuns<TData = Awaited<ReturnType<typeof listJobRuns>>, TError = ErrorType<void>>(
+ params?: ListJobRunsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listJobRuns>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListJobRunsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetJobRunUrl = (id: string,) => {
+
+
+
+
+  return `/api/job-runs/${id}`
+}
+
+/**
+ * @summary Get a single job run by id
+ */
+export const getJobRun = async (id: string, options?: RequestInit): Promise<JobRun> => {
+
+  return customFetch<JobRun>(getGetJobRunUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetJobRunQueryKey = (id: string,) => {
+    return [
+    `/api/job-runs/${id}`
+    ] as const;
+    }
+
+
+export const getGetJobRunQueryOptions = <TData = Awaited<ReturnType<typeof getJobRun>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getJobRun>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetJobRunQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getJobRun>>> = ({ signal }) => getJobRun(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getJobRun>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetJobRunQueryResult = NonNullable<Awaited<ReturnType<typeof getJobRun>>>
+export type GetJobRunQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get a single job run by id
+ */
+
+export function useGetJobRun<TData = Awaited<ReturnType<typeof getJobRun>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getJobRun>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetJobRunQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetJobRunAuditTrailUrl = (id: string,) => {
+
+
+
+
+  return `/api/job-runs/${id}/audit-trail`
+}
+
+/**
+ * @summary Full append-only audit trail for a job run and its underlying project
+ */
+export const getJobRunAuditTrail = async (id: string, options?: RequestInit): Promise<AuditEvent[]> => {
+
+  return customFetch<AuditEvent[]>(getGetJobRunAuditTrailUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetJobRunAuditTrailQueryKey = (id: string,) => {
+    return [
+    `/api/job-runs/${id}/audit-trail`
+    ] as const;
+    }
+
+
+export const getGetJobRunAuditTrailQueryOptions = <TData = Awaited<ReturnType<typeof getJobRunAuditTrail>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getJobRunAuditTrail>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetJobRunAuditTrailQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getJobRunAuditTrail>>> = ({ signal }) => getJobRunAuditTrail(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getJobRunAuditTrail>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetJobRunAuditTrailQueryResult = NonNullable<Awaited<ReturnType<typeof getJobRunAuditTrail>>>
+export type GetJobRunAuditTrailQueryError = ErrorType<void>
+
+
+/**
+ * @summary Full append-only audit trail for a job run and its underlying project
+ */
+
+export function useGetJobRunAuditTrail<TData = Awaited<ReturnType<typeof getJobRunAuditTrail>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getJobRunAuditTrail>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetJobRunAuditTrailQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPauseJobRunUrl = (id: string,) => {
+
+
+
+
+  return `/api/job-runs/${id}/pause`
+}
+
+/**
+ * @summary Cooperatively requests a pause — takes effect at the next phase boundary, never mid-operation. FOUNDER/ADMIN may pause any job; others may only pause a job they initiated.
+ */
+export const pauseJobRun = async (id: string, options?: RequestInit): Promise<JobRun> => {
+
+  return customFetch<JobRun>(getPauseJobRunUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getPauseJobRunMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseJobRun>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof pauseJobRun>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['pauseJobRun'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pauseJobRun>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  pauseJobRun(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PauseJobRunMutationResult = NonNullable<Awaited<ReturnType<typeof pauseJobRun>>>
+
+    export type PauseJobRunMutationError = ErrorType<void>
+
+    /**
+ * @summary Cooperatively requests a pause — takes effect at the next phase boundary, never mid-operation. FOUNDER/ADMIN may pause any job; others may only pause a job they initiated.
+ */
+export const usePauseJobRun = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseJobRun>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof pauseJobRun>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getPauseJobRunMutationOptions(options));
+    }
+
+export const getCancelJobRunUrl = (id: string,) => {
+
+
+
+
+  return `/api/job-runs/${id}/cancel`
+}
+
+/**
+ * @summary Cooperatively requests a cancel (or cancels immediately if the job is QUEUED or already PAUSED). Never deletes completed output/history.
+ */
+export const cancelJobRun = async (id: string, options?: RequestInit): Promise<JobRun> => {
+
+  return customFetch<JobRun>(getCancelJobRunUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCancelJobRunMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelJobRun>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelJobRun>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['cancelJobRun'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelJobRun>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  cancelJobRun(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelJobRunMutationResult = NonNullable<Awaited<ReturnType<typeof cancelJobRun>>>
+
+    export type CancelJobRunMutationError = ErrorType<void>
+
+    /**
+ * @summary Cooperatively requests a cancel (or cancels immediately if the job is QUEUED or already PAUSED). Never deletes completed output/history.
+ */
+export const useCancelJobRun = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelJobRun>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof cancelJobRun>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getCancelJobRunMutationOptions(options));
+    }
+
+export const getResumeJobRunUrl = (id: string,) => {
+
+
+
+
+  return `/api/job-runs/${id}/resume`
+}
+
+/**
+ * @summary Resumes a PAUSED job run: creates a new job_run row continuing the same project from its checkpoint (the paused row is preserved, immutable). Only valid on PAUSED jobs.
+ */
+export const resumeJobRun = async (id: string, options?: RequestInit): Promise<JobRun> => {
+
+  return customFetch<JobRun>(getResumeJobRunUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getResumeJobRunMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeJobRun>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resumeJobRun>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['resumeJobRun'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resumeJobRun>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  resumeJobRun(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResumeJobRunMutationResult = NonNullable<Awaited<ReturnType<typeof resumeJobRun>>>
+
+    export type ResumeJobRunMutationError = ErrorType<void>
+
+    /**
+ * @summary Resumes a PAUSED job run: creates a new job_run row continuing the same project from its checkpoint (the paused row is preserved, immutable). Only valid on PAUSED jobs.
+ */
+export const useResumeJobRun = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeJobRun>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resumeJobRun>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getResumeJobRunMutationOptions(options));
+    }
+
+export const getRetryJobRunUrl = (id: string,) => {
+
+
+
+
+  return `/api/job-runs/${id}/retry`
+}
+
+/**
+ * @summary Retries a FAILED job run's remaining stage when checkpoint-compatible (creates a new job_run row); otherwise responds 409 recommending a Full Rebuild instead.
+ */
+export const retryJobRun = async (id: string, options?: RequestInit): Promise<JobRun> => {
+
+  return customFetch<JobRun>(getRetryJobRunUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRetryJobRunMutationOptions = <TError = ErrorType<void | JobRunRetryRejection>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryJobRun>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retryJobRun>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['retryJobRun'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryJobRun>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  retryJobRun(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetryJobRunMutationResult = NonNullable<Awaited<ReturnType<typeof retryJobRun>>>
+
+    export type RetryJobRunMutationError = ErrorType<void | JobRunRetryRejection>
+
+    /**
+ * @summary Retries a FAILED job run's remaining stage when checkpoint-compatible (creates a new job_run row); otherwise responds 409 recommending a Full Rebuild instead.
+ */
+export const useRetryJobRun = <TError = ErrorType<void | JobRunRetryRejection>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryJobRun>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof retryJobRun>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getRetryJobRunMutationOptions(options));
+    }
+
+export const getBackfillJobRunsUrl = () => {
+
+
+
+
+  return `/api/job-runs/backfill`
+}
+
+/**
+ * @summary FOUNDER-only — idempotently creates job_run rows for historical projects that predate this feature
+ */
+export const backfillJobRuns = async ( options?: RequestInit): Promise<JobRunBackfillResult> => {
+
+  return customFetch<JobRunBackfillResult>(getBackfillJobRunsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getBackfillJobRunsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof backfillJobRuns>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof backfillJobRuns>>, TError,void, TContext> => {
+
+const mutationKey = ['backfillJobRuns'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof backfillJobRuns>>, void> = () => {
+
+
+          return  backfillJobRuns(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BackfillJobRunsMutationResult = NonNullable<Awaited<ReturnType<typeof backfillJobRuns>>>
+
+    export type BackfillJobRunsMutationError = ErrorType<void>
+
+    /**
+ * @summary FOUNDER-only — idempotently creates job_run rows for historical projects that predate this feature
+ */
+export const useBackfillJobRuns = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof backfillJobRuns>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof backfillJobRuns>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getBackfillJobRunsMutationOptions(options));
     }
 
 export const getGetPortfolioReconciliationUrl = () => {

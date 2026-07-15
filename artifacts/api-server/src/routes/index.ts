@@ -35,6 +35,7 @@ import registryImportsRouter from "./registryImports";
 import portfolioReconciliationRouter from "./portfolioReconciliation";
 import revisionInboxRouter from "./revisionInbox";
 import notificationsRouter from "./notifications";
+import jobRunsRouter from "./jobRuns";
 
 const router: IRouter = Router();
 
@@ -74,5 +75,6 @@ router.use(registryImportsRouter);
 router.use(portfolioReconciliationRouter);
 router.use(revisionInboxRouter);
 router.use(notificationsRouter);
+router.use(jobRunsRouter);
 
 export default router;

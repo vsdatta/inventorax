@@ -1682,6 +1682,104 @@ export interface NotificationBulkResult {
   updated: number;
 }
 
+export type JobRunStatus = typeof JobRunStatus[keyof typeof JobRunStatus];
+
+
+export const JobRunStatus = {
+  QUEUED: 'QUEUED',
+  RUNNING: 'RUNNING',
+  PAUSED: 'PAUSED',
+  COMPLETED: 'COMPLETED',
+  COMPLETED_WITH_WARNINGS: 'COMPLETED_WITH_WARNINGS',
+  FAILED: 'FAILED',
+  CANCELLED: 'CANCELLED',
+} as const;
+
+export type JobRunAnalysisMode = typeof JobRunAnalysisMode[keyof typeof JobRunAnalysisMode];
+
+
+export const JobRunAnalysisMode = {
+  full_rebuild: 'full_rebuild',
+  changes_only: 'changes_only',
+  re_evaluate: 're_evaluate',
+} as const;
+
+/**
+ * One execution attempt against a project. A project can accumulate several job_run rows over its life (original run, a paused/resumed continuation, a retried failed stage) — each individually attributable to whoever started/controlled it.
+ */
+export interface JobRun {
+  id: string;
+  projectId: string;
+  sourceId: string;
+  /** Clerk user id, or "SYSTEM"/"UNKNOWN" for system/backfilled runs */
+  initiatedBy: string;
+  initiatedAt: string;
+  analysisMode: JobRunAnalysisMode;
+  status: JobRunStatus;
+  /** @nullable */
+  currentPhase?: string | null;
+  /** @nullable */
+  lastCompletedPhase?: string | null;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  progressPercent: number;
+  pauseRequested: boolean;
+  cancelRequested: boolean;
+  /** @nullable */
+  retryOfJobRunId?: string | null;
+  /** @nullable */
+  resumedFromJobRunId?: string | null;
+  /** @nullable */
+  startedAt?: string | null;
+  /** @nullable */
+  completedAt?: string | null;
+  /** @nullable */
+  failedAt?: string | null;
+  /** @nullable */
+  pausedAt?: string | null;
+  /** @nullable */
+  cancelledAt?: string | null;
+  /** @nullable */
+  errorMessage?: string | null;
+  warningCount?: number;
+  /** @nullable */
+  filesProcessed?: number | null;
+  /** @nullable */
+  filesSkipped?: number | null;
+  evidenceCreated?: number;
+  candidatesCreated?: number;
+  revisionsCreated?: number;
+  /** @nullable */
+  reportObjectPath?: string | null;
+  /** @nullable */
+  auditEventId?: string | null;
+  backfilled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type JobRunRetryRejectionRecommendation = typeof JobRunRetryRejectionRecommendation[keyof typeof JobRunRetryRejectionRecommendation];
+
+
+export const JobRunRetryRejectionRecommendation = {
+  full_rebuild: 'full_rebuild',
+  reupload_or_reevaluate: 'reupload_or_reevaluate',
+} as const;
+
+export interface JobRunRetryRejection {
+  error: string;
+  recommendation: JobRunRetryRejectionRecommendation;
+  /** @nullable */
+  lastCompletedPhase?: string | null;
+}
+
+export interface JobRunBackfillResult {
+  created: number;
+  skipped: number;
+}
+
 export type RevisionInboxItemKind = typeof RevisionInboxItemKind[keyof typeof RevisionInboxItemKind];
 
 
@@ -2413,6 +2511,19 @@ export const ListNotificationsStatus = {
   unread: 'unread',
   read: 'read',
   dismissed: 'dismissed',
+  all: 'all',
+} as const;
+
+export type ListJobRunsParams = {
+scope?: ListJobRunsScope;
+projectId?: string;
+};
+
+export type ListJobRunsScope = typeof ListJobRunsScope[keyof typeof ListJobRunsScope];
+
+
+export const ListJobRunsScope = {
+  mine: 'mine',
   all: 'all',
 } as const;
 

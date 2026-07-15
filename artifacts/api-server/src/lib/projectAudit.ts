@@ -44,6 +44,15 @@ import {
   recomputeInvalidatedReadinessScores,
   recomputeInvalidatedPublicationCandidates,
 } from "./invalidationEngine";
+import {
+  getOrCreateJobRunForProject,
+  markJobRunRunning,
+  markJobRunTerminal,
+  syncPhaseAndCheckControl,
+  JobPausedSignal,
+  JobCancelledSignal,
+} from "./jobRunControl";
+import { jobRunsTable, type JobRun } from "@workspace/db";
 
 const storageService = new ObjectStorageService();
 
@@ -352,14 +361,26 @@ export async function runProjectAudit(projectId: string): Promise<void> {
     .where(eq(projectsTable.id, projectId));
   if (!project) return;
 
-  const resuming = project.status === "running" && !!project.currentPhase;
+  const resuming =
+    (project.status === "running" || project.status === "paused") && !!project.currentPhase;
 
   if (!resuming) {
     await db
       .update(projectsTable)
       .set({ status: "running", currentPhase: "ARCHIVE_INVENTORY" })
       .where(eq(projectsTable.id, projectId));
+  } else if (project.status === "paused") {
+    // Resume: flip the project back to "running" (currentPhase already
+    // correctly names the phase to resume into — never reset it here).
+    await db.update(projectsTable).set({ status: "running" }).where(eq(projectsTable.id, projectId));
   }
+
+  const jobRun = await getOrCreateJobRunForProject({
+    projectId,
+    sourceId: project.sourceId,
+    analysisMode: project.analysisMode as "full_rebuild" | "changes_only" | "re_evaluate",
+  });
+  await markJobRunRunning(jobRun.id);
 
   try {
     const [source] = await db
@@ -369,7 +390,7 @@ export async function runProjectAudit(projectId: string): Promise<void> {
     if (!source) throw new Error("Source not found");
 
     if (project.analysisMode === "re_evaluate") {
-      await runReEvaluate(project, source);
+      await runReEvaluate(project, source, jobRun);
       return;
     }
 
@@ -521,6 +542,12 @@ export async function runProjectAudit(projectId: string): Promise<void> {
         retentionMode: source.retentionMode,
       })
       .where(eq(projectsTable.id, projectId));
+    await syncPhaseAndCheckControl({
+      jobRunId: jobRun.id,
+      lastCompletedPhase: "ARCHIVE_INVENTORY",
+      currentPhase: "FILE_CLASSIFICATION",
+      filesProcessed: inventory.length,
+    });
 
     // --- Phase 2: classification / ordering (high priority first) ---
     const priorityOrder: Record<FileInventoryEntry["classification"], number> = {
@@ -545,6 +572,11 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       .set({ currentPhase: "HIGH_PRIORITY_EXTRACTION", totalBatches })
       .where(eq(projectsTable.id, projectId));
     await setSourcePhaseStatus(source.id, "HIGH_PRIORITY_EXTRACTION");
+    await syncPhaseAndCheckControl({
+      jobRunId: jobRun.id,
+      lastCompletedPhase: "FILE_CLASSIFICATION",
+      currentPhase: "HIGH_PRIORITY_EXTRACTION",
+    });
 
     // --- Phase 3: batched, checkpointed extraction ---
     const textSamples: TextSample[] = [];
@@ -714,6 +746,19 @@ export async function runProjectAudit(projectId: string): Promise<void> {
         .update(projectsTable)
         .set({ completedBatches: batchIndex + 1, securityFindings })
         .where(eq(projectsTable.id, projectId));
+
+      // Batch boundaries are real, safe checkpoints (each batch's results are
+      // already durably persisted in project_batches above) — pause/cancel
+      // can be honored here without waiting for the whole phase to finish,
+      // and a later resume re-derives `existingBatches` from scratch, so it
+      // transparently skips every batch already marked "succeeded" here.
+      await syncPhaseAndCheckControl({
+        jobRunId: jobRun.id,
+        lastCompletedPhase: "FILE_CLASSIFICATION",
+        currentPhase: "HIGH_PRIORITY_EXTRACTION",
+        filesSkipped: failureCount,
+        warningCount: securityFindings.filter((f) => f.severity !== "info").length,
+      });
     }
 
     // Dedup by hash to flag files that already exist as evidence elsewhere.
@@ -724,6 +769,12 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       .set({ currentPhase: "MECHANISM_EXTRACTION" })
       .where(eq(projectsTable.id, projectId));
     await setSourcePhaseStatus(source.id, "MECHANISM_EXTRACTION");
+    await syncPhaseAndCheckControl({
+      jobRunId: jobRun.id,
+      lastCompletedPhase: "HIGH_PRIORITY_EXTRACTION",
+      currentPhase: "MECHANISM_EXTRACTION",
+      filesSkipped: failureCount,
+    });
 
     const architectureSummary = await summarizeArchitecture({
       projectName: project.name,
@@ -779,6 +830,11 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       .set({ currentPhase: "INVENTION_COMPARISON" })
       .where(eq(projectsTable.id, projectId));
     await setSourcePhaseStatus(source.id, "INVENTION_COMPARISON");
+    await syncPhaseAndCheckControl({
+      jobRunId: jobRun.id,
+      lastCompletedPhase: "MECHANISM_EXTRACTION",
+      currentPhase: "INVENTION_COMPARISON",
+    });
 
     const candidates = await extractCandidatesFromCode({
       projectName: project.name,
@@ -822,6 +878,13 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       .set({ currentPhase: "REPORT_GENERATION" })
       .where(eq(projectsTable.id, projectId));
     await setSourcePhaseStatus(source.id, "REPORT_GENERATION");
+    await syncPhaseAndCheckControl({
+      jobRunId: jobRun.id,
+      lastCompletedPhase: "INVENTION_COMPARISON",
+      currentPhase: "REPORT_GENERATION",
+      evidenceCreated: evidenceCount,
+      candidatesCreated: candidates.length,
+    });
 
     const retainedIntelligence: RetainedIntelligence = {
       inventory,
@@ -848,6 +911,15 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       })
       .where(eq(projectsTable.id, projectId));
     await setSourcePhaseStatus(source.id, "CLEANUP");
+    await syncPhaseAndCheckControl({
+      jobRunId: jobRun.id,
+      lastCompletedPhase: "REPORT_GENERATION",
+      currentPhase: "CLEANUP",
+      warningCount,
+      filesSkipped: failureCount,
+      evidenceCreated: evidenceCount,
+      candidatesCreated: candidates.length,
+    });
 
     await cleanupRawIfEphemeral(source, "project audit completed successfully");
     await db
@@ -896,6 +968,17 @@ export async function runProjectAudit(projectId: string): Promise<void> {
 
     await runPostAuditCascade(projectId);
 
+    await markJobRunTerminal({
+      jobRunId: jobRun.id,
+      status: finalStatus === "completed_with_warnings" ? "COMPLETED_WITH_WARNINGS" : "COMPLETED",
+      auditEventId: completionEvent.id,
+      warningCount,
+      filesSkipped: failureCount,
+      filesProcessed: inventory.length,
+      evidenceCreated: evidenceCount,
+      candidatesCreated: candidates.length,
+    });
+
     // Notification is emitted last, after the post-audit cascade, so its
     // founder-review-required count reflects any revisions the cascade
     // itself opened (see invalidationEngine.ts) — never before.
@@ -904,10 +987,40 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       project: finalProject ?? completedProject,
       auditEvent: completionEvent,
       outcome: finalStatus === "completed_with_warnings" ? "completed_with_warnings" : "completed",
+      jobRunId: jobRun.id,
+      initiatedBy: jobRun.initiatedBy,
     }).catch((err) =>
       logger.error({ err, projectId }, "emitJobCompletionNotification failed (non-fatal)"),
     );
   } catch (error) {
+    if (error instanceof JobPausedSignal || error instanceof JobCancelledSignal) {
+      // Not a failure — the pipeline unwound cleanly at a phase boundary
+      // because a pause/cancel was requested. `transitionToPaused` (called
+      // from syncPhaseAndCheckControl) already persisted the terminal
+      // job_run + projects status; only the notification is left to send.
+      const outcome = error instanceof JobPausedSignal ? "paused" : "cancelled";
+      const [signalledProject] = await db.select().from(projectsTable).where(eq(projectsTable.id, projectId));
+      const [signalledJobRun] = await db.select().from(jobRunsTable).where(eq(jobRunsTable.id, error.jobRunId));
+      if (signalledProject && signalledJobRun?.auditEventId) {
+        const [event] = await db
+          .select()
+          .from(auditEventsTable)
+          .where(eq(auditEventsTable.id, signalledJobRun.auditEventId));
+        if (event) {
+          await emitJobCompletionNotification({
+            project: signalledProject,
+            auditEvent: event,
+            outcome,
+            jobRunId: signalledJobRun.id,
+            initiatedBy: signalledJobRun.initiatedBy,
+          }).catch((err) =>
+            logger.error({ err, projectId }, "emitJobCompletionNotification failed (non-fatal)"),
+          );
+        }
+      }
+      return;
+    }
+
     const message = error instanceof Error ? error.message : String(error);
     const rejectionReason = error instanceof AuditRejectionError ? message : undefined;
     logger.error({ err: error, projectId }, "project audit failed");
@@ -926,11 +1039,19 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       entityId: projectId,
       metadata: { error: message },
     });
+    await markJobRunTerminal({
+      jobRunId: jobRun.id,
+      status: "FAILED",
+      auditEventId: failureEvent.id,
+      errorMessage: message,
+    });
     await emitJobCompletionNotification({
       project: failedProject,
       auditEvent: failureEvent,
       outcome: "failed",
       errorMessage: message,
+      jobRunId: jobRun.id,
+      initiatedBy: jobRun.initiatedBy,
     }).catch((err) =>
       logger.error({ err, projectId }, "emitJobCompletionNotification failed (non-fatal)"),
     );
@@ -991,7 +1112,7 @@ async function runPostAuditCascade(projectId: string): Promise<void> {
  * touching the raw archive. Works even after the raw bytes have been
  * deleted under ephemeral retention.
  */
-async function runReEvaluate(project: Project, source: Source): Promise<void> {
+async function runReEvaluate(project: Project, source: Source, jobRun: JobRun): Promise<void> {
   const previous = project.previousVersionId
     ? (
         await db
@@ -1012,6 +1133,11 @@ async function runReEvaluate(project: Project, source: Source): Promise<void> {
     .set({ currentPhase: "MECHANISM_EXTRACTION" })
     .where(eq(projectsTable.id, project.id));
   await setSourcePhaseStatus(source.id, "MECHANISM_EXTRACTION");
+  await syncPhaseAndCheckControl({
+    jobRunId: jobRun.id,
+    lastCompletedPhase: null,
+    currentPhase: "MECHANISM_EXTRACTION",
+  });
 
   const architectureSummary = await summarizeArchitecture({
     projectName: project.name,
@@ -1039,6 +1165,11 @@ async function runReEvaluate(project: Project, source: Source): Promise<void> {
     .set({ currentPhase: "INVENTION_COMPARISON" })
     .where(eq(projectsTable.id, project.id));
   await setSourcePhaseStatus(source.id, "INVENTION_COMPARISON");
+  await syncPhaseAndCheckControl({
+    jobRunId: jobRun.id,
+    lastCompletedPhase: "MECHANISM_EXTRACTION",
+    currentPhase: "INVENTION_COMPARISON",
+  });
 
   const candidates = await extractCandidatesFromCode({
     projectName: project.name,
@@ -1108,12 +1239,23 @@ async function runReEvaluate(project: Project, source: Source): Promise<void> {
 
   await runPostAuditCascade(project.id);
 
+  await markJobRunTerminal({
+    jobRunId: jobRun.id,
+    status: "COMPLETED",
+    auditEventId: reevaluatedEvent.id,
+    filesProcessed: retained.inventory.length,
+    evidenceCreated: evidenceCount,
+    candidatesCreated: candidates.length,
+  });
+
   const [finalReevaluatedProject] = await db.select().from(projectsTable).where(eq(projectsTable.id, project.id));
   if (finalReevaluatedProject) {
     await emitJobCompletionNotification({
       project: finalReevaluatedProject,
       auditEvent: reevaluatedEvent,
       outcome: "completed",
+      jobRunId: jobRun.id,
+      initiatedBy: jobRun.initiatedBy,
     }).catch((err) =>
       logger.error({ err, projectId: project.id }, "emitJobCompletionNotification failed (non-fatal)"),
     );

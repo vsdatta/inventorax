@@ -15,6 +15,7 @@ import { requireRole } from "../middlewares/requireRole";
 import { newId } from "../lib/ids";
 import { recordAuditEvent } from "../lib/audit";
 import { runProjectAudit } from "../lib/projectAudit";
+import { createJobRun } from "../lib/jobRunControl";
 import { computeImpactedEntities } from "../lib/impactGraph";
 import {
   invalidateFromChangeSet,
@@ -103,6 +104,13 @@ router.post(
       action: "project.created",
       entityType: "project",
       entityId: project.id,
+    });
+
+    await createJobRun({
+      projectId: project.id,
+      sourceId: source.id,
+      initiatedBy: req.userId as string,
+      analysisMode: "full_rebuild",
     });
 
     void runProjectAudit(project.id).catch((err) => {
@@ -366,6 +374,13 @@ async function createNewVersion(
     entityType: "project",
     entityId: project.id,
     metadata: { previousVersionId: previous.id, analysisMode },
+  });
+
+  await createJobRun({
+    projectId: project.id,
+    sourceId: source.id,
+    initiatedBy: req.userId as string,
+    analysisMode,
   });
 
   void runProjectAudit(project.id).catch((err) => {

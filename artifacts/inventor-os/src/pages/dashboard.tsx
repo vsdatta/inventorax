@@ -15,6 +15,8 @@ import {
   useReauditProject,
   useListNotifications,
   useMarkNotificationRead,
+  useListJobRuns,
+  useRetryJobRun,
   type NotificationItem,
 } from '@workspace/api-client-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -73,6 +75,11 @@ const QUICK_ACTIONS: { intent: WizardIntent; label: string; description: string;
 function AuditActivityPanel() {
   const { toast } = useToast();
   const reaudit = useReauditProject();
+  const retryJobRun = useRetryJobRun();
+  const failedJobRuns = useListJobRuns(
+    { scope: 'mine' },
+    { query: { queryKey: ['dashboard-job-runs'], refetchInterval: 10_000 } },
+  );
   const projects = useListProjects({
     query: {
       queryKey: ['dashboard-projects'],
@@ -89,10 +96,38 @@ function AuditActivityPanel() {
 
   if (queued.length === 0 && running.length === 0 && recentlyFailed.length === 0) return null;
 
+  // Prefer retrying just the failed stage of that project's latest job run
+  // (cheaper — reuses checkpointed batches); only fall back to a Full
+  // Rebuild when the server says the failed run isn't checkpoint-compatible
+  // (it failed too early to safely resume from).
   async function retry(projectId: string) {
+    const latestFailedRun = (failedJobRuns.data ?? [])
+      .filter((j) => j.projectId === projectId && j.status === 'FAILED')
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
+
+    if (latestFailedRun) {
+      try {
+        await retryJobRun.mutateAsync({ id: latestFailedRun.id });
+        toast({ title: 'Retrying failed stage' });
+        projects.refetch();
+        return;
+      } catch (error) {
+        const body = (error as { response?: { data?: { recommendation?: string } } })?.response?.data;
+        if (body?.recommendation !== 'full_rebuild') {
+          toast({
+            title: 'Could not retry job',
+            description: error instanceof Error ? error.message : 'Unknown error',
+            variant: 'destructive',
+          });
+          return;
+        }
+        // Fall through to Full Rebuild below.
+      }
+    }
+
     try {
       await reaudit.mutateAsync({ id: projectId });
-      toast({ title: 'Re-audit started' });
+      toast({ title: 'Full rebuild started' });
       projects.refetch();
     } catch (error) {
       toast({
@@ -145,7 +180,7 @@ function AuditActivityPanel() {
                   size="sm"
                   variant="outline"
                   className="shrink-0"
-                  disabled={reaudit.isPending}
+                  disabled={reaudit.isPending || retryJobRun.isPending}
                   onClick={() => retry(p.id)}
                 >
                   <RefreshCw className="h-3.5 w-3.5 mr-1.5" />

@@ -11,11 +11,11 @@ import { z } from "zod/v4";
 // tables (a project row has no concept of "has founder X seen this yet").
 //
 // Idempotency: dedupeKey is unique and is built from
-// `${auditEventId}:${recipientUserId}` (see jobNotifications.ts) — the
-// audit event backing a given completion/failure is itself created exactly
-// once per run, so re-deriving notifications from it (e.g. on a retried
-// emit call) can never create a duplicate row; the insert uses
-// ON CONFLICT DO NOTHING.
+// `${jobRunId ?? auditEventId}:${eventType}:${recipientUserId}` (see
+// jobNotifications.ts) — re-keyed to include jobRunId so pause/cancel/
+// retry/resume cycles on the SAME project (which share a projectId but not
+// a jobRunId) can never collide, while still being idempotent against a
+// retried emit call for one specific transition.
 export const notificationsTable = pgTable(
   "notifications",
   {
@@ -26,6 +26,9 @@ export const notificationsTable = pgTable(
     eventType: text("event_type").notNull(),
     projectId: text("project_id"),
     sourceId: text("source_id"),
+    // Which execution attempt (see job_runs table) this notification is
+    // about — nullable only for rows emitted before this column existed.
+    jobRunId: text("job_run_id"),
     // Reference to the immutable audit_events row this notification
     // summarizes — never re-derive job facts by hand, always trace back
     // here for the authoritative record.
