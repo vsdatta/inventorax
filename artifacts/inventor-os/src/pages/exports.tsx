@@ -26,20 +26,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
-import { formatDate, statusTone } from '@/lib/format';
+import { formatDate, statusTone, isProjectAuditSparse } from '@/lib/format';
 import { AlertTriangle } from 'lucide-react';
-
-/**
- * A project audit is "sparse" when the project has no indexed files and no
- * derived evidence/candidates — the audit ran (or failed to run) but
- * produced nothing worth reporting. Mirrors the server-side check in
- * artifacts/api-server/src/lib/docxGenerators.ts (isProjectAuditSparse) so
- * the warning shown here matches what the export itself will contain.
- */
-function isProjectAuditSparse(p: { fileCount?: number | null; evidenceCount?: number | null; candidateCount?: number | null; status?: string | null }): boolean {
-  const hasData = (p.fileCount ?? 0) > 0 || (p.evidenceCount ?? 0) > 0 || (p.candidateCount ?? 0) > 0;
-  return !hasData || p.status === 'failed';
-}
 
 const DOCX_REPORT_TYPES: { value: DocxExportInputReportType; label: string }[] = [
   { value: 'invention_disclosure', label: 'Invention disclosure' },

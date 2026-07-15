@@ -25,8 +25,8 @@ import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { formatDate, statusTone, sha256Hex, humanizeLifecycleStatus } from '@/lib/format';
-import { Upload, Loader2, RotateCcw, History, GitCompare, ScanSearch } from 'lucide-react';
+import { formatDate, statusTone, sha256Hex, humanizeLifecycleStatus, isProjectAuditSparse } from '@/lib/format';
+import { Upload, Loader2, RotateCcw, History, GitCompare, ScanSearch, AlertTriangle } from 'lucide-react';
 
 const COMPLETED_STATUSES = new Set(['completed', 'completed_with_warnings']);
 
@@ -227,6 +227,8 @@ export function ProjectAuditsPage() {
                 <TableHead>Project</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Files</TableHead>
+                <TableHead>Evidence</TableHead>
+                <TableHead>Candidates</TableHead>
                 <TableHead>Version</TableHead>
                 <TableHead>Started</TableHead>
                 <TableHead>Actions</TableHead>
@@ -240,6 +242,14 @@ export function ProjectAuditsPage() {
                       <Link href={`/projects/${p.id}`} className="font-medium text-gray-900 underline underline-offset-2">
                         {p.name}
                       </Link>
+                      {isProjectAuditSparse(p) && (
+                        <span
+                          className="ml-1.5 inline-flex align-middle"
+                          title="This project has little to no analyzed data"
+                        >
+                          <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
+                        </span>
+                      )}
                       {p.status === 'running' && (
                         <div className="mt-1.5 max-w-40">
                           <Progress value={p.totalBatches ? Math.round((p.completedBatches / p.totalBatches) * 100) : 10} />
@@ -265,9 +275,17 @@ export function ProjectAuditsPage() {
                               .join(', ')}
                           </p>
                         )}
+                      {isProjectAuditSparse(p) && p.status !== 'running' && (
+                        <p className="mt-1 flex items-center gap-1 text-xs text-amber-700 max-w-64">
+                          <AlertTriangle className="h-3 w-3 shrink-0" />
+                          Little to no analyzed data
+                        </p>
+                      )}
                     </TableCell>
                     <TableCell><Badge variant={statusTone(p.status)}>{p.status}</Badge></TableCell>
                     <TableCell className="text-gray-500">{p.fileCount ?? '—'}</TableCell>
+                    <TableCell className="text-gray-500">{p.evidenceCount ?? 0}</TableCell>
+                    <TableCell className="text-gray-500">{p.candidateCount ?? 0}</TableCell>
                     <TableCell className="text-gray-500">v{p.versionNumber}</TableCell>
                     <TableCell className="text-gray-500">{formatDate(p.createdAt)}</TableCell>
                     <TableCell>
@@ -322,7 +340,7 @@ export function ProjectAuditsPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center text-gray-400 py-10">
+                  <TableCell colSpan={8} className="text-center text-gray-400 py-10">
                     {projects.isLoading ? 'Loading…' : 'No project audits yet.'}
                   </TableCell>
                 </TableRow>

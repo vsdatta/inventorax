@@ -85,6 +85,23 @@ export function sourceTypeFromFilename(filename: string): string {
   return map[ext] ?? 'other';
 }
 
+/**
+ * A project audit is "sparse" when the project has no indexed files and no
+ * derived evidence/candidates — the audit ran (or failed to run) but
+ * produced nothing worth reporting. Mirrors the server-side check in
+ * artifacts/api-server/src/lib/docxGenerators.ts (isProjectAuditSparse) so
+ * every place that surfaces this warning agrees on the same threshold.
+ */
+export function isProjectAuditSparse(p: {
+  fileCount?: number | null;
+  evidenceCount?: number | null;
+  candidateCount?: number | null;
+  status?: string | null;
+}): boolean {
+  const hasData = (p.fileCount ?? 0) > 0 || (p.evidenceCount ?? 0) > 0 || (p.candidateCount ?? 0) > 0;
+  return !hasData || p.status === 'failed';
+}
+
 export async function sha256Hex(file: File): Promise<string> {
   const buffer = await file.arrayBuffer();
   const digest = await crypto.subtle.digest('SHA-256', buffer);
