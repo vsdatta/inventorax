@@ -1,9 +1,14 @@
-import { useGetFounderReviewQueue } from '@workspace/api-client-react';
+import { useState } from 'react';
+import { useGetFounderReviewQueue, useReviewCandidate } from '@workspace/api-client-react';
 import type { InventionCandidate, SourceConflict, Invention, ResearchContribution, ResearchGap, InventionComparison } from '@workspace/api-client-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Link } from 'wouter';
 import { formatDate, statusTone } from '@/lib/format';
+import { runBulkReview, summarizeBulkReview, type BulkReviewItemResult } from '@/lib/bulkReview';
+import { useToast } from '@/hooks/use-toast';
 import { Users, AlertTriangle, ListChecks, Microscope, BookMarked, Share2 } from 'lucide-react';
 
 function QueueSummaryCard({
@@ -45,17 +50,119 @@ function QueueSummaryCard({
   );
 }
 
-function CandidateList({ candidates, label }: { candidates: InventionCandidate[]; label: string }) {
+/**
+ * Bulk approve/reject for the visible page of candidates. Each selected
+ * candidate goes through the same founder-gated POST /candidates/:id/review
+ * endpoint used by the single-candidate review flow (via useReviewCandidate)
+ * — this only loops that one mutation, never a second write path. Partial
+ * failures are reported per-item after the batch finishes, never swallowed.
+ */
+function CandidateList({ candidates, label, onChanged }: { candidates: InventionCandidate[]; label: string; onChanged: () => void }) {
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [isRunning, setIsRunning] = useState(false);
+  const [lastResult, setLastResult] = useState<{ succeeded: number; failed: number; failedTitles: string[] } | null>(null);
+  const review = useReviewCandidate();
+  const { toast } = useToast();
+
   if (!candidates.length) return null;
+  const visible = candidates.slice(0, 10);
+  const visibleIds = visible.map((c) => c.id);
+  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selected.has(id));
+
+  function toggle(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAllVisible() {
+    setSelected((prev) => {
+      if (allVisibleSelected) return new Set();
+      return new Set(visibleIds);
+    });
+  }
+
+  async function runBulkAction(action: 'approve' | 'reject') {
+    const ids = [...selected];
+    if (ids.length === 0) return;
+    setIsRunning(true);
+    setLastResult(null);
+    try {
+      const results = await runBulkReview(ids, (id) => review.mutateAsync({ id, data: { action } }));
+      const summary = summarizeBulkReview(results);
+      const titleById = new Map(candidates.map((c) => [c.id, c.title]));
+      const failedTitles = summary.failedIds.map((id) => titleById.get(id) ?? id);
+      setLastResult({ succeeded: summary.succeeded, failed: summary.failed, failedTitles });
+      logBulkOutcome(results, action);
+
+      if (summary.failed === 0) {
+        toast({ title: `${summary.succeeded} candidate${summary.succeeded !== 1 ? 's' : ''} ${action}d` });
+      } else {
+        toast({
+          title: `${summary.succeeded} succeeded, ${summary.failed} failed`,
+          description: `Failed: ${failedTitles.join(', ')}`,
+          variant: 'destructive',
+        });
+      }
+      setSelected(new Set());
+      onChanged();
+    } finally {
+      setIsRunning(false);
+    }
+  }
+
+  function logBulkOutcome(results: BulkReviewItemResult[], action: string) {
+    const failures = results.filter((r) => r.status === 'error');
+    if (failures.length > 0) {
+      // eslint-disable-next-line no-console
+      console.warn(`Bulk ${action} had ${failures.length} failure(s):`, failures);
+    }
+  }
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{label}</CardTitle>
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <CardTitle className="text-base">{label}</CardTitle>
+          {selected.size > 0 && (
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-gray-500">{selected.size} selected</span>
+              <Button size="sm" variant="outline" disabled={isRunning} onClick={() => runBulkAction('approve')}>
+                {isRunning ? 'Working…' : 'Approve selected'}
+              </Button>
+              <Button size="sm" variant="outline" disabled={isRunning} onClick={() => runBulkAction('reject')}>
+                {isRunning ? 'Working…' : 'Reject selected'}
+              </Button>
+            </div>
+          )}
+        </div>
+        {lastResult && (
+          <p className={`text-xs mt-1 ${lastResult.failed > 0 ? 'text-red-600' : 'text-green-600'}`}>
+            {lastResult.succeeded} succeeded
+            {lastResult.failed > 0 && `, ${lastResult.failed} failed (${lastResult.failedTitles.join(', ')})`}
+          </p>
+        )}
       </CardHeader>
       <CardContent className="divide-y divide-gray-100">
-        {candidates.slice(0, 10).map((c) => (
+        {visible.length > 1 && (
+          <div className="py-1.5 flex items-center gap-2">
+            <Checkbox checked={allVisibleSelected} onCheckedChange={toggleAllVisible} aria-label="Select all visible candidates" />
+            <span className="text-xs text-gray-500">Select all visible</span>
+          </div>
+        )}
+        {visible.map((c) => (
           <div key={c.id} className="py-2 flex items-center justify-between gap-2">
-            <span className="text-sm text-gray-800 truncate">{c.title}</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <Checkbox
+                checked={selected.has(c.id)}
+                onCheckedChange={() => toggle(c.id)}
+                aria-label={`Select ${c.title}`}
+              />
+              <span className="text-sm text-gray-800 truncate">{c.title}</span>
+            </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <Badge variant={statusTone(c.status)}>{c.status}</Badge>
               <Link href="/candidates" className="text-xs text-gray-500 underline underline-offset-2">Review</Link>
@@ -224,8 +331,8 @@ export function FounderReviewPage() {
       <div className="text-xs text-gray-400">Last updated: {formatDate(new Date().toISOString())}</div>
 
       <div className="space-y-4">
-        <CandidateList candidates={(q.pendingCandidates ?? []) as InventionCandidate[]} label={`Pending candidates (${q.pendingCandidatesTotal})`} />
-        <CandidateList candidates={(q.needsEvidenceCandidates ?? []) as InventionCandidate[]} label={`Needs evidence (${q.needsEvidenceCandidatesTotal})`} />
+        <CandidateList candidates={(q.pendingCandidates ?? []) as InventionCandidate[]} label={`Pending candidates (${q.pendingCandidatesTotal})`} onChanged={() => queue.refetch()} />
+        <CandidateList candidates={(q.needsEvidenceCandidates ?? []) as InventionCandidate[]} label={`Needs evidence (${q.needsEvidenceCandidatesTotal})`} onChanged={() => queue.refetch()} />
         <InventionReviewList inventions={(q.requiresHumanReviewInventions ?? []) as Invention[]} />
         <ConflictList conflicts={(q.openConflicts ?? []) as SourceConflict[]} />
         <ContributionList contributions={(q.pendingContributions ?? []) as ResearchContribution[]} />
