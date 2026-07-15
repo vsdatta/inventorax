@@ -1,5 +1,17 @@
 import { useState } from 'react';
-import { useListExports, useCreateExport, useGenerateDocxExport, useListInventions, useListProjects } from '@workspace/api-client-react';
+import {
+  useListExports,
+  useCreateExport,
+  useGenerateDocxExport,
+  useListInventions,
+  useListProjects,
+  useListEvidence,
+  useListResearchContributions,
+  useListTimelineEvents,
+  useListConflicts,
+  useListPublicationCandidates,
+  useListDissertationPlans,
+} from '@workspace/api-client-react';
 import type { ExportInputExportType, ExportInputScope, DocxExportInputReportType } from '@workspace/api-client-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -44,6 +56,12 @@ export function ExportsPage() {
   const exportsList = useListExports();
   const inventions = useListInventions();
   const projects = useListProjects();
+  const evidenceItems = useListEvidence();
+  const contributions = useListResearchContributions();
+  const timelineEvents = useListTimelineEvents();
+  const conflicts = useListConflicts();
+  const publicationCandidates = useListPublicationCandidates();
+  const dissertationPlans = useListDissertationPlans();
   const createExport = useCreateExport();
   const generateDocx = useGenerateDocxExport();
   const { toast } = useToast();
@@ -52,6 +70,19 @@ export function ExportsPage() {
   const [scopeId, setScopeId] = useState<string>('');
   const [docxReportType, setDocxReportType] = useState<DocxExportInputReportType>('invention_disclosure');
   const selectedProject = projects.data?.find((p) => p.id === scopeId);
+
+  const docxReportCounts: Record<DocxExportInputReportType, { count: number; loading: boolean }> = {
+    invention_disclosure: { count: inventions.data?.length ?? 0, loading: inventions.isLoading },
+    forensic_report: { count: projects.data?.length ?? 0, loading: projects.isLoading },
+    contribution_report: { count: contributions.data?.length ?? 0, loading: contributions.isLoading },
+    evidence_report: { count: evidenceItems.data?.length ?? 0, loading: evidenceItems.isLoading },
+    timeline_report: { count: timelineEvents.data?.length ?? 0, loading: timelineEvents.isLoading },
+    conflict_report: { count: conflicts.data?.length ?? 0, loading: conflicts.isLoading },
+    publication_plan: { count: publicationCandidates.data?.length ?? 0, loading: publicationCandidates.isLoading },
+    dissertation_plan: { count: dissertationPlans.data?.length ?? 0, loading: dissertationPlans.isLoading },
+  };
+  const selectedDocxReportCount = docxReportCounts[docxReportType];
+  const selectedDocxReportIsEmpty = !selectedDocxReportCount.loading && selectedDocxReportCount.count === 0;
 
   function handleScopeChange(v: ExportInputScope) {
     setScope(v);
@@ -196,9 +227,21 @@ export function ExportsPage() {
             <Select value={docxReportType} onValueChange={(v) => setDocxReportType(v as DocxExportInputReportType)}>
               <SelectTrigger className="mt-1 w-72"><SelectValue /></SelectTrigger>
               <SelectContent>
-                {DOCX_REPORT_TYPES.map((t) => (
-                  <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
-                ))}
+                {DOCX_REPORT_TYPES.map((t) => {
+                  const c = docxReportCounts[t.value];
+                  return (
+                    <SelectItem key={t.value} value={t.value}>
+                      <span className="flex items-center gap-2">
+                        <span>{t.label}</span>
+                        {!c.loading && (
+                          <Badge variant={c.count === 0 ? 'destructive' : 'secondary'} className="text-[10px]">
+                            {c.count === 0 ? 'no data' : `${c.count}`}
+                          </Badge>
+                        )}
+                      </span>
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
           </div>
@@ -206,6 +249,13 @@ export function ExportsPage() {
           <p className="w-full text-xs text-gray-500">
             Each DOCX report is generated live from current data — nothing here is a static template.
           </p>
+          {selectedDocxReportIsEmpty && (
+            <p className="w-full flex items-center gap-1.5 text-xs text-amber-700">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              This report type currently has no underlying data. The DOCX will still be generated, but it will contain
+              only a heading and an empty-state notice.
+            </p>
+          )}
         </CardContent>
       </Card>
 

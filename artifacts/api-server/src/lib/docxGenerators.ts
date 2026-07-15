@@ -64,12 +64,22 @@ function table(headers: string[], rows: string[][]): Table {
   });
 }
 
-async function buildInventionDisclosure(scopeId?: string): Promise<Document> {
+async function buildInventionDisclosure(scopeId?: string): Promise<{ doc: Document; isEmpty: boolean }> {
   const inventions = scopeId
     ? await db.select().from(inventionsTable).where(eq(inventionsTable.id, scopeId))
     : await db.select().from(inventionsTable);
+  const isEmpty = inventions.length === 0;
 
   const sections: FileChild[] = [heading("InventoraX OS — Invention Disclosure Report")];
+  if (isEmpty) {
+    sections.push(
+      para(
+        scopeId
+          ? "No matching invention was found for this report."
+          : "No inventions have been recorded yet. This report is empty as a result.",
+      ),
+    );
+  }
   for (const inv of inventions) {
     sections.push(heading(inv.title, HeadingLevel.HEADING_2));
     sections.push(para(`Status: ${inv.status} | Patent label: ${inv.patentLabel}`));
@@ -83,7 +93,7 @@ async function buildInventionDisclosure(scopeId?: string): Promise<Document> {
       ),
     );
   }
-  return new Document({ sections: [{ children: sections }] });
+  return { doc: new Document({ sections: [{ children: sections }] }), isEmpty };
 }
 
 /**
@@ -150,18 +160,28 @@ async function buildContributionReport(): Promise<{ doc: Document; isEmpty: bool
   return { doc: new Document({ sections: [{ children: sections }] }), isEmpty };
 }
 
-async function buildEvidenceReport(scopeId?: string): Promise<Document> {
+async function buildEvidenceReport(scopeId?: string): Promise<{ doc: Document; isEmpty: boolean }> {
   const evidence = scopeId
     ? await db.select().from(evidenceItemsTable).where(eq(evidenceItemsTable.inventionId, scopeId))
     : await db.select().from(evidenceItemsTable);
+  const isEmpty = evidence.length === 0;
   const sections: FileChild[] = [heading("InventoraX OS — Evidence Report")];
+  if (isEmpty) {
+    sections.push(
+      para(
+        scopeId
+          ? "No evidence has been recorded for this invention yet. This report is empty as a result."
+          : "No evidence has been recorded yet. This report is empty as a result.",
+      ),
+    );
+  }
   sections.push(
     table(
       ["Invention", "Source", "Excerpt"],
       evidence.map((e) => [e.inventionId ?? e.candidateId ?? "n/a", e.sourceId, e.excerpt.slice(0, 300)]),
     ),
   );
-  return new Document({ sections: [{ children: sections }] });
+  return { doc: new Document({ sections: [{ children: sections }] }), isEmpty };
 }
 
 async function buildTimelineReport(): Promise<{ doc: Document; isEmpty: boolean }> {
@@ -271,7 +291,9 @@ const DOCX_REPORT_LABELS: Record<string, string> = {
  * down per invention/project and already narrate emptiness inline).
  */
 const EMPTY_DETECTABLE_REPORT_TYPES = new Set([
+  "invention_disclosure",
   "contribution_report",
+  "evidence_report",
   "timeline_report",
   "conflict_report",
   "publication_plan",
@@ -296,7 +318,7 @@ export async function generateDocxReport(params: {
   let isEmpty = false;
   switch (params.reportType) {
     case "invention_disclosure":
-      doc = await buildInventionDisclosure(params.scopeId);
+      ({ doc, isEmpty } = await buildInventionDisclosure(params.scopeId));
       break;
     case "forensic_report":
       doc = await buildForensicReport(params.scopeId);
@@ -305,7 +327,7 @@ export async function generateDocxReport(params: {
       ({ doc, isEmpty } = await buildContributionReport());
       break;
     case "evidence_report":
-      doc = await buildEvidenceReport(params.scopeId);
+      ({ doc, isEmpty } = await buildEvidenceReport(params.scopeId));
       break;
     case "timeline_report":
       ({ doc, isEmpty } = await buildTimelineReport());
