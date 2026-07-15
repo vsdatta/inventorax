@@ -1,0 +1,928 @@
+INVENTORAX OS — AUTONOMOUS BUILD PROMPT
+UNIFIED ANALYZE-EVERYTHING PLATFORM
+
+Continue from the latest checkpoint.
+
+Do not restart the project.
+Do not rebuild completed features.
+Do not ask routine questions.
+
+Proceed automatically using the best recommended engineering action unless an action:
+
+- requires new credentials,
+- requires broader external permissions,
+- incurs cost,
+- publishes private information,
+- deletes data irreversibly,
+- or requires explicit legal authorization.
+
+Execute this loop continuously:
+
+AUDIT
+→ IDENTIFY EXISTING WORK
+→ PREVENT DUPLICATE BUILDING
+→ REPAIR
+→ BUILD
+→ VERIFY
+→ TEST
+→ REVIEW AGAINST 100%
+→ FIX
+→ RETEST
+→ REPEAT UNTIL COMPLETE
+→ DEPLOY
+→ VERIFY PRODUCTION
+→ REPORT
+
+Do not report completion based only on typechecking, route existence, screenshots, or code review.
+
+Every completion claim must be supported by actual:
+
+- tests,
+- runtime behavior,
+- database verification,
+- browser verification,
+- generated artifacts,
+- deployment verification,
+- or production endpoint checks.
+
+OFFICIAL PRODUCT
+
+InventoraX OS
+
+Parent:
+VND TECH LLC
+
+Positioning:
+
+The Evidence-Based Autonomous Research, Invention, Project Intelligence, Patent-Support, Academic Publishing, Knowledge Graph, and Commercialization Operating System.
+
+PRIMARY USER EXPERIENCE
+
+The user should only need to:
+
+1. Sign in.
+2. Paste a cloud-folder link, repository link, or Replit export link, or upload files/archives.
+3. Preview accessible scope.
+4. Click:
+
+ANALYZE EVERYTHING
+
+5. Monitor progress.
+6. Review findings.
+7. Approve important decisions.
+8. Export results.
+
+The user must not need to manually trigger multiple disconnected engines.
+
+==================================================
+1. CURRENT-STATE AUDIT
+==================================================
+
+Before building:
+
+- inspect the complete repository;
+- inspect the database schema;
+- inspect all routes;
+- inspect frontend workflows;
+- inspect tests;
+- inspect deployment configuration;
+- inspect completed and pending tasks;
+- inspect latest checkpoints;
+- inspect all Release 1 reports;
+- verify actual functionality instead of trusting completion reports.
+
+Create a requirement matrix with:
+
+- COMPLETE
+- PARTIAL
+- BROKEN
+- NOT STARTED
+- BLOCKED
+- DUPLICATE
+- DEFERRED WITH REASON
+
+Preserve completed work.
+
+Repair broken work before adding new features.
+
+==================================================
+2. UNIFIED ANALYZE EVERYTHING DASHBOARD
+==================================================
+
+Build one main operational dashboard:
+
+ANALYZE & BUILD INTELLIGENCE
+
+Primary actions:
+
+- Connect Cloud Folder
+- Paste Source Link
+- Upload Files
+- Upload Project Archive
+- Connect Repository
+- Re-Audit Source
+- Re-Evaluate Existing Intelligence
+- Analyze Changes Only
+- Analyze Everything
+
+Show live:
+
+- source discovery progress;
+- files found;
+- files processed;
+- files skipped;
+- failures;
+- running stage;
+- queue status;
+- checkpoints;
+- evidence created;
+- code symbols extracted;
+- architecture nodes;
+- mechanisms found;
+- candidate inventions;
+- duplicate matches;
+- research contributions;
+- commercialization updates;
+- publication opportunities;
+- doctoral portfolio readiness;
+- required founder decisions.
+
+Automatically recommend the best analysis mode.
+
+==================================================
+3. UNIVERSAL SOURCE INGESTION
+==================================================
+
+Support:
+
+- Google Drive folder links;
+- Google Drive file links;
+- GitHub repositories;
+- generic Git repositories;
+- Replit project exports;
+- ZIP archives;
+- DOCX;
+- PDF;
+- Markdown;
+- TXT;
+- CSV;
+- XLSX;
+- JSON;
+- YAML;
+- source code;
+- images;
+- websites where safely supported.
+
+For every source:
+
+- validate;
+- preview scope;
+- preserve provenance;
+- compute SHA-256;
+- detect duplicates;
+- retain revision metadata;
+- classify file type;
+- identify project;
+- create processing receipt;
+- create immutable audit event.
+
+Do not execute uploaded code.
+
+==================================================
+4. LARGE PROJECT PROCESSING
+==================================================
+
+Remove arbitrary failure based solely on file count.
+
+A legitimate project containing more than 20,000 files must process through:
+
+- streaming archive inventory;
+- batched extraction;
+- durable checkpoints;
+- resumable jobs;
+- retries;
+- pause/resume;
+- cancellation;
+- partial results;
+- worker leases;
+- idempotency;
+- change-only reprocessing;
+- dead-letter handling;
+- progress tracking.
+
+Exclude ordinary noise by default:
+
+- node_modules;
+- vendor;
+- build output;
+- caches;
+- coverage;
+- minified bundles;
+- generated dependency trees;
+- temporary files;
+- irrelevant binaries.
+
+Allow advanced override.
+
+Reject only for real safety or infrastructure reasons.
+
+Every error must provide a recovery action.
+
+==================================================
+5. EPHEMERAL ANALYSIS
+==================================================
+
+Default project audits to:
+
+EPHEMERAL_ANALYSIS
+
+Process:
+
+1. temporarily receive source;
+2. calculate hashes;
+3. inventory content;
+4. analyze in batches;
+5. preserve useful normalized intelligence;
+6. delete temporary extracted files;
+7. delete raw archive after retention window;
+8. create deletion receipt;
+9. preserve analysis history.
+
+Retain:
+
+- source manifest;
+- paths;
+- hashes;
+- classifications;
+- code symbols;
+- APIs;
+- schemas;
+- architecture;
+- mechanisms;
+- citations;
+- evidence excerpts;
+- invention candidates;
+- duplicate comparisons;
+- research contributions;
+- reports;
+- timeline events;
+- audit records.
+
+Never retain secret values.
+
+Redact secrets while preserving evidence that a secret reference existed.
+
+==================================================
+6. SOURCE LIFECYCLE
+==================================================
+
+Every source must display:
+
+- analysis status;
+- completion percentage;
+- analysis version;
+- engine version;
+- source hash;
+- last analyzed date;
+- last checkpoint;
+- warnings;
+- failures;
+- evidence count;
+- candidate count;
+- raw-file status;
+- retention mode.
+
+Required actions:
+
+- View Analysis
+- Re-Audit
+- Re-Evaluate
+- Analyze Changes Only
+- Full Rebuild
+- Compare Audits
+- Reconnect
+- Re-upload
+- Export Report
+- Delete Raw File
+- Archive
+- Unarchive
+
+Never overwrite historical analysis versions.
+
+==================================================
+7. CODE INTELLIGENCE
+==================================================
+
+Extract and persist:
+
+- repositories;
+- packages;
+- modules;
+- files;
+- classes;
+- interfaces;
+- functions;
+- methods;
+- routes;
+- middleware;
+- database schemas;
+- tables;
+- columns;
+- queues;
+- events;
+- workflows;
+- state machines;
+- background jobs;
+- AI agents;
+- tools;
+- policy engines;
+- security controls;
+- governance controls;
+- integrations;
+- tests;
+- deployments.
+
+Use AST parsing where practical.
+
+Use heuristic fallback only when required.
+
+Clearly mark extraction method and confidence.
+
+==================================================
+8. ARCHITECTURE INTELLIGENCE
+==================================================
+
+Generate evidence-linked:
+
+- system context;
+- module map;
+- package map;
+- dependency map;
+- API map;
+- database map;
+- request flow;
+- data flow;
+- event flow;
+- state-machine map;
+- authentication map;
+- authorization map;
+- security map;
+- governance map;
+- AI orchestration map;
+- integration map;
+- deployment map;
+- testing map.
+
+Provide:
+
+- interactive viewer;
+- search;
+- filtering;
+- CSV;
+- JSON;
+- Markdown;
+- DOCX;
+- DOT;
+- Mermaid;
+- SVG where feasible.
+
+==================================================
+9. TECHNICAL MECHANISM EXTRACTION
+==================================================
+
+For each mechanism capture:
+
+- title;
+- problem solved;
+- technical operation;
+- components;
+- sequence;
+- inputs;
+- outputs;
+- constraints;
+- technical effect;
+- source files;
+- line ranges;
+- tests;
+- runtime evidence;
+- related inventions;
+- evidence strength;
+- missing evidence;
+- review state.
+
+Statuses:
+
+- DOCUMENTED_CONCEPT
+- ARCHITECTURE_DOCUMENTED
+- CODE_PRESENT
+- PARTIALLY_IMPLEMENTED
+- FULLY_IMPLEMENTED
+- TEST_VERIFIED
+- RUNTIME_PROVEN
+- DEPLOYED
+- REQUIRES_REVIEW
+
+==================================================
+10. INVENTION DISCOVERY
+==================================================
+
+Generate grounded candidates only.
+
+Each candidate must include:
+
+- proposed title;
+- project;
+- problem;
+- mechanism;
+- architecture;
+- workflow;
+- technical effect;
+- evidence citations;
+- implementation status;
+- tests;
+- runtime proof;
+- nearest inventions;
+- similarities;
+- differences;
+- duplicate risk;
+- variation risk;
+- improvement risk;
+- missing evidence;
+- patent-support label;
+- founder review questions.
+
+Allowed labels:
+
+- POTENTIAL_INVENTION_CANDIDATE
+- POSSIBLE_IMPROVEMENT
+- POSSIBLE_VARIATION
+- POSSIBLE_SUBCOMPONENT
+- POSSIBLE_PARENT_CHILD_RELATIONSHIP
+- REQUIRES_PRIOR_ART_REVIEW
+- REQUIRES_PATENT_COUNSEL
+- INSUFFICIENT_EVIDENCE
+
+Never declare patentability.
+
+Never auto-register canonical inventions.
+
+==================================================
+11. FOUNDER REVIEW COMMAND CENTER
+==================================================
+
+Create one queue containing:
+
+- invention candidates;
+- duplicate decisions;
+- variation decisions;
+- improvement decisions;
+- parent-child decisions;
+- family assignments;
+- source conflicts;
+- evidence gaps;
+- stale commercialization scores;
+- code-intelligence rescans;
+- source re-audits;
+- publication approvals;
+- doctoral portfolio approvals;
+- locked-record changes.
+
+Actions:
+
+- approve;
+- reject;
+- merge;
+- split;
+- duplicate;
+- variation;
+- improvement;
+- subcomponent;
+- parent-child;
+- request evidence;
+- rename;
+- assign family;
+- lock.
+
+Founder retains final authority.
+
+==================================================
+12. CORPUS RECONCILIATION
+==================================================
+
+Maintain separate counts for:
+
+- documented corpus baseline;
+- imported item-level records;
+- normalized unique records;
+- verified records;
+- architecture-documented records;
+- code-present records;
+- implemented records;
+- test-verified records;
+- runtime-proven records;
+- deployed records;
+- patent-linked records;
+- duplicates;
+- near duplicates;
+- variations;
+- improvements;
+- subcomponents;
+- unresolved records;
+- new candidates.
+
+Support portfolios:
+
+- AegisLayer
+- Praesora
+- RESE
+- RYVYNX
+- RYVYNX-SC
+- LIFYNX
+- AAIU
+- Orgenyx
+- OrivanX
+- Astovix
+- Dyntris
+- Runex
+- VND TECH platform inventions
+
+Do not fabricate missing item-level records.
+
+Where only counts exist:
+
+- preserve source-level count;
+- create acquisition task;
+- show unresolved delta;
+- keep framework operational.
+
+==================================================
+13. EVIDENCE AND KNOWLEDGE GRAPH
+==================================================
+
+Every conclusion must link to evidence.
+
+Connect:
+
+Source
+→ File
+→ Symbol
+→ Mechanism
+→ Invention
+→ Contribution
+→ Publication
+→ Doctoral Chapter
+→ Product
+→ Commercialization
+
+Each relationship must include:
+
+- type;
+- evidence;
+- confidence;
+- source citation;
+- version;
+- review state.
+
+Show supporting, conflicting, and missing evidence.
+
+==================================================
+14. COMMERCIALIZATION READINESS
+==================================================
+
+Score only from evidence.
+
+Dimensions:
+
+- problem clarity;
+- implementation maturity;
+- runtime proof;
+- integration readiness;
+- documentation;
+- security;
+- governance;
+- compliance;
+- IP readiness;
+- licensing readiness.
+
+Support:
+
+- stale detection;
+- registry filter;
+- sorting;
+- recompute one;
+- recompute all stale;
+- audit history.
+
+Do not fabricate demand, revenue, valuation, customers, or regulatory approval.
+
+==================================================
+15. PUBLICATION AND DOCTORAL INTELLIGENCE
+==================================================
+
+Automatically identify:
+
+- research contributions;
+- publication opportunities;
+- evidence gaps;
+- methodology gaps;
+- validation gaps;
+- dissertation chapter opportunities;
+- book chapter opportunities;
+- doctoral portfolio readiness.
+
+Generate grounded plans for:
+
+- journal papers;
+- conference papers;
+- technical reports;
+- white papers;
+- monographs;
+- dissertation chapters;
+- doctoral portfolio volumes.
+
+Do not claim publication or peer review unless documented.
+
+==================================================
+16. REPORTS AND EXPORTS
+==================================================
+
+Generate:
+
+- project forensic report;
+- invention disclosure;
+- architecture report;
+- mechanism report;
+- evidence report;
+- duplicate comparison report;
+- invention family report;
+- commercialization report;
+- corpus reconciliation report;
+- source lifecycle report;
+- audit comparison report;
+- publication plan;
+- dissertation plan;
+- doctoral readiness report.
+
+Formats:
+
+- DOCX
+- PDF where reliable
+- Markdown
+- JSON
+- CSV
+- ZIP evidence bundle
+
+Every report must include:
+
+- title;
+- author;
+- version;
+- date;
+- source scope;
+- confidentiality;
+- evidence status;
+- citations;
+- limitations;
+- AI-assistance disclosure;
+- review status.
+
+All exports must require authentication and ownership authorization.
+
+==================================================
+17. SECURITY
+==================================================
+
+Preserve and verify:
+
+- authentication on all private routes;
+- workspace ownership;
+- role authorization;
+- private object storage;
+- signed-download expiration;
+- restrictive CORS;
+- CSP;
+- Helmet;
+- rate limiting;
+- no-store;
+- noindex;
+- robots blocking;
+- no stack traces;
+- no debug endpoints;
+- no public source maps;
+- no secret leakage;
+- no directory listing;
+- archive path-traversal protection;
+- decompression-bomb protection;
+- symlink protection;
+- secure cleanup.
+
+Test the previously fixed private-storage route again.
+
+==================================================
+18. AUTOMATED TESTING
+==================================================
+
+Run and expand:
+
+- unit tests;
+- API integration tests;
+- database tests;
+- authorization tests;
+- role tests;
+- upload tests;
+- archive-security tests;
+- cloud-link tests;
+- code-intelligence tests;
+- architecture tests;
+- mechanism tests;
+- invention tests;
+- duplicate tests;
+- family tests;
+- commercialization tests;
+- export tests;
+- lifecycle tests;
+- re-audit tests;
+- re-evaluate tests;
+- bulk-action tests;
+- audit-history tests.
+
+Add real browser-driven Playwright coverage using test-only authentication.
+
+Required browser flow:
+
+1. sign in;
+2. paste source link;
+3. preview source;
+4. upload large synthetic archive;
+5. click Analyze Everything;
+6. view progress;
+7. inspect code intelligence;
+8. inspect architecture;
+9. inspect mechanisms;
+10. inspect candidates;
+11. review candidate;
+12. inspect corpus reconciliation;
+13. recompute stale scores;
+14. re-evaluate source;
+15. compare audit versions;
+16. generate DOCX;
+17. inspect audit log;
+18. verify viewer restrictions;
+19. verify unauthenticated denial.
+
+==================================================
+19. PERFORMANCE AND OPERATIONS
+==================================================
+
+Measure and optimize:
+
+- dashboard loading;
+- source listing;
+- graph queries;
+- large archive ingestion;
+- code extraction;
+- report generation;
+- DOCX generation;
+- bulk operations;
+- reconciliation queries.
+
+Fix verified bottlenecks only.
+
+Verify:
+
+- backups;
+- restore;
+- deployment rollback;
+- migration rollback;
+- job recovery;
+- worker recovery;
+- temporary cleanup;
+- object-storage lifecycle;
+- orphan cleanup;
+- monitoring;
+- logging;
+- alerts.
+
+==================================================
+20. DEPLOYMENT
+==================================================
+
+Before publishing:
+
+- run full typecheck;
+- run all tests;
+- run Playwright;
+- validate migrations;
+- validate exports;
+- inspect public/static assets;
+- verify no secrets.
+
+Deploy latest code.
+
+Then externally verify production:
+
+- auth;
+- storage protection;
+- export protection;
+- role enforcement;
+- cloud-link ingestion;
+- Source Vault upload;
+- Project Audit upload;
+- Analyze Everything;
+- noindex;
+- robots;
+- CORS;
+- CSP;
+- no-store;
+- error suppression;
+- no debug endpoints.
+
+If any critical check fails:
+
+FIX
+→ RETEST
+→ REDEPLOY
+→ REVERIFY
+
+==================================================
+21. FINAL COMPLETION REVIEW
+==================================================
+
+Review every requirement again.
+
+For every item provide:
+
+- implementation evidence;
+- test evidence;
+- runtime evidence;
+- production evidence;
+- status;
+- limitation.
+
+If any feasible requirement is incomplete:
+
+return automatically to the build loop.
+
+Do not report completion until verified.
+
+==================================================
+FINAL REPORT
+==================================================
+
+Generate:
+
+docs/INVENTORAX_OS_AUTONOMOUS_BUILD_REPORT.md
+
+Include:
+
+1. Initial audit
+2. Duplicate work prevented
+3. Repairs completed
+4. Features built
+5. Database changes
+6. API changes
+7. Frontend changes
+8. Unified dashboard
+9. Source ingestion
+10. Large-project behavior
+11. Ephemeral processing
+12. Code intelligence
+13. Architecture intelligence
+14. Mechanism extraction
+15. Invention discovery
+16. Founder review
+17. Corpus reconciliation
+18. Evidence graph
+19. Commercialization
+20. Publication intelligence
+21. Doctoral intelligence
+22. Reports and exports
+23. Security verification
+24. Test results
+25. Playwright results
+26. Performance findings
+27. Operations readiness
+28. Production verification
+29. Known limitations
+30. Blocked items
+31. Environment variable names only
+32. Exact next milestone
+33. Checkpoint summary
+
+Proceed now.
+
+Audit first.
+
+Repair before rebuilding.
+
+Prevent duplicate work.
+
+Build only what is missing.
+
+Verify everything.
+
+Loop until all feasible requirements are complete.
+
+Deploy and verify production.
+
+Then report truthfully.
