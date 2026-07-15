@@ -38,6 +38,7 @@ import { recordAuditEvent } from "./audit";
 import { logger } from "./logger";
 import { sweepStaleReadinessScores } from "./commercialization";
 import { backfillProjectImpactGraph } from "./impactGraph";
+import { emitJobCompletionNotification } from "./jobNotifications";
 import {
   invalidateFromChangeSet,
   recomputeInvalidatedReadinessScores,
@@ -870,13 +871,14 @@ export async function runProjectAudit(projectId: string): Promise<void> {
     );
 
     const finalStatus = failureCount > 0 ? "completed_with_warnings" : "completed";
-    await db
+    const [completedProject] = await db
       .update(projectsTable)
       .set({ status: finalStatus, currentPhase: "COMPLETE" })
-      .where(eq(projectsTable.id, projectId));
+      .where(eq(projectsTable.id, projectId))
+      .returning();
     await setSourcePhaseStatus(source.id, "COMPLETE");
 
-    await recordAuditEvent({
+    const completionEvent = await recordAuditEvent({
       action: "project.audit_completed",
       entityType: "project",
       entityId: projectId,
@@ -893,24 +895,45 @@ export async function runProjectAudit(projectId: string): Promise<void> {
     });
 
     await runPostAuditCascade(projectId);
+
+    // Notification is emitted last, after the post-audit cascade, so its
+    // founder-review-required count reflects any revisions the cascade
+    // itself opened (see invalidationEngine.ts) — never before.
+    const [finalProject] = await db.select().from(projectsTable).where(eq(projectsTable.id, projectId));
+    await emitJobCompletionNotification({
+      project: finalProject ?? completedProject,
+      auditEvent: completionEvent,
+      outcome: finalStatus === "completed_with_warnings" ? "completed_with_warnings" : "completed",
+    }).catch((err) =>
+      logger.error({ err, projectId }, "emitJobCompletionNotification failed (non-fatal)"),
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const rejectionReason = error instanceof AuditRejectionError ? message : undefined;
     logger.error({ err: error, projectId }, "project audit failed");
-    await db
+    const [failedProject] = await db
       .update(projectsTable)
       .set({ status: "failed", error: message, rejectionReason })
-      .where(eq(projectsTable.id, projectId));
+      .where(eq(projectsTable.id, projectId))
+      .returning();
     await db
       .update(sourcesTable)
       .set({ status: "failed" })
       .where(and(eq(sourcesTable.id, project.sourceId), ne(sourcesTable.status, "archived")));
-    await recordAuditEvent({
+    const failureEvent = await recordAuditEvent({
       action: "project.audit_failed",
       entityType: "project",
       entityId: projectId,
       metadata: { error: message },
     });
+    await emitJobCompletionNotification({
+      project: failedProject,
+      auditEvent: failureEvent,
+      outcome: "failed",
+      errorMessage: message,
+    }).catch((err) =>
+      logger.error({ err, projectId }, "emitJobCompletionNotification failed (non-fatal)"),
+    );
   }
 }
 
@@ -1076,7 +1099,7 @@ async function runReEvaluate(project: Project, source: Source): Promise<void> {
     .where(eq(projectsTable.id, project.id));
   await setSourcePhaseStatus(source.id, "COMPLETE");
 
-  await recordAuditEvent({
+  const reevaluatedEvent = await recordAuditEvent({
     action: "project.reevaluated",
     entityType: "project",
     entityId: project.id,
@@ -1084,6 +1107,17 @@ async function runReEvaluate(project: Project, source: Source): Promise<void> {
   });
 
   await runPostAuditCascade(project.id);
+
+  const [finalReevaluatedProject] = await db.select().from(projectsTable).where(eq(projectsTable.id, project.id));
+  if (finalReevaluatedProject) {
+    await emitJobCompletionNotification({
+      project: finalReevaluatedProject,
+      auditEvent: reevaluatedEvent,
+      outcome: "completed",
+    }).catch((err) =>
+      logger.error({ err, projectId: project.id }, "emitJobCompletionNotification failed (non-fatal)"),
+    );
+  }
 }
 
 function findDuplicateHashes(inventory: FileInventoryEntry[]): string[] {

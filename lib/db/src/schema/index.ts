@@ -23,3 +23,4 @@ export * from "./codeIntelligence";
 export * from "./portfolios";
 export * from "./invalidation";
 export * from "./contentRevisions";
+export * from "./notifications";

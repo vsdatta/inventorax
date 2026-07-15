@@ -62,6 +62,8 @@ tags:
     description: Google Drive permission-upgrade readiness
   - name: revision-inbox
     description: Global Founder Revision Inbox — cross-workspace pending revision feed
+  - name: notifications
+    description: Durable per-recipient Analyze Everything job completion notifications
 paths:
   /healthz:
     get:
@@ -2077,6 +2079,120 @@ paths:
         "403":
           description: Forbidden — requires a reviewer-tier role or FOUNDER
 
+  /notifications:
+    get:
+      operationId: listNotifications
+      tags: [notifications]
+      summary: >-
+        Durable job-completion notifications for the calling user. Every
+        recipient sees only their own rows — recipients are decided at
+        emit time based on role (see NotificationEventType).
+      parameters:
+        - name: eventType
+          in: query
+          schema: { type: array, items: { type: string, enum: [ANALYSIS_COMPLETED, ANALYSIS_COMPLETED_WITH_WARNINGS, ANALYSIS_FAILED, ANALYSIS_PAUSED, ANALYSIS_CANCELLED, FOUNDER_REVIEW_REQUIRED] } }
+          style: form
+          explode: true
+        - name: projectId
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string, enum: [unread, read, dismissed, all] }
+        - name: since
+          in: query
+          schema: { type: string, format: date-time }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200 }
+      responses:
+        "200":
+          description: Notifications for the calling user, newest first
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/NotificationItem" } }
+
+  /notifications/summary:
+    get:
+      operationId: getNotificationsSummary
+      tags: [notifications]
+      summary: Unread/warning/failed/review-required counts for the nav badge and notification center header
+      responses:
+        "200":
+          description: Summary counts for the calling user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationsSummary" }
+
+  /notifications/{id}/read:
+    post:
+      operationId: markNotificationRead
+      tags: [notifications]
+      summary: Marks a single notification as seen. No-op if already seen.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Updated notification
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationItem" }
+        "404":
+          description: Not found, or not owned by the calling user
+
+  /notifications/mark-all-read:
+    post:
+      operationId: markAllNotificationsRead
+      tags: [notifications]
+      summary: Marks every unread notification owned by the calling user as seen.
+      responses:
+        "200":
+          description: Count of notifications marked read
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationBulkResult" }
+
+  /notifications/{id}/dismiss:
+    post:
+      operationId: dismissNotification
+      tags: [notifications]
+      summary: Hides a notification from the default feed without deleting it.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Updated notification
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationItem" }
+        "404":
+          description: Not found, or not owned by the calling user
+
+  /notifications/{id}/reopen:
+    post:
+      operationId: reopenNotification
+      tags: [notifications]
+      summary: Un-dismisses a previously dismissed notification.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Updated notification
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationItem" }
+        "404":
+          description: Not found, or not owned by the calling user
+
   /portfolios/reconciliation:
     get:
       operationId: getPortfolioReconciliation
@@ -3112,6 +3228,68 @@ components:
         reviewNotes: { type: ["string", "null"] }
         auditEventId: { type: ["string", "null"] }
         assignedReviewer: { type: ["string", "null"] }
+
+    NotificationEventType:
+      type: string
+      enum: [ANALYSIS_COMPLETED, ANALYSIS_COMPLETED_WITH_WARNINGS, ANALYSIS_FAILED, ANALYSIS_PAUSED, ANALYSIS_CANCELLED, FOUNDER_REVIEW_REQUIRED]
+
+    NotificationPayload:
+      type: object
+      description: >-
+        Measured-only snapshot taken at emit time — never estimated. Fields
+        are optional because paused/cancelled/failed jobs won't have every
+        completion metric.
+      properties:
+        projectName: { type: string }
+        sourceId: { type: ["string", "null"] }
+        analysisMode: { type: string, enum: [full_rebuild, changes_only, re_evaluate] }
+        durationMs: { type: ["integer", "null"] }
+        filesProcessed: { type: ["integer", "null"] }
+        filesSkipped: { type: ["integer", "null"] }
+        failures: { type: ["integer", "null"] }
+        candidatesFound: { type: ["integer", "null"] }
+        evidenceCreated: { type: ["integer", "null"] }
+        duplicateMatches: { type: ["integer", "null"] }
+        revisionsProposed: { type: ["integer", "null"] }
+        founderReviewCount: { type: ["integer", "null"] }
+        reviewCriticalCount: { type: ["integer", "null"] }
+        reviewHighCount: { type: ["integer", "null"] }
+        reportObjectPath: { type: ["string", "null"] }
+        errorMessage: { type: ["string", "null"] }
+        rejectionReason: { type: ["string", "null"] }
+        message: { type: string }
+
+    NotificationItem:
+      type: object
+      required: [id, recipientUserId, eventType, projectId, sourceId, auditEventId, payload, seenAt, dismissedAt, createdAt]
+      properties:
+        id: { type: string }
+        recipientUserId: { type: string }
+        eventType: { $ref: "#/components/schemas/NotificationEventType" }
+        projectId: { type: ["string", "null"] }
+        sourceId: { type: ["string", "null"] }
+        auditEventId: { type: ["string", "null"] }
+        payload: { $ref: "#/components/schemas/NotificationPayload" }
+        seenAt: { type: ["string", "null"], format: date-time }
+        dismissedAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+
+    NotificationsSummary:
+      type: object
+      required: [unread, completed, warnings, failed, reviewRequired, dismissed]
+      properties:
+        unread: { type: integer }
+        completed: { type: integer }
+        warnings: { type: integer }
+        failed: { type: integer }
+        reviewRequired: { type: integer }
+        dismissed: { type: integer }
+
+    NotificationBulkResult:
+      type: object
+      required: [updated]
+      properties:
+        updated: { type: integer }
 
     RevisionInboxItem:
       type: object

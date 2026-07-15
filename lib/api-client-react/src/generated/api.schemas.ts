@@ -1591,6 +1591,97 @@ export interface PublicationRevision {
   assignedReviewer?: string | null;
 }
 
+export type NotificationEventType = typeof NotificationEventType[keyof typeof NotificationEventType];
+
+
+export const NotificationEventType = {
+  ANALYSIS_COMPLETED: 'ANALYSIS_COMPLETED',
+  ANALYSIS_COMPLETED_WITH_WARNINGS: 'ANALYSIS_COMPLETED_WITH_WARNINGS',
+  ANALYSIS_FAILED: 'ANALYSIS_FAILED',
+  ANALYSIS_PAUSED: 'ANALYSIS_PAUSED',
+  ANALYSIS_CANCELLED: 'ANALYSIS_CANCELLED',
+  FOUNDER_REVIEW_REQUIRED: 'FOUNDER_REVIEW_REQUIRED',
+} as const;
+
+export type NotificationPayloadAnalysisMode = typeof NotificationPayloadAnalysisMode[keyof typeof NotificationPayloadAnalysisMode];
+
+
+export const NotificationPayloadAnalysisMode = {
+  full_rebuild: 'full_rebuild',
+  changes_only: 'changes_only',
+  re_evaluate: 're_evaluate',
+} as const;
+
+/**
+ * Measured-only snapshot taken at emit time — never estimated. Fields are optional because paused/cancelled/failed jobs won't have every completion metric.
+ */
+export interface NotificationPayload {
+  projectName?: string;
+  /** @nullable */
+  sourceId?: string | null;
+  analysisMode?: NotificationPayloadAnalysisMode;
+  /** @nullable */
+  durationMs?: number | null;
+  /** @nullable */
+  filesProcessed?: number | null;
+  /** @nullable */
+  filesSkipped?: number | null;
+  /** @nullable */
+  failures?: number | null;
+  /** @nullable */
+  candidatesFound?: number | null;
+  /** @nullable */
+  evidenceCreated?: number | null;
+  /** @nullable */
+  duplicateMatches?: number | null;
+  /** @nullable */
+  revisionsProposed?: number | null;
+  /** @nullable */
+  founderReviewCount?: number | null;
+  /** @nullable */
+  reviewCriticalCount?: number | null;
+  /** @nullable */
+  reviewHighCount?: number | null;
+  /** @nullable */
+  reportObjectPath?: string | null;
+  /** @nullable */
+  errorMessage?: string | null;
+  /** @nullable */
+  rejectionReason?: string | null;
+  message?: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  recipientUserId: string;
+  eventType: NotificationEventType;
+  /** @nullable */
+  projectId: string | null;
+  /** @nullable */
+  sourceId: string | null;
+  /** @nullable */
+  auditEventId: string | null;
+  payload: NotificationPayload;
+  /** @nullable */
+  seenAt: string | null;
+  /** @nullable */
+  dismissedAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationsSummary {
+  unread: number;
+  completed: number;
+  warnings: number;
+  failed: number;
+  reviewRequired: number;
+  dismissed: number;
+}
+
+export interface NotificationBulkResult {
+  updated: number;
+}
+
 export type RevisionInboxItemKind = typeof RevisionInboxItemKind[keyof typeof RevisionInboxItemKind];
 
 
@@ -2289,5 +2380,39 @@ export const ListRevisionInboxUrgencyItem = {
   HIGH: 'HIGH',
   MEDIUM: 'MEDIUM',
   LOW: 'LOW',
+} as const;
+
+export type ListNotificationsParams = {
+eventType?: ListNotificationsEventTypeItem[];
+projectId?: string;
+status?: ListNotificationsStatus;
+since?: string;
+/**
+ * @minimum 1
+ * @maximum 200
+ */
+limit?: number;
+};
+
+export type ListNotificationsEventTypeItem = typeof ListNotificationsEventTypeItem[keyof typeof ListNotificationsEventTypeItem];
+
+
+export const ListNotificationsEventTypeItem = {
+  ANALYSIS_COMPLETED: 'ANALYSIS_COMPLETED',
+  ANALYSIS_COMPLETED_WITH_WARNINGS: 'ANALYSIS_COMPLETED_WITH_WARNINGS',
+  ANALYSIS_FAILED: 'ANALYSIS_FAILED',
+  ANALYSIS_PAUSED: 'ANALYSIS_PAUSED',
+  ANALYSIS_CANCELLED: 'ANALYSIS_CANCELLED',
+  FOUNDER_REVIEW_REQUIRED: 'FOUNDER_REVIEW_REQUIRED',
+} as const;
+
+export type ListNotificationsStatus = typeof ListNotificationsStatus[keyof typeof ListNotificationsStatus];
+
+
+export const ListNotificationsStatus = {
+  unread: 'unread',
+  read: 'read',
+  dismissed: 'dismissed',
+  all: 'all',
 } as const;
 

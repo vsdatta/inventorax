@@ -26,3 +26,5 @@
 - [Global feed over parallel tables](global-feed-over-parallel-tables.md) — aggregate structurally-similar tables into one normalized in-memory feed + live summary poll, not a new unified table or notifications table.
 - [Orval combined query/mutation naming](orval-combined-query-mutation-naming.md) — `List<Resource>QueryParams`, `<Verb><Resource>Body`, `use<Verb><Resource>`; also: every enum listing report/scope values must be extended independently, they don't share.
 - [requireRole implicitly allows FOUNDER](requireRole-implicit-founder.md) — `requireRole([...])` always also admits FOUNDER; don't flag its absence from the list as a bug.
+- [Test DB shares real users](test-db-shared-real-users.md) — backend tests run against the real dev Postgres with real seeded FOUNDER/ADMIN accounts; role fan-out assertions must check "contains", not exact set.
+- [Re-Evaluate poll race in ingestion tests](ingestion-reevaluate-poll-race.md) — pre-existing flaky test breaks its poll loop on "queued", not just terminal states; not a job-logic bug.

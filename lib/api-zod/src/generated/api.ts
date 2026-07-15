@@ -3181,6 +3181,196 @@ export const BulkMarkRevisionInboxReviewedResponse = zod.object({
 
 
 /**
+ * @summary Durable job-completion notifications for the calling user. Every recipient sees only their own rows — recipients are decided at emit time based on role (see NotificationEventType).
+ */
+export const listNotificationsQueryLimitMax = 200;
+
+
+
+export const ListNotificationsQueryParams = zod.object({
+  "eventType": zod.array(zod.enum(['ANALYSIS_COMPLETED', 'ANALYSIS_COMPLETED_WITH_WARNINGS', 'ANALYSIS_FAILED', 'ANALYSIS_PAUSED', 'ANALYSIS_CANCELLED', 'FOUNDER_REVIEW_REQUIRED'])).optional(),
+  "projectId": zod.coerce.string().optional(),
+  "status": zod.enum(['unread', 'read', 'dismissed', 'all']).optional(),
+  "since": zod.date().optional(),
+  "limit": zod.coerce.number().min(1).max(listNotificationsQueryLimitMax).optional()
+})
+
+export const ListNotificationsResponseItem = zod.object({
+  "id": zod.string(),
+  "recipientUserId": zod.string(),
+  "eventType": zod.enum(['ANALYSIS_COMPLETED', 'ANALYSIS_COMPLETED_WITH_WARNINGS', 'ANALYSIS_FAILED', 'ANALYSIS_PAUSED', 'ANALYSIS_CANCELLED', 'FOUNDER_REVIEW_REQUIRED']),
+  "projectId": zod.string().nullable(),
+  "sourceId": zod.string().nullable(),
+  "auditEventId": zod.string().nullable(),
+  "payload": zod.object({
+  "projectName": zod.string().optional(),
+  "sourceId": zod.string().nullish(),
+  "analysisMode": zod.enum(['full_rebuild', 'changes_only', 're_evaluate']).optional(),
+  "durationMs": zod.number().nullish(),
+  "filesProcessed": zod.number().nullish(),
+  "filesSkipped": zod.number().nullish(),
+  "failures": zod.number().nullish(),
+  "candidatesFound": zod.number().nullish(),
+  "evidenceCreated": zod.number().nullish(),
+  "duplicateMatches": zod.number().nullish(),
+  "revisionsProposed": zod.number().nullish(),
+  "founderReviewCount": zod.number().nullish(),
+  "reviewCriticalCount": zod.number().nullish(),
+  "reviewHighCount": zod.number().nullish(),
+  "reportObjectPath": zod.string().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "rejectionReason": zod.string().nullish(),
+  "message": zod.string().optional()
+}).describe('Measured-only snapshot taken at emit time — never estimated. Fields are optional because paused\/cancelled\/failed jobs won\'t have every completion metric.'),
+  "seenAt": zod.coerce.date().nullable(),
+  "dismissedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+})
+export const ListNotificationsResponse = zod.array(ListNotificationsResponseItem)
+
+
+/**
+ * @summary Unread/warning/failed/review-required counts for the nav badge and notification center header
+ */
+export const GetNotificationsSummaryResponse = zod.object({
+  "unread": zod.number(),
+  "completed": zod.number(),
+  "warnings": zod.number(),
+  "failed": zod.number(),
+  "reviewRequired": zod.number(),
+  "dismissed": zod.number()
+})
+
+
+/**
+ * @summary Marks a single notification as seen. No-op if already seen.
+ */
+export const MarkNotificationReadParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const MarkNotificationReadResponse = zod.object({
+  "id": zod.string(),
+  "recipientUserId": zod.string(),
+  "eventType": zod.enum(['ANALYSIS_COMPLETED', 'ANALYSIS_COMPLETED_WITH_WARNINGS', 'ANALYSIS_FAILED', 'ANALYSIS_PAUSED', 'ANALYSIS_CANCELLED', 'FOUNDER_REVIEW_REQUIRED']),
+  "projectId": zod.string().nullable(),
+  "sourceId": zod.string().nullable(),
+  "auditEventId": zod.string().nullable(),
+  "payload": zod.object({
+  "projectName": zod.string().optional(),
+  "sourceId": zod.string().nullish(),
+  "analysisMode": zod.enum(['full_rebuild', 'changes_only', 're_evaluate']).optional(),
+  "durationMs": zod.number().nullish(),
+  "filesProcessed": zod.number().nullish(),
+  "filesSkipped": zod.number().nullish(),
+  "failures": zod.number().nullish(),
+  "candidatesFound": zod.number().nullish(),
+  "evidenceCreated": zod.number().nullish(),
+  "duplicateMatches": zod.number().nullish(),
+  "revisionsProposed": zod.number().nullish(),
+  "founderReviewCount": zod.number().nullish(),
+  "reviewCriticalCount": zod.number().nullish(),
+  "reviewHighCount": zod.number().nullish(),
+  "reportObjectPath": zod.string().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "rejectionReason": zod.string().nullish(),
+  "message": zod.string().optional()
+}).describe('Measured-only snapshot taken at emit time — never estimated. Fields are optional because paused\/cancelled\/failed jobs won\'t have every completion metric.'),
+  "seenAt": zod.coerce.date().nullable(),
+  "dismissedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Marks every unread notification owned by the calling user as seen.
+ */
+export const MarkAllNotificationsReadResponse = zod.object({
+  "updated": zod.number()
+})
+
+
+/**
+ * @summary Hides a notification from the default feed without deleting it.
+ */
+export const DismissNotificationParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const DismissNotificationResponse = zod.object({
+  "id": zod.string(),
+  "recipientUserId": zod.string(),
+  "eventType": zod.enum(['ANALYSIS_COMPLETED', 'ANALYSIS_COMPLETED_WITH_WARNINGS', 'ANALYSIS_FAILED', 'ANALYSIS_PAUSED', 'ANALYSIS_CANCELLED', 'FOUNDER_REVIEW_REQUIRED']),
+  "projectId": zod.string().nullable(),
+  "sourceId": zod.string().nullable(),
+  "auditEventId": zod.string().nullable(),
+  "payload": zod.object({
+  "projectName": zod.string().optional(),
+  "sourceId": zod.string().nullish(),
+  "analysisMode": zod.enum(['full_rebuild', 'changes_only', 're_evaluate']).optional(),
+  "durationMs": zod.number().nullish(),
+  "filesProcessed": zod.number().nullish(),
+  "filesSkipped": zod.number().nullish(),
+  "failures": zod.number().nullish(),
+  "candidatesFound": zod.number().nullish(),
+  "evidenceCreated": zod.number().nullish(),
+  "duplicateMatches": zod.number().nullish(),
+  "revisionsProposed": zod.number().nullish(),
+  "founderReviewCount": zod.number().nullish(),
+  "reviewCriticalCount": zod.number().nullish(),
+  "reviewHighCount": zod.number().nullish(),
+  "reportObjectPath": zod.string().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "rejectionReason": zod.string().nullish(),
+  "message": zod.string().optional()
+}).describe('Measured-only snapshot taken at emit time — never estimated. Fields are optional because paused\/cancelled\/failed jobs won\'t have every completion metric.'),
+  "seenAt": zod.coerce.date().nullable(),
+  "dismissedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Un-dismisses a previously dismissed notification.
+ */
+export const ReopenNotificationParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ReopenNotificationResponse = zod.object({
+  "id": zod.string(),
+  "recipientUserId": zod.string(),
+  "eventType": zod.enum(['ANALYSIS_COMPLETED', 'ANALYSIS_COMPLETED_WITH_WARNINGS', 'ANALYSIS_FAILED', 'ANALYSIS_PAUSED', 'ANALYSIS_CANCELLED', 'FOUNDER_REVIEW_REQUIRED']),
+  "projectId": zod.string().nullable(),
+  "sourceId": zod.string().nullable(),
+  "auditEventId": zod.string().nullable(),
+  "payload": zod.object({
+  "projectName": zod.string().optional(),
+  "sourceId": zod.string().nullish(),
+  "analysisMode": zod.enum(['full_rebuild', 'changes_only', 're_evaluate']).optional(),
+  "durationMs": zod.number().nullish(),
+  "filesProcessed": zod.number().nullish(),
+  "filesSkipped": zod.number().nullish(),
+  "failures": zod.number().nullish(),
+  "candidatesFound": zod.number().nullish(),
+  "evidenceCreated": zod.number().nullish(),
+  "duplicateMatches": zod.number().nullish(),
+  "revisionsProposed": zod.number().nullish(),
+  "founderReviewCount": zod.number().nullish(),
+  "reviewCriticalCount": zod.number().nullish(),
+  "reviewHighCount": zod.number().nullish(),
+  "reportObjectPath": zod.string().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "rejectionReason": zod.string().nullish(),
+  "message": zod.string().optional()
+}).describe('Measured-only snapshot taken at emit time — never estimated. Fields are optional because paused\/cancelled\/failed jobs won\'t have every completion metric.'),
+  "seenAt": zod.coerce.date().nullable(),
+  "dismissedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
  * @summary Per-portfolio reconciliation breakdown — declared vs imported vs unique vs verified vs implemented vs duplicate, plus next action and confidence
  */
 export const GetPortfolioReconciliationResponse = zod.object({

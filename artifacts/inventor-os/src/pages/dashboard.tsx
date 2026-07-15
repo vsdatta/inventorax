@@ -13,6 +13,9 @@ import {
   useCreateProject,
   useAnalyzeProjectChanges,
   useReauditProject,
+  useListNotifications,
+  useMarkNotificationRead,
+  type NotificationItem,
 } from '@workspace/api-client-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -21,7 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { AnalyzeWizard, type WizardIntent } from '@/components/analyze-wizard';
 import { useToast } from '@/hooks/use-toast';
-import { statusTone } from '@/lib/format';
+import { statusTone, formatDate } from '@/lib/format';
 import { CloudCog, Upload, Search, RotateCcw, Sparkles, Loader2, AlertTriangle, RefreshCw } from 'lucide-react';
 
 function StatCard({
@@ -157,6 +160,61 @@ function AuditActivityPanel() {
   );
 }
 
+const NOTIFICATION_LABEL: Record<NotificationItem['eventType'], string> = {
+  ANALYSIS_COMPLETED: 'completed',
+  ANALYSIS_COMPLETED_WITH_WARNINGS: 'completed with warnings',
+  ANALYSIS_FAILED: 'failed',
+  ANALYSIS_PAUSED: 'paused',
+  ANALYSIS_CANCELLED: 'cancelled',
+  FOUNDER_REVIEW_REQUIRED: 'completed — review required',
+};
+
+/**
+ * Compact recent-completions feed for the dashboard, separate from the
+ * full notification center dropdown — surfaces the last few Analyze
+ * Everything outcomes inline so a founder doesn't have to open the bell
+ * to see what just finished.
+ */
+function RecentCompletionsPanel() {
+  const notifications = useListNotifications(
+    { limit: 5 },
+    { query: { queryKey: ['dashboard-recent-notifications'], refetchInterval: 15_000 } },
+  );
+  const markRead = useMarkNotificationRead();
+  const items = notifications.data ?? [];
+  if (items.length === 0) return null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Recent completions</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {items.map((n) => (
+          <Link
+            key={n.id}
+            href={n.projectId ? `/projects/${n.projectId}` : '/projects'}
+            onClick={() => {
+              if (!n.seenAt) markRead.mutate({ id: n.id });
+            }}
+          >
+            <div className="flex items-center justify-between gap-3 text-sm cursor-pointer">
+              <div className="min-w-0 flex items-center gap-2">
+                {!n.seenAt && <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0" />}
+                <span className="font-medium text-gray-900 truncate">{n.payload?.projectName ?? 'Project'}</span>
+                <span className="text-gray-500 truncate">{NOTIFICATION_LABEL[n.eventType]}</span>
+              </div>
+              <Badge variant={n.eventType === 'ANALYSIS_FAILED' ? 'destructive' : 'outline'} className="shrink-0">
+                {formatDate(n.createdAt)}
+              </Badge>
+            </div>
+          </Link>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function DashboardPage() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
@@ -258,6 +316,8 @@ export function DashboardPage() {
       </div>
 
       <AuditActivityPanel />
+
+      <RecentCompletionsPanel />
 
       {wizardIntent && (
         <AnalyzeWizard

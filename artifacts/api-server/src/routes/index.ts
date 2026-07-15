@@ -34,6 +34,7 @@ import portfoliosRouter from "./portfolios";
 import registryImportsRouter from "./registryImports";
 import portfolioReconciliationRouter from "./portfolioReconciliation";
 import revisionInboxRouter from "./revisionInbox";
+import notificationsRouter from "./notifications";
 
 const router: IRouter = Router();
 
@@ -72,5 +73,6 @@ router.use(portfoliosRouter);
 router.use(registryImportsRouter);
 router.use(portfolioReconciliationRouter);
 router.use(revisionInboxRouter);
+router.use(notificationsRouter);
 
 export default router;

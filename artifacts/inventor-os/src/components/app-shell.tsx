@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useGetRevisionInboxSummary } from '@workspace/api-client-react';
+import { NotificationCenter } from '@/components/notification-center';
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 
@@ -60,12 +61,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside className="w-64 shrink-0 border-r border-gray-200 bg-white flex flex-col h-[100dvh] sticky top-0">
         <div className="flex items-center gap-2.5 px-5 py-5 border-b border-gray-100">
           <img src={`${basePath}/logo.svg`} alt="" className="h-8 w-8" />
-          <div className="leading-tight">
+          <div className="leading-tight flex-1 min-w-0">
             <div className="text-sm font-semibold text-gray-900">
               InventoraX OS
             </div>
             <div className="text-xs text-gray-500">VND TECH LLC</div>
           </div>
+          <NotificationCenter />
         </div>
         <nav className="flex-1 min-h-0 overflow-y-auto py-3 px-3 space-y-0.5">
           {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
