@@ -72,6 +72,10 @@ export function ExportsPage() {
   };
   const isDocxScopable = DOCX_SCOPABLE_TYPES.includes(docxReportType);
   const isForensicReportScopable = docxReportType === 'forensic_report';
+  const selectedForensicProject = isForensicReportScopable
+    ? projects.data?.find((p) => p.id === docxScopeId)
+    : undefined;
+  const forensicProjectIsSparse = !!selectedForensicProject && isProjectAuditSparse(selectedForensicProject);
 
   // Lightweight id/label/isEmpty picker options, fetched only for the
   // currently selected DOCX report type — never the full invention,
@@ -366,6 +370,13 @@ export function ExportsPage() {
             <p className="w-full flex items-center gap-1.5 text-xs text-amber-700">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
               {docxScopedSectionEmptyMessages[docxReportType]}
+            </p>
+          )}
+          {!selectedDocxReportIsEmpty && isForensicReportScopable && forensicProjectIsSparse && selectedForensicProject && (
+            <p className="w-full flex items-center gap-1.5 text-xs text-amber-700">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              &ldquo;{selectedForensicProject.name}&rdquo; has little to no analyzed data (status: {selectedForensicProject.status}).
+              The report will still be generated, but it may be nearly empty.
             </p>
           )}
         </CardContent>
