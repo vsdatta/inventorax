@@ -1,0 +1,445 @@
+INVENTORAX OS — JOB RUN OWNERSHIP, INITIATOR NOTIFICATIONS, AND TRUE RESUME
+
+Continue from the latest checkpoint.
+
+Do not rebuild:
+
+- notifications table
+- notification center
+- completion toasts
+- nav badge
+- dashboard recent-completions card
+- Analyze Everything orchestration
+- audit events
+- project lifecycle
+- current retry flow
+- Revision Inbox integration
+
+Proceed automatically.
+
+Execution loop:
+
+AUDIT
+→ REUSE
+→ REPAIR
+→ BUILD
+→ VERIFY
+→ FIX
+→ RETEST
+→ REPORT
+
+PRIMARY OBJECTIVE
+
+Add first-class job-run ownership so every authorized user can see and receive notifications for the analyses they personally initiated.
+
+Also replace the current “Retry means full re-audit” limitation with real phase-aware resume where a valid checkpoint exists.
+
+==================================================
+1. AUDIT CURRENT JOB MODEL
+==================================================
+
+Inspect:
+
+- projects table
+- project_batches
+- extraction jobs
+- currentPhase
+- retained checkpoints
+- retry behavior
+- Analyze Everything routes
+- re-audit
+- re-evaluate
+- Analyze Changes Only
+- notification recipients
+- role model
+- shared-workspace behavior
+
+Write:
+
+docs/JOB_RUN_OWNERSHIP_AUDIT.md
+
+==================================================
+2. JOB RUN DATA MODEL
+==================================================
+
+Create a real job_runs table rather than overloading projects.
+
+Each job run must include:
+
+- id
+- projectId
+- sourceId
+- initiatedBy
+- initiatedAt
+- analysisMode
+- status
+- currentPhase
+- lastCompletedPhase
+- progressPercent
+- checkpointData
+- retryOfJobRunId
+- resumedFromJobRunId
+- startedAt
+- completedAt
+- failedAt
+- pausedAt
+- cancelledAt
+- errorMessage
+- warningCount
+- filesProcessed
+- filesSkipped
+- evidenceCreated
+- candidatesCreated
+- revisionsCreated
+- reportObjectPath
+- auditEventId
+- createdAt
+- updatedAt
+
+Statuses:
+
+- QUEUED
+- RUNNING
+- PAUSED
+- COMPLETED
+- COMPLETED_WITH_WARNINGS
+- FAILED
+- CANCELLED
+
+Do not remove existing project status immediately.
+
+Maintain backward compatibility while making job_runs the canonical execution record.
+
+==================================================
+3. INITIATOR CAPTURE
+==================================================
+
+Every route that starts analysis must record req.userId as initiatedBy:
+
+- Analyze Everything
+- Re-Audit
+- Re-Evaluate
+- Analyze Changes Only
+- Full Rebuild
+- registry or project audit where applicable
+
+No anonymous initiated jobs.
+
+For system-triggered jobs use an explicit SYSTEM actor.
+
+==================================================
+4. RECIPIENT RULES
+==================================================
+
+Notify:
+
+- the initiating user
+- FOUNDER
+- ADMIN
+- relevant reviewers when review is required
+
+Avoid duplicate rows when the initiator is also FOUNDER or ADMIN.
+
+CONTRIBUTOR:
+- receives notifications for jobs they started
+
+VIEWER:
+- may not initiate jobs unless explicitly permitted
+- receives no initiation notifications without an owned job
+
+No cross-user or cross-workspace leakage.
+
+==================================================
+5. MY JOBS EXPERIENCE
+==================================================
+
+Add a “My Jobs” view showing:
+
+- queued
+- running
+- paused
+- completed
+- warnings
+- failed
+- cancelled
+- initiated time
+- duration
+- current phase
+- progress
+- source/project
+- retry count
+- reports
+- review items
+
+Actions:
+
+- Open Results
+- View Details
+- Pause
+- Resume
+- Cancel
+- Retry Failed Stage
+- Full Rebuild
+- View Audit Trail
+
+Only show actions that are truly supported.
+
+==================================================
+6. TRUE PAUSE AND RESUME
+==================================================
+
+Implement cooperative phase-boundary pause.
+
+A pause request must:
+
+- finish the current atomic operation safely
+- persist checkpoint
+- set status PAUSED
+- preserve temporary and retained state required for resume
+- create audit event
+- emit notification
+
+Resume must:
+
+- continue from lastCompletedPhase
+- not restart completed phases
+- reuse prior batches
+- preserve job lineage
+- create a new resume audit event
+- remain idempotent
+
+Do not claim mid-function interruption if the architecture only supports phase-boundary pausing.
+
+==================================================
+7. RETRY FAILED STAGE
+==================================================
+
+For failed jobs:
+
+- inspect lastCompletedPhase
+- inspect failed phase
+- verify checkpoint compatibility
+- retry only the failed phase and downstream phases
+- reuse completed upstream outputs
+- create retryOfJobRunId lineage
+- preserve original failed run
+
+Recommend Full Rebuild only when checkpoint recovery is unsafe.
+
+==================================================
+8. CANCELLATION
+==================================================
+
+Implement cooperative cancellation.
+
+Cancellation must:
+
+- stop future phases
+- preserve completed outputs
+- clean temporary files safely
+- preserve audit history
+- emit ANALYSIS_CANCELLED notification
+- allow later restart or full rebuild
+
+Do not delete completed evidence or prior job history.
+
+==================================================
+9. NOTIFICATION INTEGRATION
+==================================================
+
+Update completion notifications to reference jobRunId.
+
+Emit:
+
+- ANALYSIS_COMPLETED
+- ANALYSIS_COMPLETED_WITH_WARNINGS
+- ANALYSIS_FAILED
+- ANALYSIS_PAUSED
+- ANALYSIS_CANCELLED
+- FOUNDER_REVIEW_REQUIRED
+
+Dedupe using:
+
+recipientUserId + jobRunId + terminal transition
+
+Notification payload must include:
+
+- initiatedBy
+- jobRunId
+- project
+- mode
+- final status
+- duration
+- progress
+- failed phase
+- resume availability
+- retry availability
+- report links
+- review counts
+
+==================================================
+10. DASHBOARD AND NOTIFICATION CENTER
+==================================================
+
+Add:
+
+- My Active Jobs
+- Workspace Active Jobs for FOUNDER/ADMIN
+- jobs I started
+- jobs requiring my review
+- paused jobs
+- failed resumable jobs
+- completed jobs
+
+Notification actions:
+
+- Resume
+- Retry Failed Stage
+- Open Results
+- Open Revision Inbox
+- View Error
+- Full Rebuild
+
+==================================================
+11. AUTHORIZATION
+==================================================
+
+FOUNDER:
+- sees all jobs
+- may resume/cancel/retry any job
+
+ADMIN:
+- sees operational jobs
+- may resume/cancel/retry authorized jobs
+
+CONTRIBUTOR:
+- sees and controls jobs they initiated
+- cannot control another user’s jobs
+
+REVIEWERS:
+- see review-required jobs relevant to their role
+
+VIEWER:
+- read-only only where explicitly authorized
+
+Test every boundary.
+
+==================================================
+12. MIGRATION AND BACKFILL
+==================================================
+
+Backfill existing project analyses into job_runs where evidence allows.
+
+Rules:
+
+- preserve historical timestamps
+- use SYSTEM or UNKNOWN initiator when no actor exists
+- never invent a real user ID
+- mark uncertain backfills
+- keep migration idempotent
+
+==================================================
+13. TESTING
+==================================================
+
+Add deterministic tests for:
+
+- initiatedBy capture
+- founder/admin/initiator recipient fanout
+- duplicate recipient suppression
+- contributor own-job visibility
+- contributor cross-user denial
+- pause request
+- phase-boundary pause
+- resume from checkpoint
+- retry failed phase
+- cancellation
+- idempotent resume
+- idempotent retry
+- checkpoint incompatibility
+- full-rebuild recommendation
+- notification persistence
+- notification dedupe
+- backfill
+- audit-event lineage
+- unauthorized control actions
+
+Add browser Playwright flow:
+
+1. sign in as contributor
+2. start Analyze Everything
+3. open My Jobs
+4. observe progress
+5. pause
+6. resume
+7. allow completion
+8. verify completion notification
+9. start a failing synthetic job
+10. retry failed stage
+11. verify founder can inspect all jobs
+12. verify another contributor cannot control the job
+
+==================================================
+14. FINAL VERIFICATION
+==================================================
+
+Run:
+
+- migration validation
+- codegen
+- backend typecheck
+- frontend typecheck
+- unit tests
+- API tests
+- authorization tests
+- notification tests
+- job-run tests
+- pause/resume tests
+- retry tests
+- Playwright
+- workflow restart
+- visual verification
+
+Confirm:
+
+- every new job records an initiator
+- initiators receive notifications
+- duplicate recipients are suppressed
+- pause/resume works from valid checkpoints
+- retry reuses completed phases
+- cancellation preserves completed history
+- project status and job-run status remain consistent
+- permissions are enforced
+- existing notifications remain functional
+
+==================================================
+FINAL REPORT
+==================================================
+
+Generate:
+
+docs/JOB_RUN_OWNERSHIP_AND_RESUME_REPORT.md
+
+Include:
+
+1. Existing-state audit
+2. Job-run model
+3. Initiator capture
+4. Recipient rules
+5. Pause/resume design
+6. Retry behavior
+7. Cancellation behavior
+8. Authorization
+9. Migration/backfill
+10. Notification integration
+11. Test results
+12. Playwright results
+13. Known limitations
+14. Production readiness
+15. Exact next recommended task
+
+Proceed now.
+
+Do not stop after schema work.
+Do not stop after typecheck.
+Loop until job ownership, initiator notifications, true resume, retry, cancellation, and tests are verified.
