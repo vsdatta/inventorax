@@ -2,6 +2,7 @@ import { db, inventionsTable, projectsTable } from "@workspace/db";
 import { ObjectStorageService } from "./objectStorage";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
+import { generateDocxReport } from "./docxGenerators";
 
 const objectStorageService = new ObjectStorageService();
 
@@ -110,10 +111,19 @@ export function toMarkdownTable(rows: Record<string, unknown>[]): string {
 }
 
 /**
- * Generates a real export file (CSV/JSON/MD) and uploads it to object
- * storage, returning the objectPath to store on the Export row. DOCX is not
- * implemented in Phase 1 — callers should surface a clear "not yet
- * available" error rather than silently degrading.
+ * Maps a generic export scope onto the DOCX report type that covers the
+ * same data, so the export center's DOCX option can reuse the existing
+ * docxGenerators.ts machinery instead of duplicating it.
+ */
+const DOCX_SCOPE_REPORT_MAP = {
+  invention_registry: "invention_disclosure",
+  project_audit: "forensic_report",
+  evidence_bundle: "evidence_report",
+} as const;
+
+/**
+ * Generates a real export file (CSV/JSON/MD/DOCX) and uploads it to object
+ * storage, returning the objectPath to store on the Export row.
  */
 export async function generateExport(params: {
   exportType: "csv" | "json" | "md" | "docx";
@@ -121,9 +131,14 @@ export async function generateExport(params: {
   scopeId?: string | null;
 }): Promise<string> {
   if (params.exportType === "docx") {
-    throw new Error(
-      "DOCX export is not yet implemented. Use CSV, JSON, or MD in the meantime.",
-    );
+    const reportType = DOCX_SCOPE_REPORT_MAP[params.scope];
+    if (!reportType) {
+      throw new Error(`DOCX export is not available for scope: ${params.scope}`);
+    }
+    return generateDocxReport({
+      reportType,
+      scopeId: params.scopeId ?? undefined,
+    });
   }
 
   let rows: Record<string, unknown>[] = [];
