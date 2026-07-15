@@ -20,11 +20,24 @@ export const INVENTION_STATUSES = [
 // Patent-support labels only — never a patentability determination. The
 // system must never claim an invention "is patentable"; it may only flag
 // where it stands in the patent-preparation workflow.
+// Reconciled against the release requirements' exact "Allowed candidate
+// labels" list (POTENTIAL_INVENTION_CANDIDATE, POSSIBLE_IMPROVEMENT,
+// POSSIBLE_VARIATION, POSSIBLE_SUBCOMPONENT,
+// POSSIBLE_PARENT_CHILD_RELATIONSHIP, REQUIRES_PRIOR_ART_REVIEW,
+// REQUIRES_PATENT_COUNSEL, INSUFFICIENT_EVIDENCE) — every value from that
+// list is represented here, in this table's existing lowercase_snake_case
+// convention rather than renamed to upper case. "none" is intentionally
+// additional (the default/no-label state, not itself a candidate label).
 export const PATENT_LABELS = [
   "none",
-  "invention_candidate",
+  "invention_candidate", // == POTENTIAL_INVENTION_CANDIDATE
+  "possible_improvement",
+  "possible_variation",
+  "possible_subcomponent",
+  "possible_parent_child_relationship",
   "requires_prior_art_review",
   "requires_patent_counsel",
+  "insufficient_evidence",
 ] as const;
 
 // Founder-facing, verified/registered inventions. Rows here are only ever

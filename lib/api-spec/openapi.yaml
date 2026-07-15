@@ -1748,7 +1748,7 @@ components:
         description: { type: string }
         status: { type: string }
         familyId: { type: ["string", "null"] }
-        patentLabel: { type: string, enum: [none, invention_candidate, requires_prior_art_review, requires_patent_counsel] }
+        patentLabel: { type: string, enum: [none, invention_candidate, possible_improvement, possible_variation, possible_subcomponent, possible_parent_child_relationship, requires_prior_art_review, requires_patent_counsel, insufficient_evidence] }
         inventorshipDisclosure: { type: ["string", "null"] }
         aiAssistanceUsed: { type: string }
         aiAssistanceNotes: { type: ["string", "null"] }
@@ -1776,7 +1776,7 @@ components:
         aiAssistanceUsed: { type: string, enum: [yes, no, unknown] }
         aiAssistanceNotes: { type: string }
         familyId: { type: string }
-        patentLabel: { type: string, enum: [none, invention_candidate, requires_prior_art_review, requires_patent_counsel] }
+        patentLabel: { type: string, enum: [none, invention_candidate, possible_improvement, possible_variation, possible_subcomponent, possible_parent_child_relationship, requires_prior_art_review, requires_patent_counsel, insufficient_evidence] }
         locked: { type: boolean }
 
     InventionCandidate:

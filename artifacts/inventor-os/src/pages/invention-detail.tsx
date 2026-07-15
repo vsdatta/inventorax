@@ -148,8 +148,13 @@ export function InventionDetailPage() {
             <SelectContent>
               <SelectItem value="none">None</SelectItem>
               <SelectItem value="invention_candidate">Invention candidate</SelectItem>
+              <SelectItem value="possible_improvement">Possible improvement</SelectItem>
+              <SelectItem value="possible_variation">Possible variation</SelectItem>
+              <SelectItem value="possible_subcomponent">Possible subcomponent</SelectItem>
+              <SelectItem value="possible_parent_child_relationship">Possible parent/child relationship</SelectItem>
               <SelectItem value="requires_prior_art_review">Requires prior-art review</SelectItem>
               <SelectItem value="requires_patent_counsel">Requires patent counsel</SelectItem>
+              <SelectItem value="insufficient_evidence">Insufficient evidence</SelectItem>
             </SelectContent>
           </Select>
         </CardContent>

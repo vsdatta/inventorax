@@ -229,8 +229,13 @@ export type InventionPatentLabel = typeof InventionPatentLabel[keyof typeof Inve
 export const InventionPatentLabel = {
   none: 'none',
   invention_candidate: 'invention_candidate',
+  possible_improvement: 'possible_improvement',
+  possible_variation: 'possible_variation',
+  possible_subcomponent: 'possible_subcomponent',
+  possible_parent_child_relationship: 'possible_parent_child_relationship',
   requires_prior_art_review: 'requires_prior_art_review',
   requires_patent_counsel: 'requires_patent_counsel',
+  insufficient_evidence: 'insufficient_evidence',
 } as const;
 
 export interface Invention {
@@ -286,8 +291,13 @@ export type InventionUpdatePatentLabel = typeof InventionUpdatePatentLabel[keyof
 export const InventionUpdatePatentLabel = {
   none: 'none',
   invention_candidate: 'invention_candidate',
+  possible_improvement: 'possible_improvement',
+  possible_variation: 'possible_variation',
+  possible_subcomponent: 'possible_subcomponent',
+  possible_parent_child_relationship: 'possible_parent_child_relationship',
   requires_prior_art_review: 'requires_prior_art_review',
   requires_patent_counsel: 'requires_patent_counsel',
+  insufficient_evidence: 'insufficient_evidence',
 } as const;
 
 export interface InventionUpdate {
