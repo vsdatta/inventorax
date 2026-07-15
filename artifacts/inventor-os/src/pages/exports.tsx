@@ -76,6 +76,7 @@ export function ExportsPage() {
   };
   const isDocxScopable = DOCX_SCOPABLE_TYPES.includes(docxReportType);
   const docxScopeOptionsForType = isDocxScopable ? (docxScopeOptions[docxReportType] ?? []) : [];
+  const isForensicReportScopable = docxReportType === 'forensic_report';
 
   const docxReportCounts: Record<DocxExportInputReportType, { count: number; loading: boolean }> = {
     invention_disclosure: { count: docxReportCountsQuery.data?.invention_disclosure ?? 0, loading: docxReportCountsQuery.isLoading },
@@ -139,7 +140,7 @@ export function ExportsPage() {
       const result = await generateDocx.mutateAsync({
         data: {
           reportType: docxReportType,
-          ...(isDocxScopable && docxScopeId ? { scopeId: docxScopeId } : {}),
+          ...((isDocxScopable || isForensicReportScopable) && docxScopeId ? { scopeId: docxScopeId } : {}),
         },
       });
       if (result.status === 'failed') {
@@ -291,6 +292,30 @@ export function ExportsPage() {
                   <SelectItem value="__all__">All</SelectItem>
                   {docxScopeOptionsForType.map((o) => (
                     <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          {isForensicReportScopable && (
+            <div>
+              <label className="text-sm font-medium text-gray-700">Project (optional)</label>
+              <Select value={docxScopeId || '__all__'} onValueChange={(v) => setDocxScopeId(v === '__all__' ? '' : v)}>
+                <SelectTrigger className="mt-1 w-64"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all__">All projects</SelectItem>
+                  {projects.data?.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      <span className="flex items-center gap-2">
+                        <span>{p.name}</span>
+                        <Badge variant={statusTone(p.status)} className="text-[10px]">{p.status}</Badge>
+                        {isProjectAuditSparse(p) && (
+                          <span title="This project has little to no analyzed data">
+                            <AlertTriangle className="h-3 w-3 text-amber-500" />
+                          </span>
+                        )}
+                      </span>
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
