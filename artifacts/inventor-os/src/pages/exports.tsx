@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useListExports, useCreateExport, useGenerateDocxExport } from '@workspace/api-client-react';
+import { useListExports, useCreateExport, useGenerateDocxExport, useListInventions } from '@workspace/api-client-react';
 import type { ExportInputExportType, ExportInputScope, DocxExportInputReportType } from '@workspace/api-client-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -29,16 +29,24 @@ const DOCX_REPORT_TYPES: { value: DocxExportInputReportType; label: string }[] =
 
 export function ExportsPage() {
   const exportsList = useListExports();
+  const inventions = useListInventions();
   const createExport = useCreateExport();
   const generateDocx = useGenerateDocxExport();
   const { toast } = useToast();
   const [exportType, setExportType] = useState<ExportInputExportType>('csv');
   const [scope, setScope] = useState<ExportInputScope>('invention_registry');
+  const [scopeId, setScopeId] = useState<string>('');
   const [docxReportType, setDocxReportType] = useState<DocxExportInputReportType>('invention_disclosure');
 
   async function generate() {
     try {
-      const result = await createExport.mutateAsync({ data: { exportType, scope } });
+      const result = await createExport.mutateAsync({
+        data: {
+          exportType,
+          scope,
+          ...(scope === 'evidence_bundle' && scopeId ? { scopeId } : {}),
+        },
+      });
       if (result.status === 'failed') {
         toast({ title: 'Export failed', description: result.error ?? undefined, variant: 'destructive' });
       } else {
@@ -87,6 +95,20 @@ export function ExportsPage() {
               </SelectContent>
             </Select>
           </div>
+          {scope === 'evidence_bundle' && (
+            <div>
+              <label className="text-sm font-medium text-gray-700">Invention (optional)</label>
+              <Select value={scopeId || '__all__'} onValueChange={(v) => setScopeId(v === '__all__' ? '' : v)}>
+                <SelectTrigger className="mt-1 w-56"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all__">All inventions</SelectItem>
+                  {inventions.data?.map((inv) => (
+                    <SelectItem key={inv.id} value={inv.id}>{inv.title}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <div>
             <label className="text-sm font-medium text-gray-700">Format</label>
             <Select value={exportType} onValueChange={(v) => setExportType(v as ExportInputExportType)}>

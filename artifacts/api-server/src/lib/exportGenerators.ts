@@ -1,4 +1,4 @@
-import { db, inventionsTable, projectsTable } from "@workspace/db";
+import { db, inventionsTable, projectsTable, evidenceItemsTable } from "@workspace/db";
 import { ObjectStorageService } from "./objectStorage";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
@@ -153,6 +153,13 @@ export async function generateExport(params: {
       .where(eq(projectsTable.id, params.scopeId));
     if (!project) throw new Error("Project not found");
     rows = [project as unknown as Record<string, unknown>];
+  } else if (params.scope === "evidence_bundle") {
+    rows = params.scopeId
+      ? await db
+          .select()
+          .from(evidenceItemsTable)
+          .where(eq(evidenceItemsTable.inventionId, params.scopeId))
+      : await db.select().from(evidenceItemsTable);
   } else {
     throw new Error(`Unsupported export scope: ${params.scope}`);
   }
