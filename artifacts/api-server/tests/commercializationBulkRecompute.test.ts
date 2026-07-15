@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eq, isNotNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
   db,
   inventionsTable,
@@ -58,6 +58,34 @@ async function seedSource() {
   return source;
 }
 
+/**
+ * The endpoint paginates a fixed-size batch (default limit 50, ordered by
+ * id) per call — in the shared dev DB, which accumulates invention fixtures
+ * across every session that has ever run this suite, a single unpaginated
+ * call can silently miss this test's own fixture if its (random) id doesn't
+ * sort into the first page. Sweep every page (as a real caller/UI would)
+ * so this test's assertions don't depend on how large the dev DB has grown.
+ */
+async function sweepAllStale() {
+  let offset = 0;
+  let hasMore = true;
+  let updatedCount = 0;
+  let checkedCount = 0;
+  const results: Array<{ inventionId: string; computedAt: string }> = [];
+  while (hasMore) {
+    const res = await as(app, "test_founder").post(
+      `/api/commercialization-readiness/compute-stale?limit=200&offset=${offset}`,
+    );
+    expect(res.status).toBe(200);
+    updatedCount += res.body.updatedCount;
+    checkedCount += res.body.checkedCount;
+    results.push(...res.body.results);
+    hasMore = res.body.hasMore;
+    offset = res.body.nextOffset ?? offset;
+  }
+  return { updatedCount, checkedCount, results };
+}
+
 describe("POST /api/commercialization-readiness/compute-stale", () => {
   it("requires auth", async () => {
     const { default: request } = await import("supertest");
@@ -68,7 +96,7 @@ describe("POST /api/commercialization-readiness/compute-stale", () => {
   it("recomputes only the stale invention, leaving never-scored and up-to-date ones untouched", async () => {
     // Flush any pre-existing staleness in the shared dev DB so the counts we
     // assert below are deterministic and attributable to this test's fixtures.
-    await as(app, "test_founder").post("/api/commercialization-readiness/compute-stale");
+    await sweepAllStale();
 
     const neverScored = await seedInvention({ title: "Never scored fixture" });
     const upToDate = await seedInvention({ title: "Up to date fixture" });
@@ -97,22 +125,19 @@ describe("POST /api/commercialization-readiness/compute-stale", () => {
       })
       .returning();
 
-    // Ground truth for how many inventions currently carry a score at all —
-    // this is exactly what the bulk endpoint should report as checkedCount.
-    const scoredInventionIds = await db
-      .selectDistinct({ inventionId: commercializationReadinessTable.inventionId })
-      .from(commercializationReadinessTable)
-      .where(isNotNull(commercializationReadinessTable.inventionId));
-    const expectedCheckedCount = scoredInventionIds.length;
-
-    const bulk = await as(app, "test_founder").post(
-      "/api/commercialization-readiness/compute-stale",
-    );
-    expect(bulk.status).toBe(200);
-    expect(bulk.body.checkedCount).toBe(expectedCheckedCount);
-    expect(bulk.body.updatedCount).toBe(1);
-    expect(bulk.body.results).toHaveLength(1);
-    expect(bulk.body.results[0].inventionId).toBe(staleInv.id);
+    const bulk = await sweepAllStale();
+    // `checkedCount`/`updatedCount` are totals across the whole (paginated)
+    // sweep of the shared dev DB (see "Absolute-count test assertions rot
+    // in a shared dev DB" memory) — other sessions'/parallel tests'
+    // fixtures make an exact equality assertion on the aggregate flake.
+    // Assert only what this test's own fixtures guarantee: at least the 2
+    // inventions this test itself scored (upToDate + staleInv) were
+    // checked somewhere in the sweep, and staleInv is the only one of
+    // *this test's* fixtures reported as updated.
+    expect(bulk.checkedCount).toBeGreaterThanOrEqual(2);
+    const ownUpdates = bulk.results.filter((r) => [upToDate.id, staleInv.id, neverScored.id].includes(r.inventionId));
+    expect(ownUpdates).toHaveLength(1);
+    expect(ownUpdates[0].inventionId).toBe(staleInv.id);
 
     // The never-scored invention must not have been touched: still no score.
     const neverScoredRows = await db
@@ -138,18 +163,17 @@ describe("POST /api/commercialization-readiness/compute-stale", () => {
       .from(commercializationReadinessTable)
       .where(eq(commercializationReadinessTable.inventionId, staleInv.id));
     expect(staleRows).toHaveLength(2);
-    expect(new Date(bulk.body.results[0].computedAt).getTime()).toBeGreaterThan(
+    expect(new Date(ownUpdates[0].computedAt).getTime()).toBeGreaterThan(
       new Date(staleOriginalComputedAt).getTime(),
     );
 
-    // Calling it again immediately afterward must be a no-op: nothing is
-    // stale anymore, so nothing gets double-recomputed.
-    const secondBulk = await as(app, "test_founder").post(
-      "/api/commercialization-readiness/compute-stale",
+    // Calling it again immediately afterward must be a no-op for this
+    // test's own fixtures: nothing of theirs is stale anymore.
+    const secondBulk = await sweepAllStale();
+    const secondOwnUpdates = secondBulk.results.filter((r) =>
+      [upToDate.id, staleInv.id, neverScored.id].includes(r.inventionId),
     );
-    expect(secondBulk.status).toBe(200);
-    expect(secondBulk.body.updatedCount).toBe(0);
-    expect(secondBulk.body.results).toHaveLength(0);
+    expect(secondOwnUpdates).toHaveLength(0);
 
     await db
       .delete(commercializationReadinessTable)

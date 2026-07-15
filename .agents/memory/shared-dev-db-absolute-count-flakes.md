@@ -1,27 +1,19 @@
 ---
-name: Absolute-count test assertions rot in a shared dev DB
-description: Tests asserting exact/absolute row counts across session-shared Postgres tables flake as fixtures accumulate over many sessions; verify via git diff before assuming a regression.
+name: Shared dev DB absolute-count test flakiness — root causes and fixes
+description: Two specific root causes for flaky absolute-count assertions in shared dev DB tests; both now have concrete, durable fixes.
 ---
 
-`commercializationBulkRecompute.test.ts` (asserts `checkedCount` equals a
-freshly-queried count of all scored inventions) and `impactGraph.test.ts`
-(asserts `edgesAlreadyPresent` equals an exact small number) both fail
-intermittently — even run alone — because the shared dev Postgres accumulates
-fixture rows (scored inventions, code symbols with matching names across many
-past test projects) across every session that has ever run the backend test
-suite. Neither failure relates to unrelated feature work merged in the same
-session.
+## Root Cause 1 — `impactGraph.test.ts`: global entity sweep in backfill
+`backfillProjectImpactGraph` intentionally does a *global*, non-project-scoped sweep of `technicalMechanismsTable`, `researchContributionsTable`, and `publicationCandidatesTable` (these entity types are not project-scoped in the schema). The test's old assertions on aggregate `edgesCreated`/`edgesAlreadyPresent` accumulated counts from the entire shared dev DB history across all sessions — `edgesAlreadyPresent` was observed at 35 instead of expected 2.
 
-**Why:** per the existing "Test DB shares real users" lesson, the whole test
-suite runs against the one real dev database, not a per-run ephemeral one —
-so any assertion that isn't scoped to fixtures created *within that test* is
-implicitly an assertion about the entire database's history.
+**Fix:** Assert on `byRelation.CONTAINS`/`byRelation.PART_OF` (project-scoped relations, not the aggregate totals) with an explanatory comment. Project-scoped relation counts are stable.
 
-**How to apply:** before treating a failing test as a regression you caused,
-check `git status`/`git diff` on the failing test file and the code it
-exercises — if neither changed, and the assertion is count-based across a
-table other tests/sessions also write to, suspect DB-growth flakiness first.
-Reproduce in isolation (single file, no other tests running) to confirm it's
-not a parallel-worker race either. Don't attempt to "fix" these by chasing the
-count; the durable fix (out of scope for most tasks) is to make the
-assertions relative to fixtures the test itself created.
+## Root Cause 2 — `commercializationBulkRecompute.test.ts`: pagination boundary exclusion
+The `/commercialization-readiness/compute-stale` endpoint paginates with `limit=50` (default), `offset=0`, ordered by `inventionsTable.id` (random UUIDs). As the shared dev DB accumulates fixture rows across sessions, this test's specific `staleInv` id (random UUID) increasingly falls outside the first page — its `updatedCount` returned 0 because `staleInv` was never examined.
+
+**Fix:** Replace the single unpaginated HTTP request with a full `sweepAllStale()` helper that loops with `limit=200` until `hasMore=false`, then filter the aggregated results to just this test's own fixtures. This makes the assertion independent of ambient DB growth.
+
+## General Rule
+Any test calling a paginated endpoint in a shared dev DB must sweep all pages (loop until `hasMore=false`) or pass an explicit limit large enough to guarantee its own fixtures are included. Never assume `offset=0 + default limit` will cover a specific random-UUID row in a growing table.
+
+**Why:** The shared dev DB is never reset between sessions. Fixtures from earlier test runs accumulate, and random-UUID ordering means any given test's fixture can eventually fall outside the first page of any order-by-id query.

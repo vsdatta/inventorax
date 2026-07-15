@@ -12,4 +12,5 @@ export interface JobRunRetryRejection {
   recommendation: JobRunRetryRejectionRecommendation;
   /** @nullable */
   lastCompletedPhase?: string | null;
+  reasons?: string[];
 }

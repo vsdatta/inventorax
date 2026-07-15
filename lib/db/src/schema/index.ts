@@ -25,3 +25,4 @@ export * from "./invalidation";
 export * from "./contentRevisions";
 export * from "./notifications";
 export * from "./jobRuns";
+export * from "./jobCheckpoints";

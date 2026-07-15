@@ -1,0 +1,498 @@
+INVENTORAX OS — GRANULAR PHASE CHECKPOINTING & RESUME HARDENING
+
+Continue from the latest checkpoint.
+
+Do not rebuild:
+
+- job_runs
+- initiatedBy capture
+- My Jobs / Workspace Jobs
+- notifications
+- cooperative pause/cancel
+- resume/retry endpoints
+- project_batches
+- existing Phase 3 checkpointing
+- authorization matrix
+- audit trail
+- backfill
+
+Proceed automatically with the best recommended engineering action.
+
+MANDATORY LOOP
+
+AUDIT
+→ REUSE
+→ REPAIR
+→ BUILD
+→ VERIFY
+→ FIX
+→ RETEST
+→ REVIEW
+→ REPORT
+
+PRIMARY OBJECTIVE
+
+Make pause, resume, and retry genuinely granular across the remaining expensive phases:
+
+- MECHANISM_EXTRACTION
+- INVENTION_COMPARISON
+- REPORT_GENERATION
+- post-audit cascades
+
+A resumed or retried job must reuse completed work rather than safely but wastefully rerunning the entire phase.
+
+==================================================
+1. AUDIT CURRENT PHASE BOUNDARIES
+==================================================
+
+Inspect:
+
+- runProjectAudit
+- runReEvaluate
+- jobRunControl
+- project_batches
+- mechanism extraction
+- candidate extraction
+- invention matching
+- architecture backfill
+- invalidation engine
+- readiness recompute
+- publication revisions
+- report generation
+- cleanup
+- notification finalization
+
+For each phase identify:
+
+- atomic work units
+- existing persisted outputs
+- idempotency behavior
+- safe checkpoint boundary
+- dependencies
+- rollback behavior
+- partial failure behavior
+- AI call boundaries
+- temporary-file requirements
+
+Write:
+
+docs/GRANULAR_CHECKPOINT_AUDIT.md
+
+==================================================
+2. GENERIC PHASE CHECKPOINT MODEL
+==================================================
+
+Create or extend a durable checkpoint model.
+
+Each checkpoint must include:
+
+- id
+- jobRunId
+- projectId
+- phase
+- unitType
+- unitId
+- unitKey
+- status
+- startedAt
+- completedAt
+- failedAt
+- attempt
+- inputHash
+- outputHash
+- outputReference
+- errorMessage
+- retryable
+- analysisVersion
+- createdAt
+- updatedAt
+
+Statuses:
+
+- PENDING
+- RUNNING
+- SUCCEEDED
+- FAILED
+- SKIPPED
+- INVALIDATED
+
+Use a unique idempotency key:
+
+jobRunId + phase + unitType + unitKey + analysisVersion
+
+Do not duplicate `project_batches` behavior unnecessarily.
+
+Either:
+
+- generalize project_batches safely, or
+- retain it and add a compatible generic phase-checkpoint table.
+
+Choose the lowest-risk design after audit.
+
+==================================================
+3. MECHANISM EXTRACTION CHECKPOINTS
+==================================================
+
+Break mechanism extraction into deterministic units such as:
+
+- file group
+- architecture component
+- symbol cluster
+- evidence bundle
+- candidate mechanism
+
+Required behavior:
+
+- completed units are not reprocessed on resume
+- failed units retry independently
+- unchanged inputs reuse outputs
+- changed inputs invalidate only dependent units
+- AI calls are recorded per unit
+- duplicate mechanisms are not created after retry
+
+Persist:
+
+- input hashes
+- evidence IDs
+- generated mechanism IDs
+- AI-call receipt
+- confidence
+- completion status
+
+==================================================
+4. INVENTION COMPARISON CHECKPOINTS
+==================================================
+
+Checkpoint:
+
+- candidate extraction
+- candidate normalization
+- nearest-invention lookup
+- duplicate classification
+- variation/improvement classification
+- founder-review queue insertion
+
+Required behavior:
+
+- one failed candidate must not restart all candidates
+- successful comparisons remain reusable
+- retries remain idempotent
+- founder-reviewed decisions are never overwritten
+- changed candidates invalidate only their own comparison units
+
+==================================================
+5. REPORT GENERATION CHECKPOINTS
+==================================================
+
+Checkpoint report generation by:
+
+- report type
+- project/entity scope
+- source analysis version
+- input hash
+
+Required behavior:
+
+- already-generated valid reports are reused
+- changed inputs invalidate only affected reports
+- failed DOCX/PDF/ZIP generation retries independently
+- temporary files are cleaned safely
+- final object-storage writes are atomic
+- incomplete reports never appear as completed downloads
+
+==================================================
+6. POST-AUDIT CASCADE CHECKPOINTS
+==================================================
+
+Checkpoint:
+
+- impact graph backfill
+- invalidation creation
+- readiness recompute
+- contribution recompute
+- publication redraft
+- notification emission
+
+Required behavior:
+
+- every cascade step is individually retryable
+- completed steps do not rerun unless invalidated
+- notification emission failure never fails the analysis
+- duplicate notifications remain impossible
+- revisions are not duplicated on retry
+- founder-authored text remains protected
+
+==================================================
+7. PAUSE BEHAVIOR
+==================================================
+
+Pause must be honored:
+
+- after each atomic unit
+- after each batch
+- before starting a new AI call
+- before report generation
+- before cleanup
+
+The system must:
+
+- finish the current atomic operation safely
+- persist checkpoint
+- update job status to PAUSED
+- preserve progress
+- emit pause notification
+- expose exact resumable phase/unit
+
+Do not claim instant interruption.
+
+==================================================
+8. RESUME BEHAVIOR
+==================================================
+
+Resume must:
+
+- create a new job_run attempt
+- preserve lineage
+- load prior checkpoints
+- skip SUCCEEDED units
+- retry FAILED units where compatible
+- continue PENDING units
+- preserve completed outputs
+- update measured progress
+
+Return:
+
+- units reused
+- units retried
+- units pending
+- AI calls avoided
+- estimated remaining units
+
+Use measured counts only.
+
+==================================================
+9. FAILED-STAGE RETRY
+==================================================
+
+Retry must:
+
+- identify failed phase
+- identify failed units
+- verify input compatibility
+- retry only failed and downstream-invalidated units
+- reuse upstream successful checkpoints
+- preserve original failed run
+
+Return Full Rebuild recommendation only when:
+
+- input hashes no longer match
+- source revision changed incompatibly
+- checkpoint data is corrupt
+- dependency graph is inconsistent
+- required raw data is unavailable
+
+==================================================
+10. CANCELLATION AND CLEANUP
+==================================================
+
+Cancellation must:
+
+- stop scheduling new units
+- let current atomic unit finish safely
+- preserve completed outputs
+- mark pending units cancelled/skipped appropriately
+- clean temporary files
+- retain checkpoints and audit history
+- allow later resume or rebuild where safe
+
+No completed evidence or reports may be deleted automatically.
+
+==================================================
+11. JOBS UI
+==================================================
+
+Extend My Jobs / Workspace Jobs with:
+
+- current phase
+- current unit
+- units complete
+- units failed
+- units remaining
+- units reused
+- AI calls avoided
+- checkpoint health
+- resume compatibility
+- failed-unit details
+
+Add:
+
+- View Checkpoints
+- Retry Failed Units
+- Resume
+- Full Rebuild
+- Export Job Diagnostic
+
+Do not expose fake actions.
+
+==================================================
+12. NOTIFICATION INTEGRATION
+==================================================
+
+Update notifications with:
+
+- exact failed phase
+- failed unit count
+- resumable yes/no
+- units already completed
+- units remaining
+- retry action
+- full-rebuild recommendation where required
+
+Pause/resume/retry/cancel notifications must remain idempotent.
+
+==================================================
+13. FIX PRE-EXISTING TEST FLAKES
+==================================================
+
+Repair the three documented flakes:
+
+1. commercializationBulkRecompute shared-DB absolute count drift
+2. impactGraph shared-DB symbol count drift
+3. ingestion Re-Evaluate polling race on initial QUEUED state
+
+Requirements:
+
+- scope assertions to test-owned data
+- use terminal-state polling
+- no reliance on global shared-DB counts
+- no arbitrary sleeps
+- rerun each fixed test repeatedly
+- document root cause and correction
+
+==================================================
+14. TESTING
+==================================================
+
+Add deterministic tests for:
+
+- mechanism unit checkpoints
+- candidate comparison checkpoints
+- report checkpoints
+- cascade checkpoints
+- pause after unit
+- resume skipping completed units
+- retrying only failed units
+- cancellation cleanup
+- checkpoint idempotency
+- incompatible input hash
+- corrupt checkpoint
+- missing raw source
+- duplicate revision prevention
+- duplicate notification prevention
+- founder-reviewed result preservation
+- job progress accuracy
+- role authorization
+- cross-user control denial
+- historical lineage
+- all three flaky-test fixes
+
+Add Playwright:
+
+1. start a multi-unit audit
+2. observe live unit progress
+3. pause mid-phase
+4. inspect checkpoints
+5. resume
+6. verify completed units were reused
+7. force one unit failure
+8. retry failed units
+9. verify completion notification
+10. inspect audit trail
+11. verify contributor ownership controls
+12. verify founder workspace controls
+
+==================================================
+15. PERFORMANCE EVIDENCE
+==================================================
+
+Measure full run versus resumed run:
+
+- total duration
+- mechanism units processed
+- candidate units processed
+- reports generated
+- units reused
+- AI calls made
+- AI calls avoided
+- DB writes
+- retries
+- memory usage where measurable
+
+Do not report estimated savings as measured savings.
+
+==================================================
+16. FINAL VERIFICATION
+==================================================
+
+Run:
+
+- migration validation
+- codegen
+- backend typecheck
+- frontend typecheck
+- checkpoint tests
+- job-run tests
+- notification tests
+- ingestion tests
+- full regression suite
+- Playwright
+- workflow restart
+- visual verification
+
+Verify:
+
+- Phase 3 remains checkpointed
+- phases 4+ now resume granularly
+- failed units retry independently
+- completed work is reused
+- founder decisions are preserved
+- notifications remain deduplicated
+- jobs and projects remain consistent
+- all three prior flaky tests are stable across repeated runs
+
+==================================================
+FINAL REPORT
+==================================================
+
+Generate:
+
+docs/GRANULAR_CHECKPOINT_AND_RESUME_REPORT.md
+
+Include:
+
+1. Current-state audit
+2. Checkpoint model
+3. Mechanism checkpointing
+4. Candidate checkpointing
+5. Report checkpointing
+6. Cascade checkpointing
+7. Pause/resume behavior
+8. Retry behavior
+9. Cancellation behavior
+10. Job UI changes
+11. Notification integration
+12. Flaky-test fixes
+13. Test results
+14. Playwright results
+15. Performance comparison
+16. Known limitations
+17. Production readiness
+18. Exact next recommended task
+
+Proceed now.
+
+Do not stop after planning.
+Do not stop after schema work.
+Do not stop after typecheck.
+
+Loop until granular checkpointing, resume/retry behavior, flaky-test repairs, and end-to-end verification are complete.

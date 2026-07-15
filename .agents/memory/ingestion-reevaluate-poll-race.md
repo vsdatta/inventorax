@@ -1,25 +1,18 @@
 ---
-name: Pre-existing flaky Re-Evaluate polling test
-description: ingestion.test.ts's Re-Evaluate poll loop breaks on the initial "queued" status, not just "completed"/"failed" — a race unrelated to job logic changes.
+name: Ingestion poll-loop terminal-status fix
+description: The ingestion test poll loop must check for all terminal statuses, not just != "running", or it exits early on "queued".
 ---
 
-`tests/ingestion.test.ts` → "Re-Evaluate succeeds using retained intelligence after the
-raw archive has been deleted" polls for completion with:
+## Rule
+The poll helper in `tests/ingestion.test.ts` must continue looping while the project status is NOT in `TERMINAL_STATUSES = { "completed", "completed_with_warnings", "failed" }`.
 
+## Why
+A plain `status !== "running"` condition exits immediately if the project is still `"queued"` (not yet picked up by the pipeline). This caused the test to see `"queued"` after the POST, treat it as done, and assert on a still-in-progress run — producing a false failure or stale state assertion. The root cause was that the test was written before `"queued"` was a visible intermediate state; once the job run lifecycle was made explicit, `"queued"` became a real durable status the poll loop must wait through.
+
+## How to apply
+Any test or script polling project/job status must loop while not in the terminal set, never while equal to a single running state. Pattern:
+```ts
+const TERMINAL = new Set(["completed", "completed_with_warnings", "failed"]);
+while (!TERMINAL.has(status)) { /* sleep + refetch */ }
 ```
-if (reevaluated.status !== "running") break;
-```
-
-The fire-and-forget audit job starts life at `status: "queued"` and only flips to
-`"running"` once its async function actually executes. If the test's first poll fires
-before that happens, `"queued" !== "running"` is true and the loop exits immediately,
-failing the subsequent `expect(status).toBe("completed")`.
-
-**Why:** This is a genuine race in the test's break condition, not a job-status-writing
-bug — confirmed by reading the status-write code (running → ... → completed always
-happens in order) and by reproducing intermittent failure (2 of 3 isolated runs failed,
-1 passed) with no code changes between runs.
-
-**How to apply:** Don't chase this by touching job status-write ordering. The real fix
-is changing the loop to break only on a terminal status (`completed`,
-`completed_with_warnings`, `failed`), never on "not currently running".
+Applied and confirmed stable in `tests/ingestion.test.ts`.

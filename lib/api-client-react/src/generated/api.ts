@@ -72,9 +72,12 @@ import type {
   InventionFamiliesResult,
   InventionReadinessSummary,
   InventionUpdate,
+  JobCheckpoint,
   JobRun,
   JobRunBackfillResult,
+  JobRunDiagnostic,
   JobRunRetryRejection,
+  JobRunWithCheckpointMetrics,
   ListAuditEventsParams,
   ListCandidatesParams,
   ListCitationsParams,
@@ -122,6 +125,7 @@ import type {
   ResearchGap,
   ResearchGapInput,
   ResearchGapUpdateInput,
+  RetryFailedUnitsResult,
   RevisionInboxBulkAssignInput,
   RevisionInboxBulkMarkReviewedInput,
   RevisionInboxBulkRejectInput,
@@ -8884,9 +8888,9 @@ export const getResumeJobRunUrl = (id: string,) => {
 /**
  * @summary Resumes a PAUSED job run: creates a new job_run row continuing the same project from its checkpoint (the paused row is preserved, immutable). Only valid on PAUSED jobs.
  */
-export const resumeJobRun = async (id: string, options?: RequestInit): Promise<JobRun> => {
+export const resumeJobRun = async (id: string, options?: RequestInit): Promise<JobRunWithCheckpointMetrics> => {
 
-  return customFetch<JobRun>(getResumeJobRunUrl(id),
+  return customFetch<JobRunWithCheckpointMetrics>(getResumeJobRunUrl(id),
   {
     ...options,
     method: 'POST'
@@ -8955,9 +8959,9 @@ export const getRetryJobRunUrl = (id: string,) => {
 /**
  * @summary Retries a FAILED job run's remaining stage when checkpoint-compatible (creates a new job_run row); otherwise responds 409 recommending a Full Rebuild instead.
  */
-export const retryJobRun = async (id: string, options?: RequestInit): Promise<JobRun> => {
+export const retryJobRun = async (id: string, options?: RequestInit): Promise<JobRunWithCheckpointMetrics> => {
 
-  return customFetch<JobRun>(getRetryJobRunUrl(id),
+  return customFetch<JobRunWithCheckpointMetrics>(getRetryJobRunUrl(id),
   {
     ...options,
     method: 'POST'
@@ -9014,6 +9018,231 @@ export const useRetryJobRun = <TError = ErrorType<void | JobRunRetryRejection>,
       > => {
       return useMutation(getRetryJobRunMutationOptions(options));
     }
+
+export const getGetJobRunCheckpointsUrl = (id: string,) => {
+
+
+
+
+  return `/api/job-runs/${id}/checkpoints`
+}
+
+/**
+ * @summary Full granular checkpoint ledger for a job run — every AI-call or per-item unit tracked, with its status/attempt/reuse state.
+ */
+export const getJobRunCheckpoints = async (id: string, options?: RequestInit): Promise<JobCheckpoint[]> => {
+
+  return customFetch<JobCheckpoint[]>(getGetJobRunCheckpointsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetJobRunCheckpointsQueryKey = (id: string,) => {
+    return [
+    `/api/job-runs/${id}/checkpoints`
+    ] as const;
+    }
+
+
+export const getGetJobRunCheckpointsQueryOptions = <TData = Awaited<ReturnType<typeof getJobRunCheckpoints>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getJobRunCheckpoints>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetJobRunCheckpointsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getJobRunCheckpoints>>> = ({ signal }) => getJobRunCheckpoints(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getJobRunCheckpoints>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetJobRunCheckpointsQueryResult = NonNullable<Awaited<ReturnType<typeof getJobRunCheckpoints>>>
+export type GetJobRunCheckpointsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Full granular checkpoint ledger for a job run — every AI-call or per-item unit tracked, with its status/attempt/reuse state.
+ */
+
+export function useGetJobRunCheckpoints<TData = Awaited<ReturnType<typeof getJobRunCheckpoints>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getJobRunCheckpoints>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetJobRunCheckpointsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRetryFailedUnitsUrl = (id: string,) => {
+
+
+
+
+  return `/api/job-runs/${id}/retry-failed-units`
+}
+
+/**
+ * @summary Re-queues only the checkpointed units still FAILED for this exact job run (in place — no new job_run row), then re-triggers the pipeline so it skips everything already SUCCEEDED and redoes only those units.
+ */
+export const retryFailedUnits = async (id: string, options?: RequestInit): Promise<RetryFailedUnitsResult> => {
+
+  return customFetch<RetryFailedUnitsResult>(getRetryFailedUnitsUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRetryFailedUnitsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryFailedUnits>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retryFailedUnits>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['retryFailedUnits'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryFailedUnits>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  retryFailedUnits(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetryFailedUnitsMutationResult = NonNullable<Awaited<ReturnType<typeof retryFailedUnits>>>
+
+    export type RetryFailedUnitsMutationError = ErrorType<void>
+
+    /**
+ * @summary Re-queues only the checkpointed units still FAILED for this exact job run (in place — no new job_run row), then re-triggers the pipeline so it skips everything already SUCCEEDED and redoes only those units.
+ */
+export const useRetryFailedUnits = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryFailedUnits>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof retryFailedUnits>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getRetryFailedUnitsMutationOptions(options));
+    }
+
+export const getGetJobRunDiagnosticUrl = (id: string,) => {
+
+
+
+
+  return `/api/job-runs/${id}/diagnostic`
+}
+
+/**
+ * @summary Downloadable JSON bundle (job run + checkpoint ledger + audit trail + full-rebuild recommendation) for sharing with support/engineering.
+ */
+export const getJobRunDiagnostic = async (id: string, options?: RequestInit): Promise<JobRunDiagnostic> => {
+
+  return customFetch<JobRunDiagnostic>(getGetJobRunDiagnosticUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetJobRunDiagnosticQueryKey = (id: string,) => {
+    return [
+    `/api/job-runs/${id}/diagnostic`
+    ] as const;
+    }
+
+
+export const getGetJobRunDiagnosticQueryOptions = <TData = Awaited<ReturnType<typeof getJobRunDiagnostic>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getJobRunDiagnostic>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetJobRunDiagnosticQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getJobRunDiagnostic>>> = ({ signal }) => getJobRunDiagnostic(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getJobRunDiagnostic>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetJobRunDiagnosticQueryResult = NonNullable<Awaited<ReturnType<typeof getJobRunDiagnostic>>>
+export type GetJobRunDiagnosticQueryError = ErrorType<void>
+
+
+/**
+ * @summary Downloadable JSON bundle (job run + checkpoint ledger + audit trail + full-rebuild recommendation) for sharing with support/engineering.
+ */
+
+export function useGetJobRunDiagnostic<TData = Awaited<ReturnType<typeof getJobRunDiagnostic>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getJobRunDiagnostic>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetJobRunDiagnosticQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getBackfillJobRunsUrl = () => {
 

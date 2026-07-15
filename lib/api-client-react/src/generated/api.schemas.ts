@@ -1773,11 +1773,86 @@ export interface JobRunRetryRejection {
   recommendation: JobRunRetryRejectionRecommendation;
   /** @nullable */
   lastCompletedPhase?: string | null;
+  reasons?: string[];
 }
 
 export interface JobRunBackfillResult {
   created: number;
   skipped: number;
+}
+
+/**
+ * Measured (never estimated) counts of what a resume/retry skipped by reusing checkpointed units.
+ */
+export interface CheckpointMetrics {
+  unitsReused: number;
+  aiCallsAvoided: number;
+  unitsPendingOrFailed: number;
+}
+
+export type JobRunWithCheckpointMetrics = JobRun & {
+  checkpointMetrics?: CheckpointMetrics;
+};
+
+export type JobCheckpointStatus = typeof JobCheckpointStatus[keyof typeof JobCheckpointStatus];
+
+
+export const JobCheckpointStatus = {
+  PENDING: 'PENDING',
+  RUNNING: 'RUNNING',
+  SUCCEEDED: 'SUCCEEDED',
+  FAILED: 'FAILED',
+  SKIPPED: 'SKIPPED',
+  INVALIDATED: 'INVALIDATED',
+} as const;
+
+/**
+ * One granular unit of pipeline work (an AI call or a per-item persist step) tracked so pause/resume/retry can skip already-succeeded units instead of redoing the whole phase.
+ */
+export interface JobCheckpoint {
+  id: string;
+  /** @nullable */
+  jobRunId: string | null;
+  /** @nullable */
+  projectId: string | null;
+  phase: string;
+  unitType: string;
+  /** @nullable */
+  unitId?: string | null;
+  unitKey: string;
+  status: JobCheckpointStatus;
+  attempt: number;
+  /** @nullable */
+  inputHash?: string | null;
+  /** @nullable */
+  outputHash?: string | null;
+  /** @nullable */
+  outputReference?: string | null;
+  /** @nullable */
+  errorMessage?: string | null;
+  retryable?: boolean;
+  /** @nullable */
+  analysisVersion?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RetryFailedUnitsResult {
+  message: string;
+  unitsQueued: number;
+}
+
+export type JobRunDiagnosticFullRebuildRecommendation = {
+  recommend: boolean;
+  reasons: string[];
+};
+
+export interface JobRunDiagnostic {
+  exportedAt: string;
+  jobRun: JobRun;
+  checkpoints: JobCheckpoint[];
+  auditTrail: AuditEvent[];
+  fullRebuildRecommendation: JobRunDiagnosticFullRebuildRecommendation;
 }
 
 export type RevisionInboxItemKind = typeof RevisionInboxItemKind[keyof typeof RevisionInboxItemKind];

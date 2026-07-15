@@ -208,13 +208,20 @@ describe("Re-Audit, Re-Evaluate, and Analyze-Changes-Only", () => {
 
     // The re-evaluate pipeline runs fire-and-forget; poll for completion
     // (it may call out to the AI summarizer, so give it real time).
+    // Poll until a TERMINAL status, not merely "not running" — the project
+    // starts out "queued" before the fire-and-forget pipeline has actually
+    // picked it up, and breaking on any non-"running" status (including
+    // "queued") exits the loop before real work has happened, asserting
+    // against a still-queued row. Only stop on a status the pipeline itself
+    // never transitions out of.
+    const TERMINAL_STATUSES = new Set(["completed", "completed_with_warnings", "failed"]);
     let reevaluated;
     for (let attempt = 0; attempt < 20; attempt++) {
       [reevaluated] = await db
         .select()
         .from(projectsTable)
         .where(eq(projectsTable.id, res.body.id));
-      if (reevaluated.status !== "running") break;
+      if (TERMINAL_STATUSES.has(reevaluated.status)) break;
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
     expect(reevaluated!.status).toBe("completed");

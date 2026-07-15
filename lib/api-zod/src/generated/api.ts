@@ -3588,8 +3588,8 @@ export const ResumeJobRunParams = zod.object({
   "id": zod.coerce.string()
 })
 
-export const resumeJobRunResponseProgressPercentMin = 0;
-export const resumeJobRunResponseProgressPercentMax = 100;
+export const resumeJobRunResponseOneProgressPercentMin = 0;
+export const resumeJobRunResponseOneProgressPercentMax = 100;
 
 
 
@@ -3603,7 +3603,7 @@ export const ResumeJobRunResponse = zod.object({
   "status": zod.enum(['QUEUED', 'RUNNING', 'PAUSED', 'COMPLETED', 'COMPLETED_WITH_WARNINGS', 'FAILED', 'CANCELLED']),
   "currentPhase": zod.string().nullish(),
   "lastCompletedPhase": zod.string().nullish(),
-  "progressPercent": zod.number().min(resumeJobRunResponseProgressPercentMin).max(resumeJobRunResponseProgressPercentMax),
+  "progressPercent": zod.number().min(resumeJobRunResponseOneProgressPercentMin).max(resumeJobRunResponseOneProgressPercentMax),
   "pauseRequested": zod.boolean(),
   "cancelRequested": zod.boolean(),
   "retryOfJobRunId": zod.string().nullish(),
@@ -3625,7 +3625,13 @@ export const ResumeJobRunResponse = zod.object({
   "backfilled": zod.boolean(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
-}).describe('One execution attempt against a project. A project can accumulate several job_run rows over its life (original run, a paused\/resumed continuation, a retried failed stage) — each individually attributable to whoever started\/controlled it.')
+}).describe('One execution attempt against a project. A project can accumulate several job_run rows over its life (original run, a paused\/resumed continuation, a retried failed stage) — each individually attributable to whoever started\/controlled it.').and(zod.object({
+  "checkpointMetrics": zod.object({
+  "unitsReused": zod.number(),
+  "aiCallsAvoided": zod.number(),
+  "unitsPendingOrFailed": zod.number()
+}).optional().describe('Measured (never estimated) counts of what a resume\/retry skipped by reusing checkpointed units.')
+}))
 
 
 /**
@@ -3635,8 +3641,8 @@ export const RetryJobRunParams = zod.object({
   "id": zod.coerce.string()
 })
 
-export const retryJobRunResponseProgressPercentMin = 0;
-export const retryJobRunResponseProgressPercentMax = 100;
+export const retryJobRunResponseOneProgressPercentMin = 0;
+export const retryJobRunResponseOneProgressPercentMax = 100;
 
 
 
@@ -3650,7 +3656,7 @@ export const RetryJobRunResponse = zod.object({
   "status": zod.enum(['QUEUED', 'RUNNING', 'PAUSED', 'COMPLETED', 'COMPLETED_WITH_WARNINGS', 'FAILED', 'CANCELLED']),
   "currentPhase": zod.string().nullish(),
   "lastCompletedPhase": zod.string().nullish(),
-  "progressPercent": zod.number().min(retryJobRunResponseProgressPercentMin).max(retryJobRunResponseProgressPercentMax),
+  "progressPercent": zod.number().min(retryJobRunResponseOneProgressPercentMin).max(retryJobRunResponseOneProgressPercentMax),
   "pauseRequested": zod.boolean(),
   "cancelRequested": zod.boolean(),
   "retryOfJobRunId": zod.string().nullish(),
@@ -3672,7 +3678,137 @@ export const RetryJobRunResponse = zod.object({
   "backfilled": zod.boolean(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
-}).describe('One execution attempt against a project. A project can accumulate several job_run rows over its life (original run, a paused\/resumed continuation, a retried failed stage) — each individually attributable to whoever started\/controlled it.')
+}).describe('One execution attempt against a project. A project can accumulate several job_run rows over its life (original run, a paused\/resumed continuation, a retried failed stage) — each individually attributable to whoever started\/controlled it.').and(zod.object({
+  "checkpointMetrics": zod.object({
+  "unitsReused": zod.number(),
+  "aiCallsAvoided": zod.number(),
+  "unitsPendingOrFailed": zod.number()
+}).optional().describe('Measured (never estimated) counts of what a resume\/retry skipped by reusing checkpointed units.')
+}))
+
+
+/**
+ * @summary Full granular checkpoint ledger for a job run — every AI-call or per-item unit tracked, with its status/attempt/reuse state.
+ */
+export const GetJobRunCheckpointsParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetJobRunCheckpointsResponseItem = zod.object({
+  "id": zod.string(),
+  "jobRunId": zod.string().nullable(),
+  "projectId": zod.string().nullable(),
+  "phase": zod.string(),
+  "unitType": zod.string(),
+  "unitId": zod.string().nullish(),
+  "unitKey": zod.string(),
+  "status": zod.enum(['PENDING', 'RUNNING', 'SUCCEEDED', 'FAILED', 'SKIPPED', 'INVALIDATED']),
+  "attempt": zod.number(),
+  "inputHash": zod.string().nullish(),
+  "outputHash": zod.string().nullish(),
+  "outputReference": zod.string().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "retryable": zod.boolean().optional(),
+  "analysisVersion": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('One granular unit of pipeline work (an AI call or a per-item persist step) tracked so pause\/resume\/retry can skip already-succeeded units instead of redoing the whole phase.')
+export const GetJobRunCheckpointsResponse = zod.array(GetJobRunCheckpointsResponseItem)
+
+
+/**
+ * @summary Re-queues only the checkpointed units still FAILED for this exact job run (in place — no new job_run row), then re-triggers the pipeline so it skips everything already SUCCEEDED and redoes only those units.
+ */
+export const RetryFailedUnitsParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const RetryFailedUnitsResponse = zod.object({
+  "message": zod.string(),
+  "unitsQueued": zod.number()
+})
+
+
+/**
+ * @summary Downloadable JSON bundle (job run + checkpoint ledger + audit trail + full-rebuild recommendation) for sharing with support/engineering.
+ */
+export const GetJobRunDiagnosticParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const getJobRunDiagnosticResponseJobRunProgressPercentMin = 0;
+export const getJobRunDiagnosticResponseJobRunProgressPercentMax = 100;
+
+
+
+export const GetJobRunDiagnosticResponse = zod.object({
+  "exportedAt": zod.coerce.date(),
+  "jobRun": zod.object({
+  "id": zod.string(),
+  "projectId": zod.string(),
+  "sourceId": zod.string(),
+  "initiatedBy": zod.string().describe('Clerk user id, or \"SYSTEM\"\/\"UNKNOWN\" for system\/backfilled runs'),
+  "initiatedAt": zod.coerce.date(),
+  "analysisMode": zod.enum(['full_rebuild', 'changes_only', 're_evaluate']),
+  "status": zod.enum(['QUEUED', 'RUNNING', 'PAUSED', 'COMPLETED', 'COMPLETED_WITH_WARNINGS', 'FAILED', 'CANCELLED']),
+  "currentPhase": zod.string().nullish(),
+  "lastCompletedPhase": zod.string().nullish(),
+  "progressPercent": zod.number().min(getJobRunDiagnosticResponseJobRunProgressPercentMin).max(getJobRunDiagnosticResponseJobRunProgressPercentMax),
+  "pauseRequested": zod.boolean(),
+  "cancelRequested": zod.boolean(),
+  "retryOfJobRunId": zod.string().nullish(),
+  "resumedFromJobRunId": zod.string().nullish(),
+  "startedAt": zod.coerce.date().nullish(),
+  "completedAt": zod.coerce.date().nullish(),
+  "failedAt": zod.coerce.date().nullish(),
+  "pausedAt": zod.coerce.date().nullish(),
+  "cancelledAt": zod.coerce.date().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "warningCount": zod.number().optional(),
+  "filesProcessed": zod.number().nullish(),
+  "filesSkipped": zod.number().nullish(),
+  "evidenceCreated": zod.number().optional(),
+  "candidatesCreated": zod.number().optional(),
+  "revisionsCreated": zod.number().optional(),
+  "reportObjectPath": zod.string().nullish(),
+  "auditEventId": zod.string().nullish(),
+  "backfilled": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('One execution attempt against a project. A project can accumulate several job_run rows over its life (original run, a paused\/resumed continuation, a retried failed stage) — each individually attributable to whoever started\/controlled it.'),
+  "checkpoints": zod.array(zod.object({
+  "id": zod.string(),
+  "jobRunId": zod.string().nullable(),
+  "projectId": zod.string().nullable(),
+  "phase": zod.string(),
+  "unitType": zod.string(),
+  "unitId": zod.string().nullish(),
+  "unitKey": zod.string(),
+  "status": zod.enum(['PENDING', 'RUNNING', 'SUCCEEDED', 'FAILED', 'SKIPPED', 'INVALIDATED']),
+  "attempt": zod.number(),
+  "inputHash": zod.string().nullish(),
+  "outputHash": zod.string().nullish(),
+  "outputReference": zod.string().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "retryable": zod.boolean().optional(),
+  "analysisVersion": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('One granular unit of pipeline work (an AI call or a per-item persist step) tracked so pause\/resume\/retry can skip already-succeeded units instead of redoing the whole phase.')),
+  "auditTrail": zod.array(zod.object({
+  "id": zod.string(),
+  "actorUserId": zod.string().nullish(),
+  "action": zod.string(),
+  "entityType": zod.string(),
+  "entityId": zod.string().nullish(),
+  "metadata": zod.unknown().optional(),
+  "createdAt": zod.coerce.date()
+})),
+  "fullRebuildRecommendation": zod.object({
+  "recommend": zod.boolean(),
+  "reasons": zod.array(zod.string())
+})
+})
 
 
 /**

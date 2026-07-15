@@ -3,6 +3,18 @@ import { db, jobRunsTable, projectsTable, type JobRun, type JobRunStatus } from 
 import { newId } from "./ids";
 import { recordAuditEvent } from "./audit";
 import { logger } from "./logger";
+import { carryForwardSucceededCheckpoints, listCheckpointsForJobRun } from "./jobCheckpoints";
+
+/** Checkpoint unit types that represent a real AI call — used to compute
+ * the measured "AI calls avoided" metric on resume/retry from the actual
+ * carried-forward checkpoint rows, never an estimate. */
+const AI_CALL_UNIT_TYPES = new Set([
+  "architecture_summary",
+  "symbol_extraction",
+  "component_mapping",
+  "incremental_code_intelligence",
+  "candidate_extraction",
+]);
 
 /**
  * The 8 pipeline phases in execution order (mirrors PHASES in
@@ -194,6 +206,27 @@ async function transitionToPaused(row: JobRun, resumePhase: string, kind: "pause
     .where(eq(projectsTable.id, row.projectId));
 }
 
+/**
+ * Lighter-weight pause/cancel check than `syncPhaseAndCheckControl` — used
+ * *inside* a phase, between atomic checkpointed units (e.g. before each AI
+ * call, between candidates), where we do NOT want to advance
+ * `currentPhase`/`lastCompletedPhase` (we're still mid-phase; the last
+ * phase-boundary sync already recorded the correct resume phase). Throws
+ * the same signals as `syncPhaseAndCheckControl` on a pending request.
+ */
+export async function checkPauseOrCancelMidPhase(jobRunId: string, currentPhase: string): Promise<void> {
+  const [row] = await db.select().from(jobRunsTable).where(eq(jobRunsTable.id, jobRunId));
+  if (!row) return;
+  if (row.cancelRequested) {
+    await transitionToPaused(row, currentPhase, "cancelled");
+    throw new JobCancelledSignal(jobRunId);
+  }
+  if (row.pauseRequested) {
+    await transitionToPaused(row, currentPhase, "paused");
+    throw new JobPausedSignal(jobRunId);
+  }
+}
+
 export async function requestPause(jobRunId: string): Promise<JobRun | undefined> {
   const [row] = await db
     .update(jobRunsTable)
@@ -278,14 +311,38 @@ export async function markJobRunTerminal(params: {
  * the HIGH_PRIORITY_EXTRACTION phase specifically — skips batches already
  * checkpointed in `project_batches`, which is where the real cost lives.
  */
-export async function createResumeJobRun(pausedRun: JobRun): Promise<JobRun> {
-  return createJobRun({
+export interface CarryForwardMetrics {
+  unitsReused: number;
+  aiCallsAvoided: number;
+  unitsPendingOrFailed: number;
+}
+
+/** Measures (never estimates) what resuming/retrying this exact job run
+ * will save, purely from the checkpoint rows that already exist for it —
+ * called AFTER `carryForwardSucceededCheckpoints` has copied SUCCEEDED
+ * rows into the new run, so `listCheckpointsForJobRun(newRunId)` reflects
+ * exactly the units that will be skipped vs. the units still pending. */
+async function measureCarryForward(newJobRunId: string): Promise<CarryForwardMetrics> {
+  const rows = await listCheckpointsForJobRun(newJobRunId);
+  const succeeded = rows.filter((r) => r.status === "SUCCEEDED");
+  return {
+    unitsReused: succeeded.length,
+    aiCallsAvoided: succeeded.filter((r) => AI_CALL_UNIT_TYPES.has(r.unitType)).length,
+    unitsPendingOrFailed: rows.length - succeeded.length,
+  };
+}
+
+export async function createResumeJobRun(pausedRun: JobRun): Promise<{ jobRun: JobRun; metrics: CarryForwardMetrics }> {
+  const jobRun = await createJobRun({
     projectId: pausedRun.projectId,
     sourceId: pausedRun.sourceId,
     initiatedBy: pausedRun.initiatedBy,
     analysisMode: pausedRun.analysisMode as "full_rebuild" | "changes_only" | "re_evaluate",
     resumedFromJobRunId: pausedRun.id,
   });
+  await carryForwardSucceededCheckpoints(pausedRun.id, jobRun.id);
+  const metrics = await measureCarryForward(jobRun.id);
+  return { jobRun, metrics };
 }
 
 /**
@@ -307,12 +364,82 @@ export function isStageRetryCompatible(failedRun: Pick<JobRun, "lastCompletedPha
   return reachedIndex >= highPriorityIndex;
 }
 
-export async function createRetryJobRun(failedRun: JobRun): Promise<JobRun> {
-  return createJobRun({
+export async function createRetryJobRun(failedRun: JobRun): Promise<{ jobRun: JobRun; metrics: CarryForwardMetrics }> {
+  const jobRun = await createJobRun({
     projectId: failedRun.projectId,
     sourceId: failedRun.sourceId,
     initiatedBy: failedRun.initiatedBy,
     analysisMode: failedRun.analysisMode as "full_rebuild" | "changes_only" | "re_evaluate",
     retryOfJobRunId: failedRun.id,
   });
+  await carryForwardSucceededCheckpoints(failedRun.id, jobRun.id);
+  const metrics = await measureCarryForward(jobRun.id);
+  return { jobRun, metrics };
+}
+
+/**
+ * The 5 explicit conditions (spec) under which a resume/retry must be
+ * blocked and Full Rebuild recommended instead of a silent partial/corrupt
+ * continuation. Checked in addition to (not instead of) the existing
+ * `isStageRetryCompatible` phase-reachability gate.
+ */
+export interface FullRebuildCheck {
+  recommend: boolean;
+  reasons: string[];
+}
+
+export async function checkFullRebuildRequired(params: {
+  run: Pick<JobRun, "id" | "projectId">;
+  currentSourceHash?: string | null;
+  runSourceHashAtStart?: string | null;
+  rawDeletedAt?: Date | null;
+  analysisMode: string;
+}): Promise<FullRebuildCheck> {
+  const reasons: string[] = [];
+
+  // 1. Hash mismatch: the source content this run/checkpoints were built
+  // against no longer matches the source's current content.
+  if (
+    params.currentSourceHash &&
+    params.runSourceHashAtStart &&
+    params.currentSourceHash !== params.runSourceHashAtStart
+  ) {
+    reasons.push("Source content hash has changed since this run started (hash mismatch).");
+  }
+
+  // 2. Incompatible source revision / 5. missing raw data: the raw archive
+  // was deleted and this isn't a re_evaluate (which never needs it).
+  if (params.rawDeletedAt && params.analysisMode !== "re_evaluate") {
+    reasons.push("The raw archive for this source was deleted (ephemeral retention) and this analysis mode requires it.");
+  }
+
+  // 3. Corrupt checkpoint: any checkpoint row that is SUCCEEDED but has no
+  // inputHash/outputHash or an unparsable payload is untrustworthy — its
+  // reuse can silently propagate corrupted intermediate state.
+  const checkpoints = await listCheckpointsForJobRun(params.run.id);
+  const corrupt = checkpoints.filter(
+    (c) => c.status === "SUCCEEDED" && (!c.inputHash || !c.outputHash || c.payload === null),
+  );
+  if (corrupt.length > 0) {
+    reasons.push(`${corrupt.length} checkpoint(s) are missing required hash/payload data (corrupt checkpoint).`);
+  }
+
+  // 4. Inconsistent dependency graph: a later-phase unit (e.g.
+  // candidate_persist) succeeded while its upstream unit
+  // (candidate_extraction) is not itself SUCCEEDED — the checkpoint
+  // record contradicts the pipeline's own dependency order.
+  const byUnitType = new Map(checkpoints.map((c) => [c.unitType, c] as const));
+  const dependencyPairs: Array<[string, string]> = [
+    ["candidate_persist", "candidate_extraction"],
+    ["component_mapping", "symbol_extraction"],
+  ];
+  for (const [downstream, upstream] of dependencyPairs) {
+    const hasDownstreamSuccess = checkpoints.some((c) => c.unitType === downstream && c.status === "SUCCEEDED");
+    const upstreamRow = byUnitType.get(upstream);
+    if (hasDownstreamSuccess && upstreamRow?.status !== "SUCCEEDED") {
+      reasons.push(`"${downstream}" checkpoints succeeded without a corresponding successful "${upstream}" (inconsistent dependency graph).`);
+    }
+  }
+
+  return { recommend: reasons.length > 0, reasons };
 }

@@ -6,8 +6,13 @@ import {
   useCancelJobRun,
   useResumeJobRun,
   useRetryJobRun,
+  useReauditProject,
   useGetJobRunAuditTrail,
+  useGetJobRunCheckpoints,
+  useRetryFailedUnits,
+  getGetJobRunDiagnosticUrl,
   type JobRun,
+  type JobCheckpoint,
 } from '@workspace/api-client-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -30,7 +35,59 @@ import {
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { formatDate, humanizeLifecycleStatus } from '@/lib/format';
-import { Pause, Play, RotateCcw, X, History, Loader2 } from 'lucide-react';
+import { Pause, Play, RotateCcw, X, History, Loader2, ListChecks, Download } from 'lucide-react';
+
+const CHECKPOINT_STATUS_TONE: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
+  SUCCEEDED: 'default',
+  FAILED: 'destructive',
+  RUNNING: 'secondary',
+  PENDING: 'outline',
+  SKIPPED: 'outline',
+  INVALIDATED: 'outline',
+};
+
+function CheckpointsDialog({ jobRunId, onClose }: { jobRunId: string; onClose: () => void }) {
+  const checkpoints = useGetJobRunCheckpoints(jobRunId, { query: { queryKey: ['job-run-checkpoints', jobRunId] } });
+  const rows: JobCheckpoint[] = checkpoints.data ?? [];
+  const succeeded = rows.filter((c) => c.status === 'SUCCEEDED').length;
+  const failed = rows.filter((c) => c.status === 'FAILED').length;
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Checkpoints</DialogTitle>
+        </DialogHeader>
+        {!checkpoints.isLoading && rows.length > 0 && (
+          <p className="text-sm text-gray-500">
+            {succeeded} succeeded, {failed} failed, {rows.length - succeeded - failed} pending/other — out of {rows.length} total units.
+          </p>
+        )}
+        <div className="space-y-2 max-h-96 overflow-y-auto">
+          {checkpoints.isLoading && <p className="text-sm text-gray-500">Loading…</p>}
+          {!checkpoints.isLoading && rows.length === 0 && (
+            <p className="text-sm text-gray-500">
+              No checkpoint units recorded for this run (it may predate granular checkpointing).
+            </p>
+          )}
+          {rows.map((c) => (
+            <div key={c.id} className="flex items-center justify-between text-sm border-b border-gray-100 pb-2">
+              <div>
+                <div className="font-mono text-xs text-gray-800">
+                  {c.phase} · {c.unitType} · {c.unitKey}
+                </div>
+                {c.errorMessage && <div className="text-xs text-red-600 mt-0.5">{c.errorMessage}</div>}
+              </div>
+              <div className="flex items-center gap-2">
+                {c.attempt > 1 && <span className="text-xs text-gray-400">attempt {c.attempt}</span>}
+                <Badge variant={CHECKPOINT_STATUS_TONE[c.status] ?? 'outline'}>{c.status}</Badge>
+              </div>
+            </div>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 const STATUS_TONE: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
   QUEUED: 'outline',
@@ -79,6 +136,7 @@ export function JobsPage() {
   const { toast } = useToast();
   const [scope, setScope] = useState<'mine' | 'all'>('mine');
   const [auditTrailFor, setAuditTrailFor] = useState<string | null>(null);
+  const [checkpointsFor, setCheckpointsFor] = useState<string | null>(null);
 
   const jobs = useListJobRuns(
     { scope },
@@ -94,16 +152,35 @@ export function JobsPage() {
   const cancel = useCancelJobRun();
   const resume = useResumeJobRun();
   const retry = useRetryJobRun();
+  const retryFailedUnits = useRetryFailedUnits();
+  const fullRebuild = useReauditProject();
 
   function handleError(action: string, error: unknown) {
-    const body = (error as { response?: { data?: { error?: string; recommendation?: string } } })?.response?.data;
+    const body = (error as { response?: { data?: { error?: string; recommendation?: string; reasons?: string[] } } })?.response?.data;
     toast({
       title: `Could not ${action}`,
       description: body?.recommendation === 'full_rebuild'
-        ? 'This run failed too early to retry just the failed stage — start a Full Rebuild instead.'
+        ? `This run isn't safely resumable — start a Full Rebuild instead.${body.reasons?.length ? ' ' + body.reasons.join(' ') : ''}`
         : body?.error ?? (error instanceof Error ? error.message : 'Unknown error'),
       variant: 'destructive',
     });
+  }
+
+  function handleExportDiagnostic(jobId: string) {
+    fetch(getGetJobRunDiagnosticUrl(jobId), { credentials: 'include' })
+      .then((r) => {
+        if (!r.ok) throw new Error(`Export failed (${r.status})`);
+        return r.blob();
+      })
+      .then((blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `job-run-${jobId}-diagnostic.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      })
+      .catch((e) => handleError('export diagnostic', e));
   }
 
   return (
@@ -226,27 +303,82 @@ export function JobsPage() {
                         </Button>
                       )}
                       {job.status === 'FAILED' && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={retry.isPending}
-                          onClick={() =>
-                            retry.mutate(
-                              { id: job.id },
-                              {
-                                onError: (e) => handleError('retry job', e),
-                                onSuccess: () => {
-                                  toast({ title: 'Retry started' });
-                                  jobs.refetch();
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            title="Retry (new job run, resumes from last checkpointed stage)"
+                            disabled={retry.isPending}
+                            onClick={() =>
+                              retry.mutate(
+                                { id: job.id },
+                                {
+                                  onError: (e) => handleError('retry job', e),
+                                  onSuccess: (result) => {
+                                    const metrics = (result as { checkpointMetrics?: { unitsReused: number; aiCallsAvoided: number } }).checkpointMetrics;
+                                    toast({
+                                      title: 'Retry started',
+                                      description: metrics
+                                        ? `Reused ${metrics.unitsReused} already-succeeded unit(s), avoiding ${metrics.aiCallsAvoided} AI call(s).`
+                                        : undefined,
+                                    });
+                                    jobs.refetch();
+                                  },
                                 },
-                              },
-                            )
-                          }
-                        >
-                          <RotateCcw className="h-3.5 w-3.5" />
-                        </Button>
+                              )
+                            }
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            title="Retry only the failed units, in place"
+                            disabled={retryFailedUnits.isPending}
+                            onClick={() =>
+                              retryFailedUnits.mutate(
+                                { id: job.id },
+                                {
+                                  onError: (e) => handleError('retry failed units', e),
+                                  onSuccess: (result) => {
+                                    toast({ title: 'Failed units re-queued', description: `${result.unitsQueued} unit(s) queued for retry.` });
+                                    jobs.refetch();
+                                  },
+                                },
+                              )
+                            }
+                          >
+                            Retry Failed Units
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            title="Discard this run's checkpoints and start over from scratch"
+                            disabled={fullRebuild.isPending}
+                            onClick={() =>
+                              fullRebuild.mutate(
+                                { id: job.projectId, data: {} },
+                                {
+                                  onError: (e) => handleError('start full rebuild', e),
+                                  onSuccess: () => {
+                                    toast({ title: 'Full Rebuild started' });
+                                    jobs.refetch();
+                                  },
+                                },
+                              )
+                            }
+                          >
+                            Full Rebuild
+                          </Button>
+                        </>
                       )}
-                      <Button size="sm" variant="ghost" onClick={() => setAuditTrailFor(job.id)}>
+                      <Button size="sm" variant="ghost" title="View checkpoints" onClick={() => setCheckpointsFor(job.id)}>
+                        <ListChecks className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button size="sm" variant="ghost" title="Export job diagnostic" onClick={() => handleExportDiagnostic(job.id)}>
+                        <Download className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button size="sm" variant="ghost" title="Audit trail" onClick={() => setAuditTrailFor(job.id)}>
                         <History className="h-3.5 w-3.5" />
                       </Button>
                     </TableCell>
@@ -265,6 +397,7 @@ export function JobsPage() {
       </Card>
 
       {auditTrailFor && <AuditTrailDialog jobRunId={auditTrailFor} onClose={() => setAuditTrailFor(null)} />}
+      {checkpointsFor && <CheckpointsDialog jobRunId={checkpointsFor} onClose={() => setCheckpointsFor(null)} />}
     </div>
   );
 }

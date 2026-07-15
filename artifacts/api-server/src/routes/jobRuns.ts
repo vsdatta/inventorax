@@ -20,10 +20,13 @@ import {
   createResumeJobRun,
   createRetryJobRun,
   isStageRetryCompatible,
+  checkFullRebuildRequired,
 } from "../lib/jobRunControl";
 import { recordAuditEvent } from "../lib/audit";
 import { backfillJobRuns } from "../lib/jobRunBackfill";
 import { requireRole } from "../middlewares/requireRole";
+import { listCheckpointsForJobRun } from "../lib/jobCheckpoints";
+import { jobCheckpointsTable } from "@workspace/db";
 
 const router: IRouter = Router();
 
@@ -182,18 +185,18 @@ router.post("/job-runs/:id/resume", requireAuth, async (req: Request, res: Respo
     res.status(409).json({ error: `Cannot resume a job in status ${row.status}` });
     return;
   }
-  const newRun = await createResumeJobRun(row);
+  const { jobRun: newRun, metrics } = await createResumeJobRun(row);
   await recordAuditEvent({
     actorUserId: req.userId,
     action: "job_run.resumed",
     entityType: "job_run",
     entityId: newRun.id,
-    metadata: { resumedFromJobRunId: row.id, projectId: row.projectId },
+    metadata: { resumedFromJobRunId: row.id, projectId: row.projectId, ...metrics },
   });
   void runProjectAudit(row.projectId).catch((err) => {
     req.log.error({ err }, "resumed project audit crashed");
   });
-  res.status(201).json(newRun);
+  res.status(201).json({ ...newRun, checkpointMetrics: metrics });
 });
 
 /**
@@ -231,13 +234,26 @@ router.post("/job-runs/:id/retry", requireAuth, async (req: Request, res: Respon
     });
     return;
   }
-  const newRun = await createRetryJobRun(row);
+  const rebuildCheck = await checkFullRebuildRequired({
+    run: row,
+    rawDeletedAt: project?.rawDeletedAt ?? null,
+    analysisMode: row.analysisMode,
+  });
+  if (rebuildCheck.recommend) {
+    res.status(409).json({
+      error: "This run's checkpoint state is not safely resumable.",
+      recommendation: "full_rebuild",
+      reasons: rebuildCheck.reasons,
+    });
+    return;
+  }
+  const { jobRun: newRun, metrics } = await createRetryJobRun(row);
   await recordAuditEvent({
     actorUserId: req.userId,
     action: "job_run.retried",
     entityType: "job_run",
     entityId: newRun.id,
-    metadata: { retryOfJobRunId: row.id, projectId: row.projectId },
+    metadata: { retryOfJobRunId: row.id, projectId: row.projectId, ...metrics },
   });
   await db
     .update(projectsTable)
@@ -246,7 +262,85 @@ router.post("/job-runs/:id/retry", requireAuth, async (req: Request, res: Respon
   void runProjectAudit(row.projectId).catch((err) => {
     req.log.error({ err }, "retried project audit crashed");
   });
-  res.status(201).json(newRun);
+  res.status(201).json({ ...newRun, checkpointMetrics: metrics });
+});
+
+/**
+ * View Checkpoints: the full granular checkpoint ledger for a job run —
+ * powers the Jobs UI dialog showing per-unit status/attempt/reused state.
+ */
+router.get("/job-runs/:id/checkpoints", requireAuth, async (req: Request, res: Response): Promise<void> => {
+  const row = await loadJobRunOr404(req, res);
+  if (!row) return;
+  const checkpoints = await listCheckpointsForJobRun(row.id);
+  res.json(checkpoints);
+});
+
+/**
+ * Retry Failed Units: re-runs ONLY the checkpointed units still in FAILED
+ * status for this job run, in place (bumping their `attempt`), instead of
+ * creating a whole new job run. Requires the run itself to be in a
+ * resumable/failed state — this is a narrower action than "Retry" (which
+ * creates a brand-new job_run row) and is meant for the common case of "one
+ * candidate failed to persist, everything else is fine".
+ */
+router.post("/job-runs/:id/retry-failed-units", requireAuth, async (req: Request, res: Response): Promise<void> => {
+  const row = await loadJobRunOr404(req, res);
+  if (!row) return;
+  const role = await loadRole(req.userId as string);
+  if (!canControl(role, row, req.userId as string)) {
+    res.status(403).json({ error: "You may only retry units on jobs you initiated" });
+    return;
+  }
+  const checkpoints = await listCheckpointsForJobRun(row.id);
+  const failed = checkpoints.filter((c) => c.status === "FAILED");
+  if (failed.length === 0) {
+    res.status(409).json({ error: "This job run has no FAILED checkpoint units to retry." });
+    return;
+  }
+  // Marking them PENDING (not deleting) lets the next pipeline pass over
+  // this exact job_run pick them back up via the normal
+  // findCheckpoint/isCheckpointReusable path — a FAILED->PENDING row is
+  // simply "not yet SUCCEEDED", which is exactly what triggers real work.
+  await db
+    .update(jobCheckpointsTable)
+    .set({ status: "PENDING", errorMessage: null })
+    .where(and(eq(jobCheckpointsTable.jobRunId, row.id), eq(jobCheckpointsTable.status, "FAILED")));
+  await recordAuditEvent({
+    actorUserId: req.userId,
+    action: "job_run.retry_failed_units",
+    entityType: "job_run",
+    entityId: row.id,
+    metadata: { projectId: row.projectId, unitsQueued: failed.length, unitTypes: failed.map((f) => f.unitType) },
+  });
+  await db.update(projectsTable).set({ status: "running" }).where(eq(projectsTable.id, row.projectId));
+  void runProjectAudit(row.projectId).catch((err) => {
+    req.log.error({ err }, "retry-failed-units project audit crashed");
+  });
+  res.status(202).json({ message: `Re-queued ${failed.length} failed unit(s).`, unitsQueued: failed.length });
+});
+
+/** Export Job Diagnostic: a single downloadable JSON blob with the job
+ * run row, its full checkpoint ledger, and its audit trail — for sharing
+ * with support/engineering without shell/DB access. */
+router.get("/job-runs/:id/diagnostic", requireAuth, async (req: Request, res: Response): Promise<void> => {
+  const row = await loadJobRunOr404(req, res);
+  if (!row) return;
+  const [checkpoints, jobRunEvents, projectEvents, rebuildCheck] = await Promise.all([
+    listCheckpointsForJobRun(row.id),
+    db.select().from(auditEventsTable).where(eq(auditEventsTable.entityId, row.id)),
+    db.select().from(auditEventsTable).where(eq(auditEventsTable.entityId, row.projectId)),
+    checkFullRebuildRequired({ run: row, analysisMode: row.analysisMode }),
+  ]);
+  const auditTrail = [...jobRunEvents, ...projectEvents].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  res.setHeader("Content-Disposition", `attachment; filename="job-run-${row.id}-diagnostic.json"`);
+  res.json({
+    exportedAt: new Date().toISOString(),
+    jobRun: row,
+    checkpoints,
+    auditTrail,
+    fullRebuildRecommendation: rebuildCheck,
+  });
 });
 
 /**

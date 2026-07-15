@@ -2,6 +2,7 @@ import { db, notificationsTable, usersTable, type AuditEvent, type Project, type
 import { newId } from "./ids";
 import { logger } from "./logger";
 import { getAllRevisionInboxItems, applyRevisionInboxFilters } from "./revisionInbox";
+import { listCheckpointsForJobRun } from "./jobCheckpoints";
 
 export type JobOutcome = "completed" | "completed_with_warnings" | "failed" | "paused" | "cancelled";
 
@@ -142,6 +143,20 @@ export async function emitJobCompletionNotification(params: EmitJobNotificationP
 
   const message = buildMessage({ eventType, project, filesSkipped, founderReviewCount, errorMessage });
 
+  let failedUnitCount = 0;
+  let unitsRemaining = 0;
+  let unitsSucceeded = 0;
+  if (jobRunId) {
+    try {
+      const checkpoints = await listCheckpointsForJobRun(jobRunId);
+      failedUnitCount = checkpoints.filter((c) => c.status === "FAILED").length;
+      unitsSucceeded = checkpoints.filter((c) => c.status === "SUCCEEDED").length;
+      unitsRemaining = checkpoints.filter((c) => c.status === "PENDING" || c.status === "RUNNING").length;
+    } catch (err) {
+      logger.error({ err, jobRunId }, "emitJobCompletionNotification: checkpoint lookup failed (non-fatal)");
+    }
+  }
+
   const payload = {
     projectName: project.name,
     sourceId: project.sourceId,
@@ -168,6 +183,14 @@ export async function emitJobCompletionNotification(params: EmitJobNotificationP
     progressPercent: outcome === "paused" || outcome === "cancelled" ? project.completedBatches && project.totalBatches
       ? Math.round((project.completedBatches / project.totalBatches) * 100)
       : null : null,
+    // Granular checkpoint detail (spec §12): lets a notification say
+    // "3 units failed, 12 succeeded, retry the failed ones individually"
+    // instead of only a whole-run status. Zero/absent when this job run
+    // predates checkpointing (no rows) or wasn't tied to any job run.
+    failedUnitCount: failedUnitCount || null,
+    unitsSucceeded: unitsSucceeded || null,
+    unitsRemaining: unitsRemaining || null,
+    retryFailedUnitsAvailable: outcome === "failed" && failedUnitCount > 0,
     message,
   };
 

@@ -103,10 +103,17 @@ describe("Impact/dependency graph backfill", () => {
     const partOfEdge = edgesAfterFirst.find((e) => e.relation === "PART_OF");
     expect(partOfEdge?.targetId).toBe(component.id);
 
-    // Idempotency: running again must not create duplicate edges.
+    // Idempotency: running again must not create duplicate edges. Note:
+    // `edgesCreated`/`edgesAlreadyPresent` are aggregate totals across the
+    // WHOLE backfill call, which also sweeps mechanism/research_contribution/
+    // publication_candidate edges globally (those 3 entity types aren't
+    // project-scoped — see impactGraph.ts). In the shared dev DB other
+    // sessions'/tests' fixtures for those tables make the aggregate numbers
+    // non-deterministic, so assert on the project-scoped CONTAINS/PART_OF
+    // relations specifically instead of the aggregate counts.
     const second = await backfillProjectImpactGraph(project.id);
-    expect(second.edgesCreated).toBe(0);
-    expect(second.edgesAlreadyPresent).toBe(2);
+    expect(second.byRelation.CONTAINS ?? 0).toBe(0);
+    expect(second.byRelation.PART_OF ?? 0).toBe(0);
     const edgesAfterSecond = await db.select().from(entityLinksTable).where(eq(entityLinksTable.projectId, project.id));
     expect(edgesAfterSecond).toHaveLength(2);
   });

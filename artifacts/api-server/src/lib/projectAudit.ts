@@ -49,10 +49,12 @@ import {
   markJobRunRunning,
   markJobRunTerminal,
   syncPhaseAndCheckControl,
+  checkPauseOrCancelMidPhase,
   JobPausedSignal,
   JobCancelledSignal,
 } from "./jobRunControl";
 import { jobRunsTable, type JobRun } from "@workspace/db";
+import { withCheckpoint, recordCheckpointResult, recordCheckpointFailure, findCheckpoint, isCheckpointReusable } from "./jobCheckpoints";
 
 const storageService = new ObjectStorageService();
 
@@ -776,36 +778,58 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       filesSkipped: failureCount,
     });
 
-    const architectureSummary = await summarizeArchitecture({
-      projectName: project.name,
-      inventory,
-      textSamples,
-    });
+    const mechanismCkptBase = {
+      jobRunId: jobRun.id,
+      projectId,
+      phase: "MECHANISM_EXTRACTION",
+      analysisVersion: projectId,
+    } as const;
+
+    await checkPauseOrCancelMidPhase(jobRun.id, "MECHANISM_EXTRACTION");
+    const { result: architectureSummary } = await withCheckpoint(
+      { ...mechanismCkptBase, unitType: "architecture_summary", unitKey: "main" },
+      { inventory: inventory.map((e) => e.path), textSampleCount: textSamples.length },
+      async () => ({ result: await summarizeArchitecture({ projectName: project.name, inventory, textSamples }) }),
+    );
 
     let codeSymbols: ProposedCodeSymbol[];
     let architectureComponents: ProposedArchitectureComponent[];
     let codeIntelStats: { filesReparsed: number; filesReused: number; aiCallsAvoided: boolean } | undefined;
     if (changeSet && project.previousVersionId) {
+      await checkPauseOrCancelMidPhase(jobRun.id, "MECHANISM_EXTRACTION");
       const unchangedPaths = new Set(inventory.filter((e) => e.unchanged).map((e) => e.path));
-      const incremental = await extractCodeIntelligenceIncremental({
-        projectName: project.name,
-        previousProjectId: project.previousVersionId,
-        textSamples,
-        changeSet,
-        unchangedPaths,
-      });
+      const { result: incremental } = await withCheckpoint(
+        { ...mechanismCkptBase, unitType: "incremental_code_intelligence", unitKey: "main" },
+        { previousProjectId: project.previousVersionId, changeSet, textSampleCount: textSamples.length },
+        async () => ({
+          result: await extractCodeIntelligenceIncremental({
+            projectName: project.name,
+            previousProjectId: project.previousVersionId as string,
+            textSamples,
+            changeSet,
+            unchangedPaths,
+          }),
+        }),
+      );
       codeSymbols = incremental.symbols;
       architectureComponents = incremental.components;
       codeIntelStats = incremental.stats;
     } else {
-      codeSymbols = await extractCodeSymbols({
-        projectName: project.name,
-        textSamples,
-      });
-      architectureComponents = await mapArchitectureComponents({
-        projectName: project.name,
-        symbols: codeSymbols,
-      });
+      await checkPauseOrCancelMidPhase(jobRun.id, "MECHANISM_EXTRACTION");
+      const { result: symbolResult } = await withCheckpoint(
+        { ...mechanismCkptBase, unitType: "symbol_extraction", unitKey: "main" },
+        { textSampleCount: textSamples.length },
+        async () => ({ result: await extractCodeSymbols({ projectName: project.name, textSamples }) }),
+      );
+      codeSymbols = symbolResult;
+
+      await checkPauseOrCancelMidPhase(jobRun.id, "MECHANISM_EXTRACTION");
+      const { result: componentResult } = await withCheckpoint(
+        { ...mechanismCkptBase, unitType: "component_mapping", unitKey: "main" },
+        { symbolCount: codeSymbols.length },
+        async () => ({ result: await mapArchitectureComponents({ projectName: project.name, symbols: codeSymbols }) }),
+      );
+      architectureComponents = componentResult;
     }
     await persistCodeIntelligence({
       projectId,
@@ -836,10 +860,19 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       currentPhase: "INVENTION_COMPARISON",
     });
 
-    const candidates = await extractCandidatesFromCode({
-      projectName: project.name,
-      textSamples,
-    });
+    const comparisonCkptBase = {
+      jobRunId: jobRun.id,
+      projectId,
+      phase: "INVENTION_COMPARISON",
+      analysisVersion: projectId,
+    } as const;
+
+    await checkPauseOrCancelMidPhase(jobRun.id, "INVENTION_COMPARISON");
+    const { result: candidates } = await withCheckpoint(
+      { ...comparisonCkptBase, unitType: "candidate_extraction", unitKey: "main" },
+      { textSampleCount: textSamples.length },
+      async () => ({ result: await extractCandidatesFromCode({ projectName: project.name, textSamples }) }),
+    );
 
     const existingInventions = await db.select().from(inventionsTable);
     const duplicateMatches = findNearestInventionMatches(
@@ -847,29 +880,63 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       existingInventions,
     );
 
+    // Per-candidate persistence is its own checkpoint unit — the natural
+    // atomic boundary in this loop. A single candidate's insert failure
+    // is caught and recorded as a FAILED checkpoint rather than aborting
+    // every candidate after it; a retry re-attempts only the failed ones
+    // (and never re-inserts an already-SUCCEEDED candidate, which is what
+    // previously produced duplicate invention_candidates rows on retry).
     let evidenceCount = 0;
-    for (const candidate of candidates) {
-      const [row] = await db
-        .insert(inventionCandidatesTable)
-        .values({
-          id: newId("cand"),
-          projectId: project.id,
-          title: candidate.title,
-          description: candidate.description,
-          rationale: candidate.rationale,
-        })
-        .returning();
+    let candidatesPersisted = 0;
+    let candidatesFailed = 0;
+    for (let i = 0; i < candidates.length; i++) {
+      const candidate = candidates[i];
+      await checkPauseOrCancelMidPhase(jobRun.id, "INVENTION_COMPARISON");
+      const unitIdentity = {
+        ...comparisonCkptBase,
+        unitType: "candidate_persist",
+        unitKey: `${i}:${candidate.title}`,
+      };
+      const candidateInput = { title: candidate.title, description: candidate.description, evidenceCount: candidate.evidence.length };
+      const existingUnit = await findCheckpoint(unitIdentity);
+      if (isCheckpointReusable(existingUnit, candidateInput)) {
+        const cached = existingUnit.payload as { evidenceCount: number } | null;
+        evidenceCount += cached?.evidenceCount ?? 0;
+        candidatesPersisted++;
+        continue;
+      }
+      try {
+        const [row] = await db
+          .insert(inventionCandidatesTable)
+          .values({
+            id: newId("cand"),
+            projectId: project.id,
+            title: candidate.title,
+            description: candidate.description,
+            rationale: candidate.rationale,
+          })
+          .returning();
 
-      for (const ev of candidate.evidence) {
-        await db.insert(evidenceItemsTable).values({
-          id: newId("ev"),
-          candidateId: row.id,
-          sourceId: source.id,
-          locator: { file: ev.file },
-          excerpt: ev.excerpt,
-          sourceSha256: source.sha256,
-        });
-        evidenceCount++;
+        let candidateEvidenceCount = 0;
+        for (const ev of candidate.evidence) {
+          await db.insert(evidenceItemsTable).values({
+            id: newId("ev"),
+            candidateId: row.id,
+            sourceId: source.id,
+            locator: { file: ev.file },
+            excerpt: ev.excerpt,
+            sourceSha256: source.sha256,
+          });
+          candidateEvidenceCount++;
+        }
+        evidenceCount += candidateEvidenceCount;
+        candidatesPersisted++;
+        await recordCheckpointResult(unitIdentity, candidateInput, { candidateId: row.id, evidenceCount: candidateEvidenceCount }, row.id);
+      } catch (error) {
+        candidatesFailed++;
+        const message = error instanceof Error ? error.message : String(error);
+        await recordCheckpointFailure(unitIdentity, candidateInput, message);
+        logger.error({ err: message, projectId, candidateTitle: candidate.title }, "candidate persistence failed (isolated, continuing)");
       }
     }
 
@@ -883,8 +950,14 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       lastCompletedPhase: "INVENTION_COMPARISON",
       currentPhase: "REPORT_GENERATION",
       evidenceCreated: evidenceCount,
-      candidatesCreated: candidates.length,
+      candidatesCreated: candidatesPersisted,
     });
+
+    if (candidatesFailed > 0) {
+      missingEvidence.push(
+        `${candidatesFailed} candidate invention${candidatesFailed === 1 ? "" : "s"} failed to persist and can be retried individually without redoing the rest.`,
+      );
+    }
 
     const retainedIntelligence: RetainedIntelligence = {
       inventory,
@@ -907,7 +980,7 @@ export async function runProjectAudit(projectId: string): Promise<void> {
         warningCount,
         failureCount,
         evidenceCount,
-        candidateCount: candidates.length,
+        candidateCount: candidatesPersisted,
       })
       .where(eq(projectsTable.id, projectId));
     await setSourcePhaseStatus(source.id, "CLEANUP");
@@ -918,7 +991,7 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       warningCount,
       filesSkipped: failureCount,
       evidenceCreated: evidenceCount,
-      candidatesCreated: candidates.length,
+      candidatesCreated: candidatesPersisted,
     });
 
     await cleanupRawIfEphemeral(source, "project audit completed successfully");
@@ -926,21 +999,6 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       .update(sourcesTable)
       .set({ lastAnalyzedAt: new Date() })
       .where(eq(sourcesTable.id, source.id));
-
-    // Impact/dependency graph: idempotent, safe to run on every audit —
-    // turns this run's denormalized id arrays (architecture components'
-    // evidenceSymbolIds, candidates' similarInventionIds, etc.) into real
-    // entity_links edges so "what does this file change affect" is a graph
-    // query, not a fresh AI guess, on the next incremental run.
-    await backfillProjectImpactGraph(projectId);
-
-    // Invalidation engine: opens explainable "must recompute" tickets for
-    // exactly the downstream entities the impact graph proves this change
-    // touched (readiness scores, contributions, publication candidates).
-    // No-op if there's no source_change_detected event yet (first-ever audit).
-    await invalidateFromChangeSet(projectId).catch((err) =>
-      logger.error({ err, projectId }, "invalidateFromChangeSet failed (non-fatal)"),
-    );
 
     const finalStatus = failureCount > 0 ? "completed_with_warnings" : "completed";
     const [completedProject] = await db
@@ -956,7 +1014,7 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       entityId: projectId,
       metadata: {
         fileCount: inventory.length,
-        candidateCount: candidates.length,
+        candidateCount: candidatesPersisted,
         failureCount,
         warningCount,
         totalBatches,
@@ -966,7 +1024,7 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       },
     });
 
-    await runPostAuditCascade(projectId);
+    await runPostAuditCascade(projectId, jobRun.id);
 
     await markJobRunTerminal({
       jobRunId: jobRun.id,
@@ -976,7 +1034,7 @@ export async function runProjectAudit(projectId: string): Promise<void> {
       filesSkipped: failureCount,
       filesProcessed: inventory.length,
       evidenceCreated: evidenceCount,
-      candidatesCreated: candidates.length,
+      candidatesCreated: candidatesPersisted,
     });
 
     // Notification is emitted last, after the post-audit cascade, so its
@@ -1071,18 +1129,56 @@ export class AuditRejectionError extends Error {}
  * rule-based score. Failures here are logged, never rethrown — a cascade
  * hiccup must not flip an otherwise-successful audit to "failed".
  */
-async function runPostAuditCascade(projectId: string): Promise<void> {
+/**
+ * All 4 cascade steps run through the same `cascadeStep` wrapper so each is
+ * (a) individually checkpointed — a failure in one step is isolated and
+ * independently retryable, never abandoning the steps after it — and
+ * (b) idempotent-by-cache — re-running an already-SUCCEEDED step with the
+ * same input is skipped rather than redone. Previously only 2 of these 4
+ * steps had failure isolation at all (see docs/GRANULAR_CHECKPOINT_AUDIT.md
+ * §1); `backfillProjectImpactGraph`/`invalidateFromChangeSet` used to run
+ * *before* this function, outside any try/catch, and are now unified here.
+ */
+async function cascadeStep(
+  jobRunId: string | null,
+  projectId: string,
+  stepName: string,
+  input: unknown,
+  work: () => Promise<unknown>,
+): Promise<void> {
+  const identity = {
+    jobRunId,
+    projectId,
+    phase: "CLEANUP",
+    unitType: "cascade_step",
+    unitKey: stepName,
+    analysisVersion: projectId,
+  };
   try {
-    const { updatedCount, checkedCount } = await sweepStaleReadinessScores({ trigger: "audit_cascade" });
-    if (updatedCount > 0) {
-      logger.info(
-        { projectId, updatedCount, checkedCount },
-        "post-audit cascade recomputed stale commercialization-readiness scores",
-      );
-    }
+    const { reused, result } = await withCheckpoint(identity, input, async () => ({ result: await work() }));
+    logger.info({ projectId, stepName, reused }, "post-audit cascade step finished");
+    void result;
   } catch (error) {
-    logger.error({ err: error, projectId }, "post-audit readiness cascade failed");
+    // Never rethrow — a cascade hiccup must not flip an otherwise-
+    // successful audit to "failed". The FAILED checkpoint written by
+    // withCheckpoint is what makes this step individually retryable later
+    // (e.g. via "Retry Failed Units"), instead of silently swallowed.
+    logger.error({ err: error, projectId, stepName }, `post-audit cascade step "${stepName}" failed (non-fatal, isolated)`);
   }
+}
+
+async function runPostAuditCascade(projectId: string, jobRunId: string | null = null): Promise<void> {
+  await cascadeStep(jobRunId, projectId, "impact_graph_backfill", { projectId }, () =>
+    backfillProjectImpactGraph(projectId),
+  );
+
+  await cascadeStep(jobRunId, projectId, "invalidate_from_change_set", { projectId }, () =>
+    invalidateFromChangeSet(projectId),
+  );
+
+  await cascadeStep(jobRunId, projectId, "readiness_sweep", { trigger: "audit_cascade" }, () =>
+    sweepStaleReadinessScores({ trigger: "audit_cascade" }),
+  );
 
   // Scoped, graph-traceable recompute layer (Phase 5): resolves the
   // invalidation tickets `invalidateFromChangeSet` opened above by
@@ -1092,18 +1188,12 @@ async function runPostAuditCascade(projectId: string): Promise<void> {
   // (a direct invention edit, a new validation record, a new duplicate
   // comparison — none of which are file changes), and the full sweep is
   // what still catches those. See docs/INVALIDATION_ENGINE_REPORT.md.
-  try {
-    const readiness = await recomputeInvalidatedReadinessScores({});
-    const publications = await recomputeInvalidatedPublicationCandidates({});
-    if (readiness.recomputedCount > 0 || publications.recomputedCount > 0) {
-      logger.info(
-        { projectId, readiness, publications },
-        "post-audit cascade resolved graph-traced invalidation tickets",
-      );
-    }
-  } catch (error) {
-    logger.error({ err: error, projectId }, "post-audit invalidation resolution failed");
-  }
+  await cascadeStep(jobRunId, projectId, "invalidated_readiness_recompute", {}, () =>
+    recomputeInvalidatedReadinessScores({}),
+  );
+  await cascadeStep(jobRunId, projectId, "invalidated_publication_recompute", {}, () =>
+    recomputeInvalidatedPublicationCandidates({}),
+  );
 }
 
 /**
@@ -1139,20 +1229,39 @@ async function runReEvaluate(project: Project, source: Source, jobRun: JobRun): 
     currentPhase: "MECHANISM_EXTRACTION",
   });
 
-  const architectureSummary = await summarizeArchitecture({
-    projectName: project.name,
-    inventory: retained.inventory,
-    textSamples: retained.textSamples,
-  });
+  const reevalMechanismCkptBase = {
+    jobRunId: jobRun.id,
+    projectId: project.id,
+    phase: "MECHANISM_EXTRACTION",
+    analysisVersion: project.id,
+  } as const;
 
-  const codeSymbols = await extractCodeSymbols({
-    projectName: project.name,
-    textSamples: retained.textSamples,
-  });
-  const architectureComponents = await mapArchitectureComponents({
-    projectName: project.name,
-    symbols: codeSymbols,
-  });
+  await checkPauseOrCancelMidPhase(jobRun.id, "MECHANISM_EXTRACTION");
+  const { result: architectureSummary } = await withCheckpoint(
+    { ...reevalMechanismCkptBase, unitType: "architecture_summary", unitKey: "main" },
+    { textSampleCount: retained.textSamples.length },
+    async () => ({
+      result: await summarizeArchitecture({
+        projectName: project.name,
+        inventory: retained.inventory,
+        textSamples: retained.textSamples,
+      }),
+    }),
+  );
+
+  await checkPauseOrCancelMidPhase(jobRun.id, "MECHANISM_EXTRACTION");
+  const { result: codeSymbols } = await withCheckpoint(
+    { ...reevalMechanismCkptBase, unitType: "symbol_extraction", unitKey: "main" },
+    { textSampleCount: retained.textSamples.length },
+    async () => ({ result: await extractCodeSymbols({ projectName: project.name, textSamples: retained.textSamples }) }),
+  );
+
+  await checkPauseOrCancelMidPhase(jobRun.id, "MECHANISM_EXTRACTION");
+  const { result: architectureComponents } = await withCheckpoint(
+    { ...reevalMechanismCkptBase, unitType: "component_mapping", unitKey: "main" },
+    { symbolCount: codeSymbols.length },
+    async () => ({ result: await mapArchitectureComponents({ projectName: project.name, symbols: codeSymbols }) }),
+  );
   await persistCodeIntelligence({
     projectId: project.id,
     sourceId: source.id,
@@ -1171,10 +1280,21 @@ async function runReEvaluate(project: Project, source: Source, jobRun: JobRun): 
     currentPhase: "INVENTION_COMPARISON",
   });
 
-  const candidates = await extractCandidatesFromCode({
-    projectName: project.name,
-    textSamples: retained.textSamples,
-  });
+  const reevalComparisonCkptBase = {
+    jobRunId: jobRun.id,
+    projectId: project.id,
+    phase: "INVENTION_COMPARISON",
+    analysisVersion: project.id,
+  } as const;
+
+  await checkPauseOrCancelMidPhase(jobRun.id, "INVENTION_COMPARISON");
+  const { result: candidates } = await withCheckpoint(
+    { ...reevalComparisonCkptBase, unitType: "candidate_extraction", unitKey: "main" },
+    { textSampleCount: retained.textSamples.length },
+    async () => ({
+      result: await extractCandidatesFromCode({ projectName: project.name, textSamples: retained.textSamples }),
+    }),
+  );
   const existingInventions = await db.select().from(inventionsTable);
   const duplicateMatches = findNearestInventionMatches(
     candidates.map((c) => c.title),
@@ -1182,34 +1302,64 @@ async function runReEvaluate(project: Project, source: Source, jobRun: JobRun): 
   );
 
   let evidenceCount = 0;
-  for (const candidate of candidates) {
-    const [row] = await db
-      .insert(inventionCandidatesTable)
-      .values({
-        id: newId("cand"),
-        projectId: project.id,
-        title: candidate.title,
-        description: candidate.description,
-        rationale: candidate.rationale,
-      })
-      .returning();
-    for (const ev of candidate.evidence) {
-      await db.insert(evidenceItemsTable).values({
-        id: newId("ev"),
-        candidateId: row.id,
-        sourceId: source.id,
-        locator: { file: ev.file },
-        excerpt: ev.excerpt,
-        sourceSha256: source.sha256,
-      });
-      evidenceCount++;
+  let candidatesPersisted = 0;
+  let candidatesFailed = 0;
+  for (let i = 0; i < candidates.length; i++) {
+    const candidate = candidates[i];
+    await checkPauseOrCancelMidPhase(jobRun.id, "INVENTION_COMPARISON");
+    const unitIdentity = {
+      ...reevalComparisonCkptBase,
+      unitType: "candidate_persist",
+      unitKey: `${i}:${candidate.title}`,
+    };
+    const candidateInput = { title: candidate.title, description: candidate.description, evidenceCount: candidate.evidence.length };
+    const existingUnit = await findCheckpoint(unitIdentity);
+    if (isCheckpointReusable(existingUnit, candidateInput)) {
+      const cached = existingUnit.payload as { evidenceCount: number } | null;
+      evidenceCount += cached?.evidenceCount ?? 0;
+      candidatesPersisted++;
+      continue;
+    }
+    try {
+      const [row] = await db
+        .insert(inventionCandidatesTable)
+        .values({
+          id: newId("cand"),
+          projectId: project.id,
+          title: candidate.title,
+          description: candidate.description,
+          rationale: candidate.rationale,
+        })
+        .returning();
+      let candidateEvidenceCount = 0;
+      for (const ev of candidate.evidence) {
+        await db.insert(evidenceItemsTable).values({
+          id: newId("ev"),
+          candidateId: row.id,
+          sourceId: source.id,
+          locator: { file: ev.file },
+          excerpt: ev.excerpt,
+          sourceSha256: source.sha256,
+        });
+        candidateEvidenceCount++;
+      }
+      evidenceCount += candidateEvidenceCount;
+      candidatesPersisted++;
+      await recordCheckpointResult(unitIdentity, candidateInput, { candidateId: row.id, evidenceCount: candidateEvidenceCount }, row.id);
+    } catch (error) {
+      candidatesFailed++;
+      const message = error instanceof Error ? error.message : String(error);
+      await recordCheckpointFailure(unitIdentity, candidateInput, message);
+      logger.error({ err: message, projectId: project.id, candidateTitle: candidate.title }, "candidate persistence failed (isolated, continuing)");
     }
   }
 
-  await backfillProjectImpactGraph(project.id);
-  await invalidateFromChangeSet(project.id).catch((err) =>
-    logger.error({ err, projectId: project.id }, "invalidateFromChangeSet failed (non-fatal)"),
-  );
+  if (candidatesFailed > 0) {
+    logger.warn(
+      { projectId: project.id, candidatesFailed },
+      "re-evaluate: some candidates failed to persist and can be retried individually",
+    );
+  }
 
   await db
     .update(projectsTable)
@@ -1224,7 +1374,7 @@ async function runReEvaluate(project: Project, source: Source, jobRun: JobRun): 
       duplicateMatches,
       retainedIntelligence: retained,
       evidenceCount,
-      candidateCount: candidates.length,
+      candidateCount: candidatesPersisted,
       sourceHashAtAnalysis: previous?.sourceHashAtAnalysis,
     })
     .where(eq(projectsTable.id, project.id));
@@ -1234,10 +1384,10 @@ async function runReEvaluate(project: Project, source: Source, jobRun: JobRun): 
     action: "project.reevaluated",
     entityType: "project",
     entityId: project.id,
-    metadata: { candidateCount: candidates.length, basedOnVersion: previous?.id },
+    metadata: { candidateCount: candidatesPersisted, basedOnVersion: previous?.id },
   });
 
-  await runPostAuditCascade(project.id);
+  await runPostAuditCascade(project.id, jobRun.id);
 
   await markJobRunTerminal({
     jobRunId: jobRun.id,
@@ -1245,7 +1395,7 @@ async function runReEvaluate(project: Project, source: Source, jobRun: JobRun): 
     auditEventId: reevaluatedEvent.id,
     filesProcessed: retained.inventory.length,
     evidenceCreated: evidenceCount,
-    candidatesCreated: candidates.length,
+    candidatesCreated: candidatesPersisted,
   });
 
   const [finalReevaluatedProject] = await db.select().from(projectsTable).where(eq(projectsTable.id, project.id));

@@ -2324,7 +2324,7 @@ paths:
           description: New job run created and resumed
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/JobRun" }
+              schema: { $ref: "#/components/schemas/JobRunWithCheckpointMetrics" }
         "403":
           description: Not your job, and you are not FOUNDER/ADMIN
         "404":
@@ -2350,7 +2350,7 @@ paths:
           description: New job run created and retried
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/JobRun" }
+              schema: { $ref: "#/components/schemas/JobRunWithCheckpointMetrics" }
         "403":
           description: Not your job, and you are not FOUNDER/ADMIN
         "404":
@@ -2360,6 +2360,75 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/JobRunRetryRejection" }
+
+  /job-runs/{id}/checkpoints:
+    get:
+      operationId: getJobRunCheckpoints
+      tags: [jobRuns]
+      summary: >-
+        Full granular checkpoint ledger for a job run — every AI-call or
+        per-item unit tracked, with its status/attempt/reuse state.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Checkpoint ledger, unordered
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/JobCheckpoint" } }
+        "404":
+          description: Not found
+
+  /job-runs/{id}/retry-failed-units:
+    post:
+      operationId: retryFailedUnits
+      tags: [jobRuns]
+      summary: >-
+        Re-queues only the checkpointed units still FAILED for this exact
+        job run (in place — no new job_run row), then re-triggers the
+        pipeline so it skips everything already SUCCEEDED and redoes only
+        those units.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "202":
+          description: Failed units re-queued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RetryFailedUnitsResult" }
+        "403":
+          description: Not your job, and you are not FOUNDER/ADMIN
+        "404":
+          description: Not found
+        "409":
+          description: This job run has no FAILED checkpoint units
+
+  /job-runs/{id}/diagnostic:
+    get:
+      operationId: getJobRunDiagnostic
+      tags: [jobRuns]
+      summary: >-
+        Downloadable JSON bundle (job run + checkpoint ledger + audit trail
+        + full-rebuild recommendation) for sharing with support/engineering.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Diagnostic export
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobRunDiagnostic" }
+        "404":
+          description: Not found
 
   /job-runs/backfill:
     post:
@@ -3525,6 +3594,7 @@ components:
         error: { type: string }
         recommendation: { type: string, enum: [full_rebuild, reupload_or_reevaluate] }
         lastCompletedPhase: { type: ["string", "null"] }
+        reasons: { type: array, items: { type: string } }
 
     JobRunBackfillResult:
       type: object
@@ -3532,6 +3602,70 @@ components:
       properties:
         created: { type: integer }
         skipped: { type: integer }
+
+    CheckpointMetrics:
+      type: object
+      description: Measured (never estimated) counts of what a resume/retry skipped by reusing checkpointed units.
+      required: [unitsReused, aiCallsAvoided, unitsPendingOrFailed]
+      properties:
+        unitsReused: { type: integer }
+        aiCallsAvoided: { type: integer }
+        unitsPendingOrFailed: { type: integer }
+
+    JobRunWithCheckpointMetrics:
+      allOf:
+        - $ref: "#/components/schemas/JobRun"
+        - type: object
+          properties:
+            checkpointMetrics: { $ref: "#/components/schemas/CheckpointMetrics" }
+
+    JobCheckpoint:
+      type: object
+      description: >-
+        One granular unit of pipeline work (an AI call or a per-item persist
+        step) tracked so pause/resume/retry can skip already-succeeded units
+        instead of redoing the whole phase.
+      required: [id, projectId, jobRunId, phase, unitType, unitKey, status, attempt, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        jobRunId: { type: ["string", "null"] }
+        projectId: { type: ["string", "null"] }
+        phase: { type: string }
+        unitType: { type: string }
+        unitId: { type: ["string", "null"] }
+        unitKey: { type: string }
+        status: { type: string, enum: [PENDING, RUNNING, SUCCEEDED, FAILED, SKIPPED, INVALIDATED] }
+        attempt: { type: integer }
+        inputHash: { type: ["string", "null"] }
+        outputHash: { type: ["string", "null"] }
+        outputReference: { type: ["string", "null"] }
+        errorMessage: { type: ["string", "null"] }
+        retryable: { type: boolean }
+        analysisVersion: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    RetryFailedUnitsResult:
+      type: object
+      required: [message, unitsQueued]
+      properties:
+        message: { type: string }
+        unitsQueued: { type: integer }
+
+    JobRunDiagnostic:
+      type: object
+      required: [exportedAt, jobRun, checkpoints, auditTrail, fullRebuildRecommendation]
+      properties:
+        exportedAt: { type: string, format: date-time }
+        jobRun: { $ref: "#/components/schemas/JobRun" }
+        checkpoints: { type: array, items: { $ref: "#/components/schemas/JobCheckpoint" } }
+        auditTrail: { type: array, items: { $ref: "#/components/schemas/AuditEvent" } }
+        fullRebuildRecommendation:
+          type: object
+          required: [recommend, reasons]
+          properties:
+            recommend: { type: boolean }
+            reasons: { type: array, items: { type: string } }
 
     RevisionInboxItem:
       type: object
