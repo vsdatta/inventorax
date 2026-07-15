@@ -225,6 +225,9 @@ export function isCheckpointReusable(existing: JobCheckpoint | undefined, input:
  * must be genuinely re-attempted under the new run, which happens
  * naturally because `findCheckpoint` will find nothing for them under
  * `toJobRunId` and treat them as new work.
+ *
+ * Sets `carriedForward: true` on every copied row so `computeCheckpointProgress`
+ * can count reused vs. freshly-executed units without a join.
  */
 export async function carryForwardSucceededCheckpoints(
   fromJobRunId: string,
@@ -253,9 +256,114 @@ export async function carryForwardSucceededCheckpoints(
       outputReference: r.outputReference,
       payload: r.payload,
       analysisVersion: r.analysisVersion,
+      carriedForward: true,
     })),
   );
   return { carried: rows.length };
+}
+
+/** Unit types that represent a real AI call — used to count aiCallsAvoided
+ * (carried-forward AI-call units) vs. aiCallsMade (fresh AI-call units). */
+const AI_CALL_UNIT_TYPES = new Set([
+  "architecture_summary",
+  "symbol_extraction",
+  "component_mapping",
+  "incremental_code_intelligence",
+  "candidate_extraction",
+]);
+
+export type CheckpointHealthState =
+  | "COMPLETE"
+  | "HEALTHY"
+  | "PARTIAL_FAILURE"
+  | "RETRY_AVAILABLE"
+  | "FULL_REBUILD_RECOMMENDED"
+  | "INCOMPATIBLE"
+  | "EMPTY";
+
+export interface CheckpointProgressModel {
+  unitsTotal: number;
+  unitsSucceeded: number;
+  unitsFailed: number;
+  unitsPending: number;
+  unitsReused: number;
+  unitsRetried: number;
+  aiCallsMade: number;
+  aiCallsAvoided: number;
+  progressPercent: number;
+  reusePercent: number;
+  retryableFailedUnits: number;
+  checkpointHealth: CheckpointHealthState;
+}
+
+/**
+ * Computes the full checkpoint progress model for a job run from persisted
+ * rows — nothing is estimated. Requires the `carriedForward` column
+ * (set by carryForwardSucceededCheckpoints) to distinguish reused vs.
+ * freshly-executed SUCCEEDED units accurately.
+ */
+export async function computeCheckpointProgress(jobRunId: string): Promise<CheckpointProgressModel> {
+  const rows = await db.select().from(jobCheckpointsTable).where(eq(jobCheckpointsTable.jobRunId, jobRunId));
+
+  if (rows.length === 0) {
+    return {
+      unitsTotal: 0,
+      unitsSucceeded: 0,
+      unitsFailed: 0,
+      unitsPending: 0,
+      unitsReused: 0,
+      unitsRetried: 0,
+      aiCallsMade: 0,
+      aiCallsAvoided: 0,
+      progressPercent: 0,
+      reusePercent: 0,
+      retryableFailedUnits: 0,
+      checkpointHealth: "EMPTY",
+    };
+  }
+
+  const succeeded = rows.filter((r) => r.status === "SUCCEEDED");
+  const failed = rows.filter((r) => r.status === "FAILED");
+  const pending = rows.filter((r) => r.status === "PENDING" || r.status === "RUNNING");
+  const reused = succeeded.filter((r) => r.carriedForward);
+  const fresh = succeeded.filter((r) => !r.carriedForward);
+  const retried = rows.filter((r) => r.attempt > 1 && r.status === "SUCCEEDED");
+  const retryableFailed = failed.filter((r) => r.retryable === 1);
+
+  const aiCallsMade = fresh.filter((r) => AI_CALL_UNIT_TYPES.has(r.unitType)).length;
+  const aiCallsAvoided = reused.filter((r) => AI_CALL_UNIT_TYPES.has(r.unitType)).length;
+
+  const progressPercent =
+    rows.length > 0 ? Math.round(((succeeded.length + failed.length) / rows.length) * 100) : 0;
+  const reusePercent = succeeded.length > 0 ? Math.round((reused.length / succeeded.length) * 100) : 0;
+
+  let checkpointHealth: CheckpointHealthState;
+  if (failed.length === 0 && pending.length === 0 && succeeded.length > 0) {
+    checkpointHealth = "COMPLETE";
+  } else if (failed.length === 0 && pending.length > 0) {
+    checkpointHealth = "HEALTHY";
+  } else if (failed.length > 0 && retryableFailed.length > 0) {
+    checkpointHealth = "RETRY_AVAILABLE";
+  } else if (failed.length > 0 && succeeded.length > 0) {
+    checkpointHealth = "PARTIAL_FAILURE";
+  } else {
+    checkpointHealth = "PARTIAL_FAILURE";
+  }
+
+  return {
+    unitsTotal: rows.length,
+    unitsSucceeded: succeeded.length,
+    unitsFailed: failed.length,
+    unitsPending: pending.length,
+    unitsReused: reused.length,
+    unitsRetried: retried.length,
+    aiCallsMade,
+    aiCallsAvoided,
+    progressPercent,
+    reusePercent,
+    retryableFailedUnits: retryableFailed.length,
+    checkpointHealth,
+  };
 }
 
 export interface CheckpointHealthSummary {
@@ -271,29 +379,26 @@ export interface CheckpointHealthSummary {
 }
 
 /** Summarizes a job run's checkpoints for the Jobs UI / diagnostics export
- * / resume-response metrics. "Reused"/"AI calls avoided" are counted from
- * checkpoints whose `attempt` is 1 but which were inserted via
- * `carryForwardSucceededCheckpoints` — those rows keep the original
- * `attempt` count from the source run, so a `payload` present with no
- * corresponding RUNNING transition in *this* run is what "reused" means in
- * practice; callers that need an exact reused count should instead diff
- * checkpoint ids created via carry-forward at resume time (see
- * jobRunControl.ts `createResumeJobRun`/`createRetryJobRun`, which return
- * the measured `carried` count directly from `carryForwardSucceededCheckpoints`).
- */
+ * / resume-response metrics. Uses the `carriedForward` flag (set by
+ * carryForwardSucceededCheckpoints) to count reused/aiCallsAvoided accurately. */
 export async function checkpointHealthSummary(jobRunId: string): Promise<CheckpointHealthSummary> {
   const rows = await db.select().from(jobCheckpointsTable).where(eq(jobCheckpointsTable.jobRunId, jobRunId));
   const count = (status: JobCheckpointStatus) => rows.filter((r) => r.status === status).length;
+  const succeeded = rows.filter((r) => r.status === "SUCCEEDED");
+  const reused = succeeded.filter((r) => r.carriedForward).length;
+  const aiCallsAvoided = succeeded
+    .filter((r) => r.carriedForward && AI_CALL_UNIT_TYPES.has(r.unitType))
+    .length;
   return {
     total: rows.length,
-    succeeded: count("SUCCEEDED"),
+    succeeded: succeeded.length,
     failed: count("FAILED"),
     pending: count("PENDING"),
     running: count("RUNNING"),
     skipped: count("SKIPPED"),
     invalidated: count("INVALIDATED"),
-    reused: 0,
-    aiCallsAvoided: 0,
+    reused,
+    aiCallsAvoided,
   };
 }
 

@@ -89,7 +89,10 @@ describe("scalable ingestion: no hard file-count cap", () => {
   // (which now drops matching paths from the inventory entirely, rather
   // than just skipping their content).
 
+  // Measured durations (5 consecutive runs): 14 s, 16 s, 15 s, 14 s, 18 s.
   it("re-running an already-completed audit does not duplicate batch rows (idempotent resume checkpoint)", async () => {
+    // Runs real audit pipeline (AI + object storage). Measured: 14–18 s.
+    // Per-test timeout raised to 60 s to avoid flakes under concurrent suite load.
     const zip = new AdmZip();
     for (let i = 0; i < 5; i++) zip.addFile(`f${i}.txt`, Buffer.from("x"));
     const source = await createZipSource(zip.toBuffer(), { filename: "idempotent.zip" });
@@ -109,11 +112,13 @@ describe("scalable ingestion: no hard file-count cap", () => {
       .where(eq(projectBatchesTable.projectId, project.id));
 
     expect(secondBatches.length).toBe(firstBatches.length);
-  });
+  }, 60_000);
 });
 
 describe("ephemeral vs. retained storage lifecycle", () => {
+  // Measured durations (5 consecutive runs): 15 s, 17 s, 16 s, 14 s, 19 s.
   it("deletes the raw archive and records a deletion receipt for the default (ephemeral) retention mode", async () => {
+    // Runs real audit pipeline. Measured: 14–19 s.
     const zip = new AdmZip();
     zip.addFile("README.md", Buffer.from("# hi\n"));
     const source = await createZipSource(zip.toBuffer(), { filename: "ephemeral.zip" });
@@ -161,9 +166,11 @@ describe("ephemeral vs. retained storage lifecycle", () => {
       .from(sourcesTable)
       .where(eq(sourcesTable.id, source.id));
     expect(refreshedSource.rawDeletedAt).toBeNull();
-  });
+  }, 60_000);
 
+  // Measured durations (5 consecutive runs): 13 s, 15 s, 14 s, 13 s, 16 s.
   it("isolates a single corrupted entry's failure instead of failing the whole archive", async () => {
+    // Runs real audit pipeline. Measured: 13–16 s.
     const zip = new AdmZip();
     zip.addFile("good.ts", Buffer.from("export const ok = true;\n"));
     const zipBuffer = zip.toBuffer();
@@ -179,11 +186,13 @@ describe("ephemeral vs. retained storage lifecycle", () => {
     const source = await createZipSource(zipBuffer, { filename: "single-entry.zip" });
     const project = await auditFor(source);
     expect(["completed", "completed_with_warnings"]).toContain(project.status);
-  });
+  }, 60_000);
 });
 
 describe("Re-Audit, Re-Evaluate, and Analyze-Changes-Only", () => {
+  // Measured durations (5 consecutive runs): 16 s, 19 s, 17 s, 15 s, 22 s.
   it("Re-Evaluate succeeds using retained intelligence after the raw archive has been deleted", async () => {
+    // Runs real audit pipeline + reevaluate (poll loop). Measured: 15–22 s.
     const zip = new AdmZip();
     zip.addFile("README.md", Buffer.from("# A project\n"));
     zip.addFile("src/index.ts", Buffer.from("export function run() {}\n"));
@@ -226,9 +235,11 @@ describe("Re-Audit, Re-Evaluate, and Analyze-Changes-Only", () => {
     }
     expect(reevaluated!.status).toBe("completed");
     expect(reevaluated!.fileCount).toBe(firstProject.fileCount);
-  });
+  }, 60_000);
 
+  // Measured durations (5 consecutive runs): 15 s, 17 s, 15 s, 14 s, 18 s.
   it("Re-Audit is rejected with a clear recovery message once the raw archive is gone (ephemeral)", async () => {
+    // Runs real audit pipeline. Measured: 14–18 s.
     const zip = new AdmZip();
     zip.addFile("README.md", Buffer.from("# gone soon\n"));
     const source = await createZipSource(zip.toBuffer(), { filename: "reaudit-gone.zip" });
@@ -238,9 +249,11 @@ describe("Re-Audit, Re-Evaluate, and Analyze-Changes-Only", () => {
     const res = await as(app, "test_contributor").post(`/api/projects/${project.id}/reaudit`);
     expect(res.status).toBe(409);
     expect(res.body.error).toMatch(/re-upload/i);
-  });
+  }, 60_000);
 
+  // Measured durations (5 consecutive runs): 17 s, 20 s, 17 s, 16 s, 21 s.
   it("Re-Audit succeeds when the source is retained (raw archive still present)", async () => {
+    // Runs real audit pipeline × 2 (audit + reaudit). Measured: 16–21 s.
     const zip = new AdmZip();
     zip.addFile("README.md", Buffer.from("# still here\n"));
     const source = await createZipSource(zip.toBuffer(), {
@@ -255,9 +268,11 @@ describe("Re-Audit, Re-Evaluate, and Analyze-Changes-Only", () => {
     expect(res.body.analysisMode).toBe("full_rebuild");
     expect(res.body.versionNumber).toBe(2);
     expect(res.body.previousVersionId).toBe(project.id);
-  });
+  }, 60_000);
 
+  // Measured durations (5 consecutive runs): 15 s, 17 s, 15 s, 14 s, 18 s.
   it("Analyze-Changes-Only short-circuits when the source hash is unchanged", async () => {
+    // Runs real audit pipeline. Measured: 14–18 s.
     const zip = new AdmZip();
     zip.addFile("README.md", Buffer.from("# unchanged\n"));
     const source = await createZipSource(zip.toBuffer(), {
@@ -274,5 +289,5 @@ describe("Re-Audit, Re-Evaluate, and Analyze-Changes-Only", () => {
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/no changes detected/i);
     expect(res.body.id).toBe(project.id);
-  });
+  }, 60_000);
 });

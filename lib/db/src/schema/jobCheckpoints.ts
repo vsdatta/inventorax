@@ -1,4 +1,4 @@
-import { integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { jobRunsTable } from "./jobRuns";
@@ -53,6 +53,11 @@ export const jobCheckpointsTable = pgTable("job_checkpoints", {
   payload: jsonb("payload"),
   errorMessage: text("error_message"),
   retryable: integer("retryable").notNull().default(1), // 1=true, 0=false (kept as int for simple SQL filters)
+  // True when this row was copied from a prior run via
+  // carryForwardSucceededCheckpoints (resume/retry). Lets
+  // computeCheckpointProgress count reused vs. freshly-executed units
+  // without a join. Always false for rows created fresh in this run.
+  carriedForward: boolean("carried_forward").notNull().default(false),
   // The project version / content-hash scope this checkpoint is valid
   // for — an incompatible analysisVersion on retry means "Full Rebuild",
   // never a silent stale-checkpoint reuse.

@@ -1756,8 +1756,44 @@ export interface JobRun {
   /** @nullable */
   auditEventId?: string | null;
   backfilled: boolean;
+  /** Optional: present on GET /job-runs/:id when checkpoints exist. Null/absent for runs with no checkpoint rows. */
+  checkpointSummary?: CheckpointProgressModel | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export type CheckpointHealthState = typeof CheckpointHealthState[keyof typeof CheckpointHealthState];
+
+export const CheckpointHealthState = {
+  COMPLETE: 'COMPLETE',
+  HEALTHY: 'HEALTHY',
+  PARTIAL_FAILURE: 'PARTIAL_FAILURE',
+  RETRY_AVAILABLE: 'RETRY_AVAILABLE',
+  FULL_REBUILD_RECOMMENDED: 'FULL_REBUILD_RECOMMENDED',
+  INCOMPATIBLE: 'INCOMPATIBLE',
+  EMPTY: 'EMPTY',
+} as const;
+
+/**
+ * Full measured progress snapshot for a job run's checkpoint ledger — all counts from persisted rows, nothing estimated.
+ */
+export interface CheckpointProgressModel {
+  unitsTotal: number;
+  unitsSucceeded: number;
+  unitsFailed: number;
+  unitsPending: number;
+  /** SUCCEEDED units that were carried forward from a prior run (not re-executed in this run). */
+  unitsReused: number;
+  /** SUCCEEDED units that required more than one attempt before succeeding. */
+  unitsRetried: number;
+  /** Freshly-executed SUCCEEDED units that are AI-call types (not reused). */
+  aiCallsMade: number;
+  /** Carried-forward SUCCEEDED units that are AI-call types (avoided in this run). */
+  aiCallsAvoided: number;
+  progressPercent: number;
+  reusePercent: number;
+  retryableFailedUnits: number;
+  checkpointHealth: CheckpointHealthState;
 }
 
 export type JobRunRetryRejectionRecommendation = typeof JobRunRetryRejectionRecommendation[keyof typeof JobRunRetryRejectionRecommendation];
@@ -1822,6 +1858,8 @@ export interface JobCheckpoint {
   unitKey: string;
   status: JobCheckpointStatus;
   attempt: number;
+  /** True when this row was re-inserted from a prior run via carry-forward (resume/retry). False for rows created fresh in this run. */
+  carriedForward?: boolean;
   /** @nullable */
   inputHash?: string | null;
   /** @nullable */

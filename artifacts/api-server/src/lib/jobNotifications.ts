@@ -2,7 +2,7 @@ import { db, notificationsTable, usersTable, type AuditEvent, type Project, type
 import { newId } from "./ids";
 import { logger } from "./logger";
 import { getAllRevisionInboxItems, applyRevisionInboxFilters } from "./revisionInbox";
-import { listCheckpointsForJobRun } from "./jobCheckpoints";
+import { listCheckpointsForJobRun, computeCheckpointProgress } from "./jobCheckpoints";
 
 export type JobOutcome = "completed" | "completed_with_warnings" | "failed" | "paused" | "cancelled";
 
@@ -146,12 +146,23 @@ export async function emitJobCompletionNotification(params: EmitJobNotificationP
   let failedUnitCount = 0;
   let unitsRemaining = 0;
   let unitsSucceeded = 0;
+  let unitsReused = 0;
+  let aiCallsAvoided = 0;
+  let checkpointHealth: string | null = null;
   if (jobRunId) {
     try {
       const checkpoints = await listCheckpointsForJobRun(jobRunId);
       failedUnitCount = checkpoints.filter((c) => c.status === "FAILED").length;
       unitsSucceeded = checkpoints.filter((c) => c.status === "SUCCEEDED").length;
       unitsRemaining = checkpoints.filter((c) => c.status === "PENDING" || c.status === "RUNNING").length;
+      // Compute full progress model for richer checkpoint detail in the notification.
+      // Uses the computeCheckpointProgress function which reads carriedForward accurately.
+      if (checkpoints.length > 0) {
+        const progress = await computeCheckpointProgress(jobRunId);
+        unitsReused = progress.unitsReused;
+        aiCallsAvoided = progress.aiCallsAvoided;
+        checkpointHealth = progress.checkpointHealth;
+      }
     } catch (err) {
       logger.error({ err, jobRunId }, "emitJobCompletionNotification: checkpoint lookup failed (non-fatal)");
     }
@@ -190,6 +201,9 @@ export async function emitJobCompletionNotification(params: EmitJobNotificationP
     failedUnitCount: failedUnitCount || null,
     unitsSucceeded: unitsSucceeded || null,
     unitsRemaining: unitsRemaining || null,
+    unitsReused: unitsReused || null,
+    aiCallsAvoided: aiCallsAvoided || null,
+    checkpointHealth: checkpointHealth || null,
     retryFailedUnitsAvailable: outcome === "failed" && failedUnitCount > 0,
     message,
   };

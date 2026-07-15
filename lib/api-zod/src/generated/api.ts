@@ -2906,7 +2906,8 @@ export const UpdateDrivePermissionPreferencesResponse = zod.object({
  */
 export const GenerateDocxExportBody = zod.object({
   "reportType": zod.enum(['invention_disclosure', 'forensic_report', 'contribution_report', 'evidence_report', 'timeline_report', 'conflict_report', 'publication_plan', 'dissertation_plan', 'revision_inbox_summary', 'pending_contribution_revisions', 'pending_publication_revisions', 'contradiction_review', 'weakened_evidence_report', 'revision_decision_audit']),
-  "scopeId": zod.string().optional()
+  "scopeId": zod.string().optional(),
+  "jobRunId": zod.string().optional()
 })
 
 export const GenerateDocxExportResponse = zod.object({

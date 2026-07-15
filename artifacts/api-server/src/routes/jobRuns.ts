@@ -25,7 +25,7 @@ import {
 import { recordAuditEvent } from "../lib/audit";
 import { backfillJobRuns } from "../lib/jobRunBackfill";
 import { requireRole } from "../middlewares/requireRole";
-import { listCheckpointsForJobRun } from "../lib/jobCheckpoints";
+import { listCheckpointsForJobRun, computeCheckpointProgress } from "../lib/jobCheckpoints";
 import { jobCheckpointsTable } from "@workspace/db";
 
 const router: IRouter = Router();
@@ -120,7 +120,18 @@ router.get("/job-runs", requireAuth, async (req: Request, res: Response): Promis
 router.get("/job-runs/:id", requireAuth, async (req: Request, res: Response): Promise<void> => {
   const row = await loadJobRunOr404(req, res);
   if (!row) return;
-  res.json(row);
+  // Attach checkpoint progress summary when checkpoint rows exist for this
+  // run — powers the segmented progress bar and completion summary in the
+  // Jobs UI without a separate API call. Null for runs with no checkpoints
+  // (pre-checkpointing runs, or runs whose checkpoints were cleaned up).
+  let checkpointSummary = null;
+  try {
+    const progress = await computeCheckpointProgress(row.id);
+    if (progress.unitsTotal > 0) checkpointSummary = progress;
+  } catch {
+    // Non-fatal: if the checkpoint summary fails, still return the job row.
+  }
+  res.json({ ...row, checkpointSummary });
 });
 
 /** Full, append-only audit trail for one job run (its own lifecycle events

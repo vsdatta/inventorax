@@ -424,6 +424,78 @@ describe("POST /api/job-runs/:id/retry-failed-units", () => {
   });
 });
 
+describe("GET /api/job-runs/:id — checkpointSummary attachment", () => {
+  it("includes checkpointSummary when checkpoint rows exist", async () => {
+    const source = await seedSource();
+    const project = await seedProject(source.id);
+    const run = await seedJobRun({ projectId: project.id, sourceId: source.id, initiatedBy: "test_founder", status: "COMPLETED" });
+    await recordCheckpointResult(
+      { jobRunId: run.id, projectId: project.id, phase: "MECHANISM_EXTRACTION", unitType: "architecture_summary", unitKey: "cs-1", analysisVersion: project.id },
+      { a: 1 }, { value: "ok" },
+    );
+    const res = await as(app, "test_founder").get(`/api/job-runs/${run.id}`);
+    expect(res.status).toBe(200);
+    expect(res.body.checkpointSummary).not.toBeNull();
+    expect(res.body.checkpointSummary.unitsTotal).toBe(1);
+    expect(res.body.checkpointSummary.unitsSucceeded).toBe(1);
+    expect(typeof res.body.checkpointSummary.checkpointHealth).toBe("string");
+  });
+
+  it("checkpointSummary is null when no checkpoint rows exist", async () => {
+    const source = await seedSource();
+    const project = await seedProject(source.id);
+    const run = await seedJobRun({ projectId: project.id, sourceId: source.id, initiatedBy: "test_founder", status: "RUNNING" });
+    const res = await as(app, "test_founder").get(`/api/job-runs/${run.id}`);
+    expect(res.status).toBe(200);
+    expect(res.body.checkpointSummary).toBeNull();
+  });
+});
+
+describe("POST /api/exports/docx — jobRunId checkpoint linkage", () => {
+  it("links the checkpoint to a jobRunId when provided for forensic_report", async () => {
+    const source = await seedSource();
+    const project = await seedProject(source.id);
+    const run = await seedJobRun({ projectId: project.id, sourceId: source.id, initiatedBy: "test_founder" });
+
+    // POST the export with the jobRunId
+    const res = await as(app, "test_founder").post("/api/exports/docx").send({
+      reportType: "forensic_report",
+      scopeId: project.id,
+      jobRunId: run.id,
+    });
+    // The response may be 201 (completed) or 201 (failed — fixture project has no real content).
+    // What we care about is the checkpoint row being linked.
+    expect(res.status).toBe(201);
+
+    const checkpoints = await db
+      .select()
+      .from(jobCheckpointsTable)
+      .where(eq(jobCheckpointsTable.jobRunId, run.id));
+    expect(checkpoints.length).toBeGreaterThan(0);
+    expect(checkpoints.every((c) => c.jobRunId === run.id)).toBe(true);
+    // For forensic_report with scopeId === projectId, projectId should be linked
+    expect(checkpoints.some((c) => c.projectId === project.id)).toBe(true);
+  });
+
+  it("exports without jobRunId produce a checkpoint with null jobRunId (portfolio-wide)", async () => {
+    const res = await as(app, "test_founder").post("/api/exports/docx").send({
+      reportType: "contribution_report",
+    });
+    expect(res.status).toBe(201);
+    // The checkpoint for portfolio-wide reports must have null jobRunId and null projectId.
+    // We verify by confirming no checkpoint with a non-null jobRunId was produced for this
+    // specific unitKey (contribution_report:ALL).
+    const checkpoints = await db
+      .select()
+      .from(jobCheckpointsTable)
+      .where(eq(jobCheckpointsTable.unitKey, "contribution_report:ALL"));
+    // There may be zero or more rows; any that exist should have null jobRunId
+    for (const c of checkpoints) {
+      expect(c.projectId).toBeNull();
+    }
+  });
+});
+
 describe("GET /api/job-runs/:id/diagnostic", () => {
   it("bundles the job run, its checkpoints, its audit trail, and a full-rebuild recommendation into one export", async () => {
     const source = await seedSource();

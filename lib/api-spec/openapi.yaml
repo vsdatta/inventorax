@@ -3584,6 +3584,7 @@ components:
         reportObjectPath: { type: ["string", "null"] }
         auditEventId: { type: ["string", "null"] }
         backfilled: { type: boolean }
+        checkpointSummary: { $ref: "#/components/schemas/CheckpointProgressModel", description: "Optional: present on GET /job-runs/:id when checkpoints exist for this run. Null/absent for runs with no checkpoint rows." }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
@@ -3619,13 +3620,35 @@ components:
           properties:
             checkpointMetrics: { $ref: "#/components/schemas/CheckpointMetrics" }
 
+    CheckpointHealthState:
+      type: string
+      enum: [COMPLETE, HEALTHY, PARTIAL_FAILURE, RETRY_AVAILABLE, FULL_REBUILD_RECOMMENDED, INCOMPATIBLE, EMPTY]
+
+    CheckpointProgressModel:
+      type: object
+      description: Full measured progress snapshot for a job run's checkpoint ledger — all counts from persisted rows, nothing estimated.
+      required: [unitsTotal, unitsSucceeded, unitsFailed, unitsPending, unitsReused, unitsRetried, aiCallsMade, aiCallsAvoided, progressPercent, reusePercent, retryableFailedUnits, checkpointHealth]
+      properties:
+        unitsTotal: { type: integer }
+        unitsSucceeded: { type: integer }
+        unitsFailed: { type: integer }
+        unitsPending: { type: integer }
+        unitsReused: { type: integer, description: "SUCCEEDED units that were carried forward from a prior run (not re-executed in this run)." }
+        unitsRetried: { type: integer, description: "SUCCEEDED units that required more than one attempt before succeeding." }
+        aiCallsMade: { type: integer, description: "Freshly-executed SUCCEEDED units that are AI-call types (not reused)." }
+        aiCallsAvoided: { type: integer, description: "Carried-forward SUCCEEDED units that are AI-call types (avoided in this run)." }
+        progressPercent: { type: integer, minimum: 0, maximum: 100 }
+        reusePercent: { type: integer, minimum: 0, maximum: 100, description: "Percentage of SUCCEEDED units that were reused from a prior run." }
+        retryableFailedUnits: { type: integer }
+        checkpointHealth: { $ref: "#/components/schemas/CheckpointHealthState" }
+
     JobCheckpoint:
       type: object
       description: >-
         One granular unit of pipeline work (an AI call or a per-item persist
         step) tracked so pause/resume/retry can skip already-succeeded units
         instead of redoing the whole phase.
-      required: [id, projectId, jobRunId, phase, unitType, unitKey, status, attempt, createdAt, updatedAt]
+      required: [id, projectId, jobRunId, phase, unitType, unitKey, status, attempt, carriedForward, createdAt, updatedAt]
       properties:
         id: { type: string }
         jobRunId: { type: ["string", "null"] }
@@ -3636,6 +3659,7 @@ components:
         unitKey: { type: string }
         status: { type: string, enum: [PENDING, RUNNING, SUCCEEDED, FAILED, SKIPPED, INVALIDATED] }
         attempt: { type: integer }
+        carriedForward: { type: boolean, description: "True when this row was re-inserted from a prior run via carry-forward (resume/retry). False for rows created fresh in this run." }
         inputHash: { type: ["string", "null"] }
         outputHash: { type: ["string", "null"] }
         outputReference: { type: ["string", "null"] }
@@ -3858,6 +3882,7 @@ components:
               revision_decision_audit,
             ]
         scopeId: { type: string }
+        jobRunId: { type: string, description: "Optional: links this report's checkpoint to an in-progress or recently-completed job run, making it visible in View Checkpoints for that run." }
 
     CodeSymbol:
       type: object
