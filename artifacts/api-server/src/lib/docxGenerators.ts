@@ -10,7 +10,7 @@ import {
   WidthType,
   type FileChild,
 } from "docx";
-import { eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import {
   db,
   inventionsTable,
@@ -22,6 +22,7 @@ import {
   publicationCandidatesTable,
   dissertationPlansTable,
 } from "@workspace/db";
+import type { DocxReportCounts } from "@workspace/api-zod";
 import { ObjectStorageService } from "./objectStorage";
 
 const objectStorageService = new ObjectStorageService();
@@ -259,6 +260,44 @@ async function buildDissertationPlan(scopeId?: string): Promise<{ doc: Document;
     );
   }
   return { doc: new Document({ sections: [{ children: sections }] }), isEmpty };
+}
+
+/**
+ * Lightweight per-report-type record counts, used to drive the Exports
+ * page's "no data" warning without pulling every evidence item, timeline
+ * event, conflict, etc. down to the client just to check `.length`.
+ */
+export async function getDocxReportCounts(): Promise<DocxReportCounts> {
+  const [
+    [inventions],
+    [projects],
+    [contributions],
+    [evidence],
+    [timelineEvents],
+    [conflicts],
+    [publicationCandidates],
+    [dissertationPlans],
+  ] = await Promise.all([
+    db.select({ count: count() }).from(inventionsTable),
+    db.select({ count: count() }).from(projectsTable),
+    db.select({ count: count() }).from(researchContributionsTable),
+    db.select({ count: count() }).from(evidenceItemsTable),
+    db.select({ count: count() }).from(timelineEventsTable),
+    db.select({ count: count() }).from(sourceConflictsTable),
+    db.select({ count: count() }).from(publicationCandidatesTable),
+    db.select({ count: count() }).from(dissertationPlansTable),
+  ]);
+
+  return {
+    invention_disclosure: inventions.count,
+    forensic_report: projects.count,
+    contribution_report: contributions.count,
+    evidence_report: evidence.count,
+    timeline_report: timelineEvents.count,
+    conflict_report: conflicts.count,
+    publication_plan: publicationCandidates.count,
+    dissertation_plan: dissertationPlans.count,
+  };
 }
 
 async function putBuffer(buffer: Buffer): Promise<string> {

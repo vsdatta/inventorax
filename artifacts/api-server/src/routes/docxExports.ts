@@ -4,10 +4,19 @@ import { GenerateDocxExportBody } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
 import { newId } from "../lib/ids";
 import { recordAuditEvent } from "../lib/audit";
-import { generateDocxReport } from "../lib/docxGenerators";
+import { generateDocxReport, getDocxReportCounts } from "../lib/docxGenerators";
 import { eq } from "drizzle-orm";
 
 const router: IRouter = Router();
+
+router.get(
+  "/docx-report-counts",
+  requireAuth,
+  async (_req: Request, res: Response): Promise<void> => {
+    const counts = await getDocxReportCounts();
+    res.json(counts);
+  },
+);
 
 router.post(
   "/exports/docx",

@@ -489,6 +489,25 @@ export interface Export {
   createdAt: string;
 }
 
+export interface DocxReportCounts {
+  /** Count of inventions */
+  invention_disclosure: number;
+  /** Count of projects */
+  forensic_report: number;
+  /** Count of research contributions */
+  contribution_report: number;
+  /** Count of evidence items */
+  evidence_report: number;
+  /** Count of timeline events */
+  timeline_report: number;
+  /** Count of source conflicts */
+  conflict_report: number;
+  /** Count of publication candidates */
+  publication_plan: number;
+  /** Count of dissertation plans */
+  dissertation_plan: number;
+}
+
 export type ExportInputExportType = typeof ExportInputExportType[keyof typeof ExportInputExportType];
 
 

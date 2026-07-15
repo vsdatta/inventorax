@@ -2621,6 +2621,21 @@ export const GenerateDocxExportResponse = zod.object({
 
 
 /**
+ * @summary Lightweight record counts for each of the 8 DOCX report types, for driving the pre-generation "no data" warning without fetching full lists
+ */
+export const GetDocxReportCountsResponse = zod.object({
+  "invention_disclosure": zod.number().describe('Count of inventions'),
+  "forensic_report": zod.number().describe('Count of projects'),
+  "contribution_report": zod.number().describe('Count of research contributions'),
+  "evidence_report": zod.number().describe('Count of evidence items'),
+  "timeline_report": zod.number().describe('Count of timeline events'),
+  "conflict_report": zod.number().describe('Count of source conflicts'),
+  "publication_plan": zod.number().describe('Count of publication candidates'),
+  "dissertation_plan": zod.number().describe('Count of dissertation plans')
+})
+
+
+/**
  * @summary Request a presigned URL to upload a file
  */
 export const RequestUploadUrlBody = zod.object({

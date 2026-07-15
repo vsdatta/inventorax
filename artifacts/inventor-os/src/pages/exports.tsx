@@ -6,11 +6,9 @@ import {
   useListInventions,
   useListProjects,
   useListEvidence,
-  useListResearchContributions,
-  useListTimelineEvents,
-  useListConflicts,
   useListPublicationCandidates,
   useListDissertationPlans,
+  useGetDocxReportCounts,
 } from '@workspace/api-client-react';
 import type { ExportInputExportType, ExportInputScope, DocxExportInputReportType } from '@workspace/api-client-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -45,11 +43,9 @@ export function ExportsPage() {
   const inventions = useListInventions();
   const projects = useListProjects();
   const evidenceItems = useListEvidence();
-  const contributions = useListResearchContributions();
-  const timelineEvents = useListTimelineEvents();
-  const conflicts = useListConflicts();
   const publicationCandidates = useListPublicationCandidates();
   const dissertationPlans = useListDissertationPlans();
+  const docxReportCountsQuery = useGetDocxReportCounts();
   const createExport = useCreateExport();
   const generateDocx = useGenerateDocxExport();
   const { toast } = useToast();
@@ -82,14 +78,14 @@ export function ExportsPage() {
   const docxScopeOptionsForType = isDocxScopable ? (docxScopeOptions[docxReportType] ?? []) : [];
 
   const docxReportCounts: Record<DocxExportInputReportType, { count: number; loading: boolean }> = {
-    invention_disclosure: { count: inventions.data?.length ?? 0, loading: inventions.isLoading },
-    forensic_report: { count: projects.data?.length ?? 0, loading: projects.isLoading },
-    contribution_report: { count: contributions.data?.length ?? 0, loading: contributions.isLoading },
-    evidence_report: { count: evidenceItems.data?.length ?? 0, loading: evidenceItems.isLoading },
-    timeline_report: { count: timelineEvents.data?.length ?? 0, loading: timelineEvents.isLoading },
-    conflict_report: { count: conflicts.data?.length ?? 0, loading: conflicts.isLoading },
-    publication_plan: { count: publicationCandidates.data?.length ?? 0, loading: publicationCandidates.isLoading },
-    dissertation_plan: { count: dissertationPlans.data?.length ?? 0, loading: dissertationPlans.isLoading },
+    invention_disclosure: { count: docxReportCountsQuery.data?.invention_disclosure ?? 0, loading: docxReportCountsQuery.isLoading },
+    forensic_report: { count: docxReportCountsQuery.data?.forensic_report ?? 0, loading: docxReportCountsQuery.isLoading },
+    contribution_report: { count: docxReportCountsQuery.data?.contribution_report ?? 0, loading: docxReportCountsQuery.isLoading },
+    evidence_report: { count: docxReportCountsQuery.data?.evidence_report ?? 0, loading: docxReportCountsQuery.isLoading },
+    timeline_report: { count: docxReportCountsQuery.data?.timeline_report ?? 0, loading: docxReportCountsQuery.isLoading },
+    conflict_report: { count: docxReportCountsQuery.data?.conflict_report ?? 0, loading: docxReportCountsQuery.isLoading },
+    publication_plan: { count: docxReportCountsQuery.data?.publication_plan ?? 0, loading: docxReportCountsQuery.isLoading },
+    dissertation_plan: { count: docxReportCountsQuery.data?.dissertation_plan ?? 0, loading: docxReportCountsQuery.isLoading },
   };
   const selectedDocxReportCount = docxReportCounts[docxReportType];
   const selectedDocxReportIsEmpty = !selectedDocxReportCount.loading && selectedDocxReportCount.count === 0;

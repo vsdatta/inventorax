@@ -43,6 +43,7 @@ import type {
   DissertationPlan,
   DissertationPlanInput,
   DocxExportInput,
+  DocxReportCounts,
   DriveFile,
   DriveImportInput,
   DrivePermissionPreferencesInput,
@@ -6676,6 +6677,83 @@ export const useGenerateDocxExport = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getGenerateDocxExportMutationOptions(options));
     }
+
+export const getGetDocxReportCountsUrl = () => {
+
+
+
+
+  return `/api/docx-report-counts`
+}
+
+/**
+ * @summary Lightweight record counts for each of the 8 DOCX report types, for driving the pre-generation "no data" warning without fetching full lists
+ */
+export const getDocxReportCounts = async ( options?: RequestInit): Promise<DocxReportCounts> => {
+
+  return customFetch<DocxReportCounts>(getGetDocxReportCountsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDocxReportCountsQueryKey = () => {
+    return [
+    `/api/docx-report-counts`
+    ] as const;
+    }
+
+
+export const getGetDocxReportCountsQueryOptions = <TData = Awaited<ReturnType<typeof getDocxReportCounts>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDocxReportCounts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDocxReportCountsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDocxReportCounts>>> = ({ signal }) => getDocxReportCounts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDocxReportCounts>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetDocxReportCountsQueryResult = NonNullable<Awaited<ReturnType<typeof getDocxReportCounts>>>
+export type GetDocxReportCountsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Lightweight record counts for each of the 8 DOCX report types, for driving the pre-generation "no data" warning without fetching full lists
+ */
+
+export function useGetDocxReportCounts<TData = Awaited<ReturnType<typeof getDocxReportCounts>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDocxReportCounts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetDocxReportCountsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getRequestUploadUrlUrl = () => {
 

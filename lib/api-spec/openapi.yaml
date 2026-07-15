@@ -1637,6 +1637,18 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Export" }
 
+  /docx-report-counts:
+    get:
+      operationId: getDocxReportCounts
+      tags: [exports]
+      summary: Lightweight record counts for each of the 8 DOCX report types, for driving the pre-generation "no data" warning without fetching full lists
+      responses:
+        "200":
+          description: One count per DOCX report type
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocxReportCounts" }
+
   /storage/uploads/request-url:
     post:
       operationId: requestUploadUrl
@@ -2082,6 +2094,29 @@ components:
         error: { type: ["string", "null"] }
         note: { type: ["string", "null"] }
         createdAt: { type: string, format: date-time }
+
+    DocxReportCounts:
+      type: object
+      required:
+        [
+          invention_disclosure,
+          forensic_report,
+          contribution_report,
+          evidence_report,
+          timeline_report,
+          conflict_report,
+          publication_plan,
+          dissertation_plan,
+        ]
+      properties:
+        invention_disclosure: { type: integer, description: "Count of inventions" }
+        forensic_report: { type: integer, description: "Count of projects" }
+        contribution_report: { type: integer, description: "Count of research contributions" }
+        evidence_report: { type: integer, description: "Count of evidence items" }
+        timeline_report: { type: integer, description: "Count of timeline events" }
+        conflict_report: { type: integer, description: "Count of source conflicts" }
+        publication_plan: { type: integer, description: "Count of publication candidates" }
+        dissertation_plan: { type: integer, description: "Count of dissertation plans" }
 
     ExportInput:
       type: object

@@ -50,6 +50,7 @@ export * from './dissertationPlanInputOverallReadiness';
 export * from './dissertationPlanOverallReadiness';
 export * from './docxExportInput';
 export * from './docxExportInputReportType';
+export * from './docxReportCounts';
 export * from './driveFile';
 export * from './driveImportInput';
 export * from './drivePermissionPreferencesInput';
