@@ -4,5 +4,6 @@
     "types": ["node", "@playwright/test"],
     "noEmit": true
   },
-  "include": ["**/*.ts"]
+  "include": ["**/*.ts"],
+  "references": [{ "path": "../lib/db" }]
 }

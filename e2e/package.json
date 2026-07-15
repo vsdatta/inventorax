@@ -7,8 +7,15 @@
     "test": "playwright test",
     "seed": "pnpm --filter @workspace/api-server run seed:test-users"
   },
+  "dependencies": {
+    "@workspace/db": "workspace:*",
+    "drizzle-orm": "catalog:"
+  },
   "devDependencies": {
     "@playwright/test": "^1.57.1",
-    "@types/node": "catalog:"
+    "@types/node": "catalog:",
+    "@types/adm-zip": "^0.5.8",
+    "adm-zip": "^0.6.0",
+    "tsx": "catalog:"
   }
 }
