@@ -145,6 +145,13 @@ function SymbolBadge({ type }: { type: string }) {
     api_endpoint: 'bg-green-50 text-green-700',
     db_schema: 'bg-amber-50 text-amber-700',
     module: 'bg-gray-100 text-gray-600',
+    queue: 'bg-orange-50 text-orange-700',
+    event: 'bg-teal-50 text-teal-700',
+    workflow_state_machine: 'bg-indigo-50 text-indigo-700',
+    policy_engine: 'bg-rose-50 text-rose-700',
+    ai_agent: 'bg-fuchsia-50 text-fuchsia-700',
+    tool_call: 'bg-cyan-50 text-cyan-700',
+    deployment: 'bg-lime-50 text-lime-700',
     other: 'bg-gray-100 text-gray-500',
   };
   return (

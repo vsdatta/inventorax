@@ -2506,7 +2506,7 @@ components:
         projectId: { type: string }
         sourceId: { type: ["string", "null"] }
         filePath: { type: string }
-        symbolType: { type: string, enum: [module, class, function, component, api_endpoint, db_schema, other] }
+        symbolType: { type: string, enum: [module, class, function, component, api_endpoint, db_schema, queue, event, workflow_state_machine, policy_engine, ai_agent, tool_call, deployment, other] }
         name: { type: string }
         description: { type: string }
         excerpt: { type: string }

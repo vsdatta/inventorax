@@ -16,6 +16,17 @@ export const CODE_SYMBOL_TYPES = [
   "component",
   "api_endpoint",
   "db_schema",
+  // IP-relevant categories: distinct symbol types a founder may want called
+  // out separately from generic functions/classes when they're actually
+  // present in the source (never fabricated when absent — see
+  // extractCodeSymbols() in projectAudit.ts for the no-fabrication contract).
+  "queue",
+  "event",
+  "workflow_state_machine",
+  "policy_engine",
+  "ai_agent",
+  "tool_call",
+  "deployment",
   "other",
 ] as const;
 

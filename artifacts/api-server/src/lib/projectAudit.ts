@@ -877,7 +877,7 @@ interface ProposedCodeSymbol {
  * one) when there is no AI key or no text samples, matching the degrade
  * pattern used by extractCandidatesFromCode().
  */
-async function extractCodeSymbols(params: {
+export async function extractCodeSymbols(params: {
   projectName: string;
   textSamples: TextSample[];
 }): Promise<ProposedCodeSymbol[]> {
@@ -900,13 +900,43 @@ async function extractCodeSymbols(params: {
           content:
             "You are a senior software architect performing a static, read-only " +
             "review of an uploaded codebase. Identify the notable code symbols " +
-            "(modules, classes, functions, UI components, API endpoints, or DB " +
-            "schema definitions) that are actually present in the provided " +
-            "excerpts. Every symbol must cite the exact file and a verbatim " +
-            "excerpt it was found in — never invent a symbol that isn't shown. " +
-            "If nothing qualifies, return an empty array. Respond with strict " +
-            'JSON: {"symbols":[{"file":string,"symbolType":' +
-            '"module"|"class"|"function"|"component"|"api_endpoint"|"db_schema"|"other",' +
+            "that are actually present in the provided excerpts, and classify " +
+            "each into the MOST SPECIFIC category that genuinely applies:\n" +
+            "- module: a file/namespace-level grouping of code\n" +
+            "- class: a class definition\n" +
+            "- function: a standalone function/method\n" +
+            "- component: a UI component (e.g. React/Vue component)\n" +
+            "- api_endpoint: an HTTP route/handler\n" +
+            "- db_schema: a database table/schema/model definition\n" +
+            "- queue: a message/job queue producer or consumer (e.g. SQS, " +
+            "BullMQ, RabbitMQ, Kafka topic handler)\n" +
+            "- event: an event emitter/listener or pub-sub handler (e.g. " +
+            "EventEmitter, webhook receiver, domain event)\n" +
+            "- workflow_state_machine: a multi-step workflow, saga, or " +
+            "explicit state machine (e.g. XState, step functions, a phase " +
+            "pipeline)\n" +
+            "- policy_engine: authorization/business-rule/policy evaluation " +
+            "logic (e.g. RBAC checks, feature-flag gating, rule engines)\n" +
+            "- ai_agent: an autonomous or semi-autonomous AI agent " +
+            "orchestration unit (an LLM-driven loop that plans/acts, not a " +
+            "single one-shot prompt call)\n" +
+            "- tool_call: a discrete tool/function invocation exposed to or " +
+            "made by an AI system (e.g. a function-calling tool definition)\n" +
+            "- deployment: infrastructure/deployment configuration or CI/CD " +
+            "pipeline definitions\n" +
+            "- other: anything notable that doesn't fit the above\n" +
+            "Only use a specific category (queue, event, workflow_state_machine, " +
+            "policy_engine, ai_agent, tool_call, deployment) when the excerpt " +
+            "genuinely demonstrates that pattern — do not force-fit ordinary " +
+            "code into these categories, and do not report a category just " +
+            "because the project might plausibly have one. Every symbol must " +
+            "cite the exact file and a verbatim excerpt it was found in — " +
+            "never invent a symbol that isn't shown. If nothing qualifies, " +
+            "return an empty array. Respond with strict JSON: " +
+            '{"symbols":[{"file":string,"symbolType":' +
+            '"module"|"class"|"function"|"component"|"api_endpoint"|"db_schema"' +
+            '|"queue"|"event"|"workflow_state_machine"|"policy_engine"|"ai_agent"' +
+            '|"tool_call"|"deployment"|"other",' +
             '"name":string,"description":string,"excerpt":string}]}',
         },
         { role: "user", content: `Project: ${params.projectName}\n\n${sample}` },

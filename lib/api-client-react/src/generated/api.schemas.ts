@@ -1501,6 +1501,13 @@ export const CodeSymbolSymbolType = {
   component: 'component',
   api_endpoint: 'api_endpoint',
   db_schema: 'db_schema',
+  queue: 'queue',
+  event: 'event',
+  workflow_state_machine: 'workflow_state_machine',
+  policy_engine: 'policy_engine',
+  ai_agent: 'ai_agent',
+  tool_call: 'tool_call',
+  deployment: 'deployment',
   other: 'other',
 } as const;
 
