@@ -57,7 +57,29 @@ export function ExportsPage() {
   const [scope, setScope] = useState<ExportInputScope>('invention_registry');
   const [scopeId, setScopeId] = useState<string>('');
   const [docxReportType, setDocxReportType] = useState<DocxExportInputReportType>('invention_disclosure');
+  const [docxScopeId, setDocxScopeId] = useState<string>('');
   const selectedProject = projects.data?.find((p) => p.id === scopeId);
+
+  const DOCX_SCOPABLE_TYPES: DocxExportInputReportType[] = [
+    'invention_disclosure',
+    'evidence_report',
+    'publication_plan',
+    'dissertation_plan',
+  ];
+  const docxScopeOptions: Record<string, { id: string; label: string }[]> = {
+    invention_disclosure: (inventions.data ?? []).map((inv) => ({ id: inv.id, label: inv.title })),
+    evidence_report: (inventions.data ?? []).map((inv) => ({ id: inv.id, label: inv.title })),
+    publication_plan: (publicationCandidates.data ?? []).map((p) => ({ id: p.id, label: p.workingTitle })),
+    dissertation_plan: (dissertationPlans.data ?? []).map((p) => ({ id: p.id, label: p.title })),
+  };
+  const docxScopeLabels: Record<string, string> = {
+    invention_disclosure: 'Invention',
+    evidence_report: 'Invention',
+    publication_plan: 'Publication candidate',
+    dissertation_plan: 'Dissertation plan',
+  };
+  const isDocxScopable = DOCX_SCOPABLE_TYPES.includes(docxReportType);
+  const docxScopeOptionsForType = isDocxScopable ? (docxScopeOptions[docxReportType] ?? []) : [];
 
   const docxReportCounts: Record<DocxExportInputReportType, { count: number; loading: boolean }> = {
     invention_disclosure: { count: inventions.data?.length ?? 0, loading: inventions.isLoading },
@@ -111,9 +133,19 @@ export function ExportsPage() {
     }
   }
 
+  function handleDocxReportTypeChange(v: DocxExportInputReportType) {
+    setDocxReportType(v);
+    setDocxScopeId('');
+  }
+
   async function generateDocxReport() {
     try {
-      const result = await generateDocx.mutateAsync({ data: { reportType: docxReportType } });
+      const result = await generateDocx.mutateAsync({
+        data: {
+          reportType: docxReportType,
+          ...(isDocxScopable && docxScopeId ? { scopeId: docxScopeId } : {}),
+        },
+      });
       if (result.status === 'failed') {
         toast({ title: 'DOCX export failed', description: result.error ?? undefined, variant: 'destructive' });
       } else if (result.note) {
@@ -233,7 +265,7 @@ export function ExportsPage() {
         <CardContent className="pt-6 flex flex-wrap items-end gap-3">
           <div>
             <label className="text-sm font-medium text-gray-700">DOCX report</label>
-            <Select value={docxReportType} onValueChange={(v) => setDocxReportType(v as DocxExportInputReportType)}>
+            <Select value={docxReportType} onValueChange={(v) => handleDocxReportTypeChange(v as DocxExportInputReportType)}>
               <SelectTrigger className="mt-1 w-72"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {DOCX_REPORT_TYPES.map((t) => {
@@ -254,6 +286,20 @@ export function ExportsPage() {
               </SelectContent>
             </Select>
           </div>
+          {isDocxScopable && (
+            <div>
+              <label className="text-sm font-medium text-gray-700">{docxScopeLabels[docxReportType]} (optional)</label>
+              <Select value={docxScopeId || '__all__'} onValueChange={(v) => setDocxScopeId(v === '__all__' ? '' : v)}>
+                <SelectTrigger className="mt-1 w-64"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all__">All</SelectItem>
+                  {docxScopeOptionsForType.map((o) => (
+                    <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <Button onClick={generateDocxReport} disabled={generateDocx.isPending}>Generate DOCX</Button>
           <p className="w-full text-xs text-gray-500">
             Each DOCX report is generated live from current data — nothing here is a static template.
