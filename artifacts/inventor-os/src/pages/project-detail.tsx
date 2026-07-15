@@ -104,6 +104,7 @@ function ChangeSetGroup({ label, tone, paths }: { label: string; tone: string; p
   );
 }
 import { ProjectCodeIntelligenceSection } from './project-code-intelligence';
+import { ProjectChangeIntelligencePanel } from './project-change-intelligence';
 
 function JsonBlock({ value }: { value: unknown }) {
   if (value === null || value === undefined) {
@@ -404,6 +405,8 @@ export function ProjectDetailPage() {
           />
         </div>
       )}
+
+      {p.status !== 'running' && <ProjectChangeIntelligencePanel projectId={p.id} />}
 
       <Card>
         <CardHeader><CardTitle>Candidate inventions from this project</CardTitle></CardHeader>

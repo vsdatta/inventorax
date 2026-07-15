@@ -38,6 +38,11 @@ import { recordAuditEvent } from "./audit";
 import { logger } from "./logger";
 import { sweepStaleReadinessScores } from "./commercialization";
 import { backfillProjectImpactGraph } from "./impactGraph";
+import {
+  invalidateFromChangeSet,
+  recomputeInvalidatedReadinessScores,
+  recomputeInvalidatedPublicationCandidates,
+} from "./invalidationEngine";
 
 const storageService = new ObjectStorageService();
 
@@ -856,6 +861,14 @@ export async function runProjectAudit(projectId: string): Promise<void> {
     // query, not a fresh AI guess, on the next incremental run.
     await backfillProjectImpactGraph(projectId);
 
+    // Invalidation engine: opens explainable "must recompute" tickets for
+    // exactly the downstream entities the impact graph proves this change
+    // touched (readiness scores, contributions, publication candidates).
+    // No-op if there's no source_change_detected event yet (first-ever audit).
+    await invalidateFromChangeSet(projectId).catch((err) =>
+      logger.error({ err, projectId }, "invalidateFromChangeSet failed (non-fatal)"),
+    );
+
     const finalStatus = failureCount > 0 ? "completed_with_warnings" : "completed";
     await db
       .update(projectsTable)
@@ -925,6 +938,27 @@ async function runPostAuditCascade(projectId: string): Promise<void> {
     }
   } catch (error) {
     logger.error({ err: error, projectId }, "post-audit readiness cascade failed");
+  }
+
+  // Scoped, graph-traceable recompute layer (Phase 5): resolves the
+  // invalidation tickets `invalidateFromChangeSet` opened above by
+  // recomputing exactly those entities — never the whole registry. This is
+  // additive to (not a replacement for) the full sweep above: readiness
+  // scores can also go stale from causes the graph doesn't model yet
+  // (a direct invention edit, a new validation record, a new duplicate
+  // comparison — none of which are file changes), and the full sweep is
+  // what still catches those. See docs/INVALIDATION_ENGINE_REPORT.md.
+  try {
+    const readiness = await recomputeInvalidatedReadinessScores({});
+    const publications = await recomputeInvalidatedPublicationCandidates({});
+    if (readiness.recomputedCount > 0 || publications.recomputedCount > 0) {
+      logger.info(
+        { projectId, readiness, publications },
+        "post-audit cascade resolved graph-traced invalidation tickets",
+      );
+    }
+  } catch (error) {
+    logger.error({ err: error, projectId }, "post-audit invalidation resolution failed");
   }
 }
 
@@ -1019,6 +1053,9 @@ async function runReEvaluate(project: Project, source: Source): Promise<void> {
   }
 
   await backfillProjectImpactGraph(project.id);
+  await invalidateFromChangeSet(project.id).catch((err) =>
+    logger.error({ err, projectId: project.id }, "invalidateFromChangeSet failed (non-fatal)"),
+  );
 
   await db
     .update(projectsTable)

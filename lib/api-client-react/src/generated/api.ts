@@ -26,6 +26,7 @@ import type {
   BookPlanInput,
   BulkComputeReadinessResult,
   CandidateReviewInput,
+  ChangeIntelligenceSummary,
   Citation,
   CitationInput,
   CloudLinkImportInput,
@@ -58,6 +59,7 @@ import type {
   FounderReviewQueue,
   GapScanResult,
   HealthStatus,
+  InvalidationExplanation,
   Invention,
   InventionCandidate,
   InventionCandidateDetail,
@@ -82,6 +84,7 @@ import type {
   ListTimelineEventsParams,
   MergeInventionFamiliesInput,
   PortfolioReconciliationResult,
+  ProcessInvalidationsResult,
   Project,
   ProjectBatch,
   ProjectInput,
@@ -1503,6 +1506,236 @@ export const useAnalyzeProjectChanges = <TError = ErrorType<void>,
       > => {
       return useMutation(getAnalyzeProjectChangesMutationOptions(options));
     }
+
+export const getGetProjectChangeIntelligenceUrl = (id: string,) => {
+
+
+
+
+  return `/api/projects/${id}/change-intelligence`
+}
+
+/**
+ * @summary Real invalidation-ticket counts (waiting/recomputed/failed, per downstream entity type) plus the impact-graph result for the project's latest detected source change. Backs the Change Intelligence panel.
+ */
+export const getProjectChangeIntelligence = async (id: string, options?: RequestInit): Promise<ChangeIntelligenceSummary> => {
+
+  return customFetch<ChangeIntelligenceSummary>(getGetProjectChangeIntelligenceUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProjectChangeIntelligenceQueryKey = (id: string,) => {
+    return [
+    `/api/projects/${id}/change-intelligence`
+    ] as const;
+    }
+
+
+export const getGetProjectChangeIntelligenceQueryOptions = <TData = Awaited<ReturnType<typeof getProjectChangeIntelligence>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProjectChangeIntelligence>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProjectChangeIntelligenceQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProjectChangeIntelligence>>> = ({ signal }) => getProjectChangeIntelligence(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProjectChangeIntelligence>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetProjectChangeIntelligenceQueryResult = NonNullable<Awaited<ReturnType<typeof getProjectChangeIntelligence>>>
+export type GetProjectChangeIntelligenceQueryError = ErrorType<void>
+
+
+/**
+ * @summary Real invalidation-ticket counts (waiting/recomputed/failed, per downstream entity type) plus the impact-graph result for the project's latest detected source change. Backs the Change Intelligence panel.
+ */
+
+export function useGetProjectChangeIntelligence<TData = Awaited<ReturnType<typeof getProjectChangeIntelligence>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProjectChangeIntelligence>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetProjectChangeIntelligenceQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getProcessProjectInvalidationsUrl = (id: string,) => {
+
+
+
+
+  return `/api/projects/${id}/process-invalidations`
+}
+
+/**
+ * @summary Founder-triggered scoped downstream processing: opens invalidation tickets from the latest detected change (if not already open) and resolves exactly those tickets (readiness scores, publication candidates) — never a full-registry sweep. Requires ADMIN or FOUNDER role.
+ */
+export const processProjectInvalidations = async (id: string, options?: RequestInit): Promise<ProcessInvalidationsResult> => {
+
+  return customFetch<ProcessInvalidationsResult>(getProcessProjectInvalidationsUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getProcessProjectInvalidationsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof processProjectInvalidations>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof processProjectInvalidations>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['processProjectInvalidations'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof processProjectInvalidations>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  processProjectInvalidations(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProcessProjectInvalidationsMutationResult = NonNullable<Awaited<ReturnType<typeof processProjectInvalidations>>>
+
+    export type ProcessProjectInvalidationsMutationError = ErrorType<void>
+
+    /**
+ * @summary Founder-triggered scoped downstream processing: opens invalidation tickets from the latest detected change (if not already open) and resolves exactly those tickets (readiness scores, publication candidates) — never a full-registry sweep. Requires ADMIN or FOUNDER role.
+ */
+export const useProcessProjectInvalidations = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof processProjectInvalidations>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof processProjectInvalidations>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getProcessProjectInvalidationsMutationOptions(options));
+    }
+
+export const getExplainInvalidationUrl = (entityType: 'commercialization_readiness' | 'research_contribution' | 'publication_candidate',
+    entityId: string,) => {
+
+
+
+
+  return `/api/invalidations/${entityType}/${entityId}/explain`
+}
+
+/**
+ * @summary Change explainer: why (if at all) a given entity is currently stale, with the ordered explanation chain from the impact graph.
+ */
+export const explainInvalidation = async (entityType: 'commercialization_readiness' | 'research_contribution' | 'publication_candidate',
+    entityId: string, options?: RequestInit): Promise<InvalidationExplanation> => {
+
+  return customFetch<InvalidationExplanation>(getExplainInvalidationUrl(entityType,entityId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExplainInvalidationQueryKey = (entityType: 'commercialization_readiness' | 'research_contribution' | 'publication_candidate',
+    entityId: string,) => {
+    return [
+    `/api/invalidations/${entityType}/${entityId}/explain`
+    ] as const;
+    }
+
+
+export const getExplainInvalidationQueryOptions = <TData = Awaited<ReturnType<typeof explainInvalidation>>, TError = ErrorType<void>>(entityType: 'commercialization_readiness' | 'research_contribution' | 'publication_candidate',
+    entityId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof explainInvalidation>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExplainInvalidationQueryKey(entityType,entityId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof explainInvalidation>>> = ({ signal }) => explainInvalidation(entityType,entityId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: entityType !== null && entityType !== undefined && entityId !== null && entityId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof explainInvalidation>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ExplainInvalidationQueryResult = NonNullable<Awaited<ReturnType<typeof explainInvalidation>>>
+export type ExplainInvalidationQueryError = ErrorType<void>
+
+
+/**
+ * @summary Change explainer: why (if at all) a given entity is currently stale, with the ordered explanation chain from the impact graph.
+ */
+
+export function useExplainInvalidation<TData = Awaited<ReturnType<typeof explainInvalidation>>, TError = ErrorType<void>>(
+ entityType: 'commercialization_readiness' | 'research_contribution' | 'publication_candidate',
+    entityId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof explainInvalidation>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getExplainInvalidationQueryOptions(entityType,entityId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListInventionsUrl = (params?: ListInventionsParams,) => {
   const normalizedParams = new URLSearchParams();

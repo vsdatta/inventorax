@@ -1666,6 +1666,79 @@ export interface BulkComputeReadinessResult {
   nextOffset: number | null;
 }
 
+export interface ChangeIntelligenceEntityTypeCounts {
+  waiting: number;
+  recomputed: number;
+  failed: number;
+}
+
+/**
+ * The impact-graph result (ImpactedEntities) for the latest detected change, or null if none.
+ * @nullable
+ */
+export type ChangeIntelligenceSummaryImpact = { [key: string]: unknown } | null;
+
+export type ChangeIntelligenceSummaryByEntityType = {[key: string]: ChangeIntelligenceEntityTypeCounts};
+
+export interface ChangeIntelligenceSummary {
+  projectId: string;
+  /** @nullable */
+  latestSourceRevision: string | null;
+  /**
+     * The impact-graph result (ImpactedEntities) for the latest detected change, or null if none.
+     * @nullable
+     */
+  impact: ChangeIntelligenceSummaryImpact;
+  waiting: number;
+  recomputed: number;
+  failed: number;
+  byEntityType: ChangeIntelligenceSummaryByEntityType;
+}
+
+export interface ScopedRecomputeResult {
+  recomputedCount: number;
+  failedCount: number;
+  entityIds: string[];
+}
+
+/**
+ * @nullable
+ */
+export type ProcessInvalidationsResultInvalidation = { [key: string]: unknown } | null;
+
+export interface ProcessInvalidationsResult {
+  /** @nullable */
+  invalidation: ProcessInvalidationsResultInvalidation;
+  readiness: ScopedRecomputeResult;
+  publications: ScopedRecomputeResult;
+  durationMs: number;
+}
+
+export type InvalidationExplanationStatus = typeof InvalidationExplanationStatus[keyof typeof InvalidationExplanationStatus];
+
+
+export const InvalidationExplanationStatus = {
+  waiting: 'waiting',
+  recomputed: 'recomputed',
+  failed: 'failed',
+  never_invalidated: 'never_invalidated',
+} as const;
+
+export interface InvalidationExplanation {
+  entityType: string;
+  entityId: string;
+  status: InvalidationExplanationStatus;
+  cause?: string;
+  explanationChain?: string[];
+  invalidatedAt?: string;
+  /** @nullable */
+  recomputedAt?: string | null;
+  /** @nullable */
+  errorMessage?: string | null;
+  /** @nullable */
+  auditEventId?: string | null;
+}
+
 export interface InventionReadinessSummary {
   inventionId: string;
   /** False when no readiness score has ever been computed for this invention. */

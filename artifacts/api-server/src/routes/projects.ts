@@ -11,10 +11,18 @@ import {
 } from "@workspace/db";
 import { CreateProjectBody, GetProjectParams } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
+import { requireRole } from "../middlewares/requireRole";
 import { newId } from "../lib/ids";
 import { recordAuditEvent } from "../lib/audit";
 import { runProjectAudit } from "../lib/projectAudit";
 import { computeImpactedEntities } from "../lib/impactGraph";
+import {
+  invalidateFromChangeSet,
+  recomputeInvalidatedReadinessScores,
+  recomputeInvalidatedPublicationCandidates,
+  getChangeIntelligenceSummary,
+  explainInvalidation,
+} from "../lib/invalidationEngine";
 
 const router: IRouter = Router();
 
@@ -207,6 +215,85 @@ router.get(
       changeSet: metadata,
       impact,
     });
+  },
+);
+
+/**
+ * Change Intelligence panel data source: real counts from invalidation
+ * tickets (waiting/recomputed/failed, per entity type) plus the current
+ * impact-graph result for the latest change — no placeholder metrics.
+ */
+router.get(
+  "/projects/:id/change-intelligence",
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    const params = GetProjectParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const [project] = await db.select().from(projectsTable).where(eq(projectsTable.id, params.data.id));
+    if (!project) {
+      res.status(404).json({ error: "Project not found" });
+      return;
+    }
+    const summary = await getChangeIntelligenceSummary(project.id);
+    res.json(summary);
+  },
+);
+
+/**
+ * Founder-triggered scoped downstream processing (Phase 5): opens
+ * invalidation tickets from the latest detected change (if not already
+ * open) and resolves exactly those tickets — never a full-registry sweep.
+ * Returns measured before/after counts, not estimates.
+ */
+router.post(
+  "/projects/:id/process-invalidations",
+  requireAuth,
+  requireRole(["ADMIN"]),
+  async (req: Request, res: Response): Promise<void> => {
+    const params = GetProjectParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const [project] = await db.select().from(projectsTable).where(eq(projectsTable.id, params.data.id));
+    if (!project) {
+      res.status(404).json({ error: "Project not found" });
+      return;
+    }
+
+    const startedAt = Date.now();
+    const invalidation = await invalidateFromChangeSet(project.id);
+    const readiness = await recomputeInvalidatedReadinessScores({ actorUserId: req.userId });
+    const publications = await recomputeInvalidatedPublicationCandidates({ actorUserId: req.userId });
+    const durationMs = Date.now() - startedAt;
+
+    await recordAuditEvent({
+      actorUserId: req.userId,
+      action: "project.invalidations_processed",
+      entityType: "project",
+      entityId: project.id,
+      metadata: { invalidation, readiness, publications, durationMs },
+    });
+
+    res.json({ invalidation, readiness, publications, durationMs });
+  },
+);
+
+/** Generic change explainer (Phase 5, Section 7): "why is this entity stale". */
+router.get(
+  "/invalidations/:entityType/:entityId/explain",
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    const entityType = req.params.entityType as "commercialization_readiness" | "research_contribution" | "publication_candidate";
+    if (!["commercialization_readiness", "research_contribution", "publication_candidate"].includes(entityType)) {
+      res.status(400).json({ error: `Unknown entityType "${entityType}"` });
+      return;
+    }
+    const explanation = await explainInvalidation(entityType, req.params.entityId as string);
+    res.json(explanation);
   },
 );
 

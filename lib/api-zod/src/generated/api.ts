@@ -581,6 +581,72 @@ export const AnalyzeProjectChangesResponse = zod.object({
 
 
 /**
+ * @summary Real invalidation-ticket counts (waiting/recomputed/failed, per downstream entity type) plus the impact-graph result for the project's latest detected source change. Backs the Change Intelligence panel.
+ */
+export const GetProjectChangeIntelligenceParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetProjectChangeIntelligenceResponse = zod.object({
+  "projectId": zod.string(),
+  "latestSourceRevision": zod.string().nullable(),
+  "impact": zod.record(zod.string(), zod.unknown()).nullable().describe('The impact-graph result (ImpactedEntities) for the latest detected change, or null if none.'),
+  "waiting": zod.number(),
+  "recomputed": zod.number(),
+  "failed": zod.number(),
+  "byEntityType": zod.record(zod.string(), zod.object({
+  "waiting": zod.number(),
+  "recomputed": zod.number(),
+  "failed": zod.number()
+}))
+})
+
+
+/**
+ * @summary Founder-triggered scoped downstream processing: opens invalidation tickets from the latest detected change (if not already open) and resolves exactly those tickets (readiness scores, publication candidates) — never a full-registry sweep. Requires ADMIN or FOUNDER role.
+ */
+export const ProcessProjectInvalidationsParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ProcessProjectInvalidationsResponse = zod.object({
+  "invalidation": zod.record(zod.string(), zod.unknown()).nullable(),
+  "readiness": zod.object({
+  "recomputedCount": zod.number(),
+  "failedCount": zod.number(),
+  "entityIds": zod.array(zod.string())
+}),
+  "publications": zod.object({
+  "recomputedCount": zod.number(),
+  "failedCount": zod.number(),
+  "entityIds": zod.array(zod.string())
+}),
+  "durationMs": zod.number()
+})
+
+
+/**
+ * @summary Change explainer: why (if at all) a given entity is currently stale, with the ordered explanation chain from the impact graph.
+ */
+export const ExplainInvalidationParams = zod.object({
+  "entityType": zod.enum(['commercialization_readiness', 'research_contribution', 'publication_candidate']),
+  "entityId": zod.coerce.string()
+})
+
+export const ExplainInvalidationResponse = zod.object({
+  "entityType": zod.string(),
+  "entityId": zod.string(),
+  "status": zod.enum(['waiting', 'recomputed', 'failed', 'never_invalidated']),
+  "cause": zod.string().optional(),
+  "explanationChain": zod.array(zod.string()).optional(),
+  "invalidatedAt": zod.coerce.date().optional(),
+  "recomputedAt": zod.coerce.date().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "auditEventId": zod.string().nullish()
+})
+
+
+/**
  * @summary List registered inventions
  */
 export const ListInventionsQueryParams = zod.object({

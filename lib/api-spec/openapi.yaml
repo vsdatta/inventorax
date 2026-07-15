@@ -406,6 +406,82 @@ paths:
         "409":
           description: Raw archive unavailable (deleted under ephemeral retention)
 
+  /projects/{id}/change-intelligence:
+    get:
+      operationId: getProjectChangeIntelligence
+      tags: [projects]
+      summary: >-
+        Real invalidation-ticket counts (waiting/recomputed/failed, per
+        downstream entity type) plus the impact-graph result for the
+        project's latest detected source change. Backs the Change
+        Intelligence panel.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Change intelligence summary
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChangeIntelligenceSummary" }
+        "404":
+          description: Not found
+
+  /projects/{id}/process-invalidations:
+    post:
+      operationId: processProjectInvalidations
+      tags: [projects]
+      summary: >-
+        Founder-triggered scoped downstream processing: opens invalidation
+        tickets from the latest detected change (if not already open) and
+        resolves exactly those tickets (readiness scores, publication
+        candidates) — never a full-registry sweep. Requires ADMIN or
+        FOUNDER role.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Scoped invalidation processing result, with measured counts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProcessInvalidationsResult" }
+        "403":
+          description: Forbidden — requires ADMIN or FOUNDER role
+        "404":
+          description: Not found
+
+  /invalidations/{entityType}/{entityId}/explain:
+    get:
+      operationId: explainInvalidation
+      tags: [projects]
+      summary: >-
+        Change explainer: why (if at all) a given entity is currently
+        stale, with the ordered explanation chain from the impact graph.
+      parameters:
+        - name: entityType
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [commercialization_readiness, research_contribution, publication_candidate]
+        - name: entityId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Invalidation explanation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvalidationExplanation" }
+        "400":
+          description: Unknown entityType
+
   /inventions:
     get:
       operationId: listInventions
@@ -2699,6 +2775,70 @@ components:
           type: integer
           nullable: true
           description: Offset to pass on the next call to continue the sweep, or null when hasMore is false.
+
+    ChangeIntelligenceEntityTypeCounts:
+      type: object
+      required: [waiting, recomputed, failed]
+      properties:
+        waiting: { type: integer }
+        recomputed: { type: integer }
+        failed: { type: integer }
+
+    ChangeIntelligenceSummary:
+      type: object
+      required: [projectId, latestSourceRevision, impact, waiting, recomputed, failed, byEntityType]
+      properties:
+        projectId: { type: string }
+        latestSourceRevision: { type: ["string", "null"] }
+        impact:
+          type: ["object", "null"]
+          additionalProperties: true
+          description: The impact-graph result (ImpactedEntities) for the latest detected change, or null if none.
+        waiting: { type: integer }
+        recomputed: { type: integer }
+        failed: { type: integer }
+        byEntityType:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/ChangeIntelligenceEntityTypeCounts" }
+
+    ScopedRecomputeResult:
+      type: object
+      required: [recomputedCount, failedCount, entityIds]
+      properties:
+        recomputedCount: { type: integer }
+        failedCount: { type: integer }
+        entityIds:
+          type: array
+          items: { type: string }
+
+    ProcessInvalidationsResult:
+      type: object
+      required: [invalidation, readiness, publications, durationMs]
+      properties:
+        invalidation:
+          type: ["object", "null"]
+          additionalProperties: true
+        readiness: { $ref: "#/components/schemas/ScopedRecomputeResult" }
+        publications: { $ref: "#/components/schemas/ScopedRecomputeResult" }
+        durationMs: { type: integer }
+
+    InvalidationExplanation:
+      type: object
+      required: [entityType, entityId, status]
+      properties:
+        entityType: { type: string }
+        entityId: { type: string }
+        status:
+          type: string
+          enum: [waiting, recomputed, failed, never_invalidated]
+        cause: { type: string }
+        explanationChain:
+          type: array
+          items: { type: string }
+        invalidatedAt: { type: string, format: date-time }
+        recomputedAt: { type: ["string", "null"], format: date-time }
+        errorMessage: { type: ["string", "null"] }
+        auditEventId: { type: ["string", "null"] }
 
     InventionReadinessSummary:
       type: object

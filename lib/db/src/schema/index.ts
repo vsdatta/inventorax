@@ -21,3 +21,4 @@ export * from "./academicPlans";
 export * from "./drivePermissions";
 export * from "./codeIntelligence";
 export * from "./portfolios";
+export * from "./invalidation";
