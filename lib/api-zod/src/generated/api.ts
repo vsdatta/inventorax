@@ -2945,6 +2945,21 @@ export const GetDocxReportCountsResponse = zod.object({
 
 
 /**
+ * @summary Lightweight id/label/isEmpty picker options for a scopable DOCX report type, fetched only when that report type is selected instead of downloading the full invention/publication-candidate/dissertation-plan lists up front
+ */
+export const GetDocxScopeOptionsParams = zod.object({
+  "reportType": zod.coerce.string()
+})
+
+export const GetDocxScopeOptionsResponseItem = zod.object({
+  "id": zod.string(),
+  "label": zod.string(),
+  "isEmpty": zod.boolean().describe('Whether this specific scope has no underlying data for the report type (e.g. no evidence, no chapters, no abstract draft)')
+})
+export const GetDocxScopeOptionsResponse = zod.array(GetDocxScopeOptionsResponseItem)
+
+
+/**
  * @summary Request a presigned URL to upload a file
  */
 export const RequestUploadUrlBody = zod.object({

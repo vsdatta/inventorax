@@ -6,9 +6,8 @@ import {
   useListInventions,
   useListProjects,
   useListEvidence,
-  useListPublicationCandidates,
-  useListDissertationPlans,
   useGetDocxReportCounts,
+  useGetDocxScopeOptions,
 } from '@workspace/api-client-react';
 import type { ExportInputExportType, ExportInputScope, DocxExportInputReportType } from '@workspace/api-client-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -48,9 +47,6 @@ export function ExportsPage() {
   const exportsList = useListExports();
   const inventions = useListInventions();
   const projects = useListProjects();
-  const evidenceItems = useListEvidence();
-  const publicationCandidates = useListPublicationCandidates();
-  const dissertationPlans = useListDissertationPlans();
   const docxReportCountsQuery = useGetDocxReportCounts();
   const createExport = useCreateExport();
   const generateDocx = useGenerateDocxExport();
@@ -68,12 +64,6 @@ export function ExportsPage() {
     'publication_plan',
     'dissertation_plan',
   ];
-  const docxScopeOptions: Record<string, { id: string; label: string }[]> = {
-    invention_disclosure: (inventions.data ?? []).map((inv) => ({ id: inv.id, label: inv.title })),
-    evidence_report: (inventions.data ?? []).map((inv) => ({ id: inv.id, label: inv.title })),
-    publication_plan: (publicationCandidates.data ?? []).map((p) => ({ id: p.id, label: p.workingTitle })),
-    dissertation_plan: (dissertationPlans.data ?? []).map((p) => ({ id: p.id, label: p.title })),
-  };
   const docxScopeLabels: Record<string, string> = {
     invention_disclosure: 'Invention',
     evidence_report: 'Invention',
@@ -81,8 +71,25 @@ export function ExportsPage() {
     dissertation_plan: 'Dissertation plan',
   };
   const isDocxScopable = DOCX_SCOPABLE_TYPES.includes(docxReportType);
-  const docxScopeOptionsForType = isDocxScopable ? (docxScopeOptions[docxReportType] ?? []) : [];
   const isForensicReportScopable = docxReportType === 'forensic_report';
+
+  // Lightweight id/label/isEmpty picker options, fetched only for the
+  // currently selected DOCX report type — never the full invention,
+  // publication-candidate, or dissertation-plan lists up front.
+  const docxScopeOptionsQuery = useGetDocxScopeOptions(docxReportType, {
+    query: { enabled: isDocxScopable, queryKey: ['docx-scope-options', docxReportType] },
+  });
+  const docxScopeOptionsForType = isDocxScopable ? (docxScopeOptionsQuery.data ?? []) : [];
+  const selectedDocxScopeOption = docxScopeOptionsForType.find((o) => o.id === docxScopeId);
+
+  // Evidence for the CSV evidence-bundle scope is only fetched (server-side
+  // filtered by invention) once a specific invention is picked; "all
+  // inventions" emptiness reuses the already-fetched report counts instead
+  // of downloading every evidence item.
+  const scopedEvidenceForCsv = useListEvidence(
+    { inventionId: scopeId },
+    { query: { enabled: scope === 'evidence_bundle' && !!scopeId, queryKey: ['evidence-for-csv-scope', scopeId] } },
+  );
 
   const docxReportCounts: Record<DocxExportInputReportType, { count: number; loading: boolean }> = {
     invention_disclosure: { count: docxReportCountsQuery.data?.invention_disclosure ?? 0, loading: docxReportCountsQuery.isLoading },
@@ -103,9 +110,6 @@ export function ExportsPage() {
   const selectedDocxReportCount = docxReportCounts[docxReportType];
   const selectedDocxReportIsEmpty = !selectedDocxReportCount.loading && selectedDocxReportCount.count === 0;
 
-  const selectedDissertationPlan = dissertationPlans.data?.find((p) => p.id === docxScopeId);
-  const selectedPublicationCandidate = publicationCandidates.data?.find((p) => p.id === docxScopeId);
-
   const docxScopedSectionEmptyMessages: Partial<Record<DocxExportInputReportType, string>> = {
     invention_disclosure:
       'This invention has no recorded evidence. The report will still be generated, but its evidence section will be empty.',
@@ -116,32 +120,13 @@ export function ExportsPage() {
       'This publication candidate has no abstract draft or missing-work notes yet. The report will still be generated, but it will contain little beyond basic metadata.',
   };
 
-  const docxScopedSectionIsEmpty = (() => {
-    if (!isDocxScopable || !docxScopeId) return false;
-    if (docxReportType === 'invention_disclosure' || docxReportType === 'evidence_report') {
-      if (evidenceItems.isLoading) return false;
-      return (evidenceItems.data?.filter((e) => e.inventionId === docxScopeId).length ?? 0) === 0;
-    }
-    if (docxReportType === 'dissertation_plan') {
-      if (dissertationPlans.isLoading) return false;
-      const chapters = Array.isArray(selectedDissertationPlan?.chapters)
-        ? (selectedDissertationPlan?.chapters as unknown[])
-        : [];
-      return chapters.length === 0;
-    }
-    if (docxReportType === 'publication_plan') {
-      if (publicationCandidates.isLoading) return false;
-      return !selectedPublicationCandidate?.abstractDraft && !selectedPublicationCandidate?.missingWork;
-    }
-    return false;
-  })();
+  const docxScopedSectionIsEmpty =
+    isDocxScopable && !!docxScopeId && !docxScopeOptionsQuery.isLoading && (selectedDocxScopeOption?.isEmpty ?? false);
 
   const inventionRegistryIsEmpty = !inventions.isLoading && (inventions.data?.length ?? 0) === 0;
-  const evidenceBundleIsEmpty =
-    !evidenceItems.isLoading &&
-    (scopeId
-      ? (evidenceItems.data?.filter((e) => e.inventionId === scopeId).length ?? 0) === 0
-      : (evidenceItems.data?.length ?? 0) === 0);
+  const evidenceBundleIsEmpty = scopeId
+    ? !scopedEvidenceForCsv.isLoading && (scopedEvidenceForCsv.data?.length ?? 0) === 0
+    : !docxReportCountsQuery.isLoading && (docxReportCountsQuery.data?.evidence_report ?? 0) === 0;
 
   function handleScopeChange(v: ExportInputScope) {
     setScope(v);

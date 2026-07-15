@@ -1868,6 +1868,33 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/DocxReportCounts" }
 
+  /docx-scope-options/{reportType}:
+    get:
+      operationId: getDocxScopeOptions
+      tags: [exports]
+      summary: Lightweight id/label/isEmpty picker options for a scopable DOCX report type, fetched only when that report type is selected instead of downloading the full invention/publication-candidate/dissertation-plan lists up front
+      parameters:
+        - name: reportType
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Picker options for this report type's scope dropdown
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/DocxScopeOption" }
+        "400":
+          description: Report type is not scopable
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
+
   /storage/uploads/request-url:
     post:
       operationId: requestUploadUrl
@@ -2470,6 +2497,16 @@ components:
         contradiction_review: { type: integer, description: "Count of revisions flagging a contradiction" }
         weakened_evidence_report: { type: integer, description: "Count of revisions flagging weakened evidence" }
         revision_decision_audit: { type: integer, description: "Count of revisions with a recorded review decision" }
+
+    DocxScopeOption:
+      type: object
+      required: [id, label, isEmpty]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        isEmpty:
+          type: boolean
+          description: Whether this specific scope has no underlying data for the report type (e.g. no evidence, no chapters, no abstract draft)
 
     ExportInput:
       type: object

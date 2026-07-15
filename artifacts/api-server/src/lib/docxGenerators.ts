@@ -436,6 +436,67 @@ export async function getDocxReportCounts(): Promise<DocxReportCounts> {
   };
 }
 
+export type DocxScopeOption = { id: string; label: string; isEmpty: boolean };
+
+/**
+ * Lightweight picker options (id/label/isEmpty only, never full rows) for
+ * the DOCX scope dropdowns, fetched only when a scopable report type is
+ * actually selected — avoids downloading every invention/publication
+ * candidate/dissertation plan (and, for evidence, every evidence item just
+ * to compute a per-invention count) on every Exports page load.
+ */
+export async function getDocxScopeOptions(
+  reportType: string,
+): Promise<DocxScopeOption[] | null> {
+  if (reportType === "invention_disclosure" || reportType === "evidence_report") {
+    const [inventions, evidenceCounts] = await Promise.all([
+      db.select({ id: inventionsTable.id, title: inventionsTable.title }).from(inventionsTable),
+      db
+        .select({ inventionId: evidenceItemsTable.inventionId, count: count() })
+        .from(evidenceItemsTable)
+        .groupBy(evidenceItemsTable.inventionId),
+    ]);
+    const evidenceCountByInvention = new Map(
+      evidenceCounts.map((row) => [row.inventionId, row.count]),
+    );
+    return inventions.map((inv) => ({
+      id: inv.id,
+      label: inv.title,
+      isEmpty: (evidenceCountByInvention.get(inv.id) ?? 0) === 0,
+    }));
+  }
+  if (reportType === "publication_plan") {
+    const rows = await db
+      .select({
+        id: publicationCandidatesTable.id,
+        workingTitle: publicationCandidatesTable.workingTitle,
+        abstractDraft: publicationCandidatesTable.abstractDraft,
+        missingWork: publicationCandidatesTable.missingWork,
+      })
+      .from(publicationCandidatesTable);
+    return rows.map((row) => ({
+      id: row.id,
+      label: row.workingTitle,
+      isEmpty: !row.abstractDraft && !row.missingWork,
+    }));
+  }
+  if (reportType === "dissertation_plan") {
+    const rows = await db
+      .select({
+        id: dissertationPlansTable.id,
+        title: dissertationPlansTable.title,
+        chapters: dissertationPlansTable.chapters,
+      })
+      .from(dissertationPlansTable);
+    return rows.map((row) => ({
+      id: row.id,
+      label: row.title,
+      isEmpty: !Array.isArray(row.chapters) || row.chapters.length === 0,
+    }));
+  }
+  return null;
+}
+
 async function putBuffer(buffer: Buffer): Promise<string> {
   const uploadUrl = await objectStorageService.getObjectEntityUploadURL();
   await fetch(uploadUrl, {

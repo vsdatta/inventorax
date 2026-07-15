@@ -520,6 +520,13 @@ export interface DocxReportCounts {
   revision_decision_audit: number;
 }
 
+export interface DocxScopeOption {
+  id: string;
+  label: string;
+  /** Whether this specific scope has no underlying data for the report type (e.g. no evidence, no chapters, no abstract draft) */
+  isEmpty: boolean;
+}
+
 export type ExportInputExportType = typeof ExportInputExportType[keyof typeof ExportInputExportType];
 
 
@@ -2236,6 +2243,10 @@ entityId?: string;
 
 export type ListCitationsParams = {
 sourceId?: string;
+};
+
+export type GetDocxScopeOptions400 = {
+  error?: string;
 };
 
 export type ListRevisionInboxParams = {

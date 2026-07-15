@@ -45,6 +45,7 @@ import type {
   DissertationPlanInput,
   DocxExportInput,
   DocxReportCounts,
+  DocxScopeOption,
   DriveFile,
   DriveImportInput,
   DrivePermissionPreferencesInput,
@@ -60,6 +61,7 @@ import type {
   ExtractionJob,
   FounderReviewQueue,
   GapScanResult,
+  GetDocxScopeOptions400,
   HealthStatus,
   InvalidationExplanation,
   Invention,
@@ -7339,6 +7341,83 @@ export function useGetDocxReportCounts<TData = Awaited<ReturnType<typeof getDocx
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetDocxReportCountsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetDocxScopeOptionsUrl = (reportType: string,) => {
+
+
+
+
+  return `/api/docx-scope-options/${reportType}`
+}
+
+/**
+ * @summary Lightweight id/label/isEmpty picker options for a scopable DOCX report type, fetched only when that report type is selected instead of downloading the full invention/publication-candidate/dissertation-plan lists up front
+ */
+export const getDocxScopeOptions = async (reportType: string, options?: RequestInit): Promise<DocxScopeOption[]> => {
+
+  return customFetch<DocxScopeOption[]>(getGetDocxScopeOptionsUrl(reportType),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDocxScopeOptionsQueryKey = (reportType: string,) => {
+    return [
+    `/api/docx-scope-options/${reportType}`
+    ] as const;
+    }
+
+
+export const getGetDocxScopeOptionsQueryOptions = <TData = Awaited<ReturnType<typeof getDocxScopeOptions>>, TError = ErrorType<GetDocxScopeOptions400>>(reportType: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDocxScopeOptions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDocxScopeOptionsQueryKey(reportType);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDocxScopeOptions>>> = ({ signal }) => getDocxScopeOptions(reportType, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: reportType !== null && reportType !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDocxScopeOptions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetDocxScopeOptionsQueryResult = NonNullable<Awaited<ReturnType<typeof getDocxScopeOptions>>>
+export type GetDocxScopeOptionsQueryError = ErrorType<GetDocxScopeOptions400>
+
+
+/**
+ * @summary Lightweight id/label/isEmpty picker options for a scopable DOCX report type, fetched only when that report type is selected instead of downloading the full invention/publication-candidate/dissertation-plan lists up front
+ */
+
+export function useGetDocxScopeOptions<TData = Awaited<ReturnType<typeof getDocxScopeOptions>>, TError = ErrorType<GetDocxScopeOptions400>>(
+ reportType: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDocxScopeOptions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetDocxScopeOptionsQueryOptions(reportType,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
