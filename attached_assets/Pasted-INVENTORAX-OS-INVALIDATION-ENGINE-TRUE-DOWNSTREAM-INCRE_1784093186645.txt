@@ -1,0 +1,303 @@
+INVENTORAX OS — INVALIDATION ENGINE & TRUE DOWNSTREAM INCREMENTAL PROCESSING
+
+Continue from the latest checkpoint.
+
+Do not rebuild:
+
+- entity_links extensions
+- impact graph
+- graph backfill
+- computeImpactedEntities()
+- source change detection
+- incremental code-symbol extraction
+- incremental architecture reuse
+- change-set events
+
+Proceed automatically.
+
+Execution Loop:
+
+AUDIT
+→ REUSE
+→ REPAIR
+→ BUILD
+→ VERIFY
+→ FIX
+→ RETEST
+→ REPORT
+
+==================================================
+
+PRIMARY OBJECTIVE
+
+Transform the impact graph into a true invalidation engine.
+
+The graph already determines WHAT is affected.
+
+Now build the engine that determines WHAT MUST BE RECOMPUTED and WHAT CAN BE REUSED.
+
+==================================================
+
+1. INVALIDATION ENGINE
+
+Implement immutable invalidation records.
+
+Each invalidation contains:
+
+- invalidationId
+- analysisVersion
+- sourceRevision
+- entityType
+- entityId
+- cause
+- triggeringEntity
+- triggeringRevision
+- previousState
+- newState
+- invalidatedAt
+- recomputedAt
+- recomputedBy
+- auditEventId
+
+Supported causes:
+
+SOURCE_CHANGED
+FILE_MODIFIED
+FILE_REMOVED
+FILE_RENAMED
+SYMBOL_CHANGED
+ARCHITECTURE_CHANGED
+MECHANISM_CHANGED
+EVIDENCE_CHANGED
+CANDIDATE_CHANGED
+CONTRIBUTION_CHANGED
+MANUAL_OVERRIDE
+
+==================================================
+
+2. SCOPED COMMERCIALIZATION
+
+Replace bulk sweep.
+
+Instead of:
+
+Sweep every invention.
+
+Use:
+
+computeImpactedEntities()
+
+Only recompute:
+
+affected readiness records.
+
+Everything else remains valid.
+
+==================================================
+
+3. SCOPED PUBLICATION REGENERATION
+
+Only regenerate publication candidates whose supporting:
+
+- evidence
+- contribution
+- invention
+- mechanism
+
+changed.
+
+==================================================
+
+4. SCOPED DOCTORAL RECALCULATION
+
+Only regenerate:
+
+affected dissertation chapters
+
+affected contribution summaries
+
+affected readiness metrics
+
+Reuse everything else.
+
+==================================================
+
+5. INCREMENTAL CANDIDATE MATCHING
+
+Re-run nearest-invention comparison ONLY for:
+
+new
+
+modified
+
+invalidated
+
+candidate records.
+
+==================================================
+
+6. GRAPH VERSIONING
+
+Every graph update creates:
+
+new analysis version
+
+previous version remains queryable.
+
+Never overwrite history.
+
+==================================================
+
+7. CHANGE EXPLAINER
+
+Every stale entity answers:
+
+WHY?
+
+Example:
+
+Commercialization Readiness
+
+↓
+
+Invalid because
+
+↓
+
+Mechanism X changed
+
+↓
+
+Triggered by
+
+↓
+
+File Y
+
+↓
+
+Revision Z
+
+↓
+
+Audit Event ABC
+
+==================================================
+
+8. CHANGE INTELLIGENCE PANEL
+
+Build a dashboard panel powered ONLY by real graph data.
+
+Show:
+
+Impacted files
+
+Impacted symbols
+
+Impacted architecture
+
+Impacted mechanisms
+
+Impacted evidence
+
+Impacted inventions
+
+Impacted commercialization scores
+
+Impacted publications
+
+Impacted dissertation sections
+
+Recomputed
+
+Waiting
+
+Failed
+
+Founder review required
+
+No placeholder metrics.
+
+==================================================
+
+9. TESTS
+
+Add deterministic tests for:
+
+graph invalidation
+
+partial recomputation
+
+commercialization scoping
+
+publication scoping
+
+doctoral scoping
+
+history preservation
+
+repeat invalidation
+
+retry
+
+idempotency
+
+authorization
+
+==================================================
+
+10. PERFORMANCE
+
+Measure:
+
+entities reused
+
+entities recomputed
+
+AI calls avoided
+
+runtime reduction
+
+No estimated metrics.
+
+Only measured metrics.
+
+==================================================
+
+11. FINAL VERIFICATION
+
+Run:
+
+typecheck
+
+unit tests
+
+integration tests
+
+browser tests where applicable
+
+restart workflows
+
+runtime verification
+
+Confirm:
+
+only impacted entities recompute
+
+unchanged entities never recompute
+
+history preserved
+
+graph versions preserved
+
+authorization enforced
+
+==================================================
+
+Generate:
+
+docs/INVALIDATION_ENGINE_REPORT.md
+
+Proceed automatically.
+
+Do not stop until the invalidation engine is fully operational and verified with measured evidence.
